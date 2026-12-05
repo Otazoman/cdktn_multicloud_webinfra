@@ -164,7 +164,7 @@
 - テスト。
 - 手順書。
 
-**cdktn（`cdktn_multicloud_backend`）**
+**cdktn（`cdktn_multicloud_webinfra`）**
 
 - 閾値の設定ファイル（`app/config/replicationmonitoring.ts`）。
 - 標準メトリクスのアラーム（3 クラウド）。

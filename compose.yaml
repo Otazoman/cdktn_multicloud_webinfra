@@ -1,5 +1,5 @@
 services:
-  cdktn-backend:
+  cdktn-webinfra:
     build:
       context: .
       args:

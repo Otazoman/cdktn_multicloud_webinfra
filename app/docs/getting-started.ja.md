@@ -17,7 +17,7 @@
 - Docker と Docker Compose（Ubuntu 24.04 上の Docker 28.5 / Compose 2.40 で確認済み）
 - deploy 先の各クラウドのアカウント（AWS アカウント、Google Cloud プロジェクト、Azure サブスクリプション）
 
-コマンドはすべて `cdktn-backend` コンテナの中で実行します。コンテナには Node.js、cdktn CLI、Terraform、OpenTofu が入っています（`Dockerfile` を参照）。
+コマンドはすべて `cdktn-webinfra` コンテナの中で実行します。コンテナには Node.js、cdktn CLI、Terraform、OpenTofu が入っています（`Dockerfile` を参照）。
 
 ### 環境
 
@@ -33,7 +33,7 @@
 cp .env.sample .env                        # ツールのバージョン（ビルド引数）
 cp .env.ENV.sample .env.dev                # 値を書く（2 章、3 章、5 章）
 DEPLOY_ENV=dev docker compose -p cdktn-dev up -d --build
-docker compose -p cdktn-dev exec cdktn-backend bash   # 作業ディレクトリ: /app
+docker compose -p cdktn-dev exec cdktn-webinfra bash   # 作業ディレクトリ: /app
 npm install
 cdktn get    # .gen/ を生成する（Azure DevOps の provider、cdktf.json）。cdktf.json を変えたら再実行
 ```

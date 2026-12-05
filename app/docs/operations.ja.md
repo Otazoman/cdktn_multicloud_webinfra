@@ -2,7 +2,7 @@
 
 [English](operations.md)
 
-deploy / destroy の手順と既知の問題です。コマンドはすべて、その環境の `cdktn-backend` コンテナの中で、`/app` から実行します（getting-started.ja.md の「環境」を参照）。
+deploy / destroy の手順と既知の問題です。コマンドはすべて、その環境の `cdktn-webinfra` コンテナの中で、`/app` から実行します（getting-started.ja.md の「環境」を参照）。
 
 ## 環境
 
@@ -11,7 +11,7 @@ deploy / destroy の手順と既知の問題です。コマンドはすべて、
 ```bash
 # ホストで
 DEPLOY_ENV=stg docker compose -p cdktn-stg up -d
-docker compose -p cdktn-stg exec cdktn-backend bash
+docker compose -p cdktn-stg exec cdktn-webinfra bash
 # コンテナの中で
 echo "$DEPLOY_ENV"   # diff / deploy / destroy の前に環境を確認する
 ```

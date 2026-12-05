@@ -25,13 +25,13 @@ built with [CDK Terrain (cdktn)](https://github.com/open-constructs/cdk-terrain)
 Requirements: Docker and Docker Compose, plus accounts for the clouds you deploy to.
 
 ```bash
-git clone https://github.com/Otazoman/cdktn_multicloud_backend.git
-cd cdktn_multicloud_backend
+git clone https://github.com/Otazoman/cdktn_multicloud_webinfra.git
+cd cdktn_multicloud_webinfra
 
 cp .env.sample .env            # tool versions
 cp .env.ENV.sample .env.dev    # credentials and secrets of the dev environment
 DEPLOY_ENV=dev docker compose -p cdktn-dev up -d --build
-docker compose -p cdktn-dev exec cdktn-backend bash
+docker compose -p cdktn-dev exec cdktn-webinfra bash
 
 # inside the container (working directory: /app)
 npm install

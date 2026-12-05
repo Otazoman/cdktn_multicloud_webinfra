@@ -23,13 +23,13 @@
 必要なもの: Docker と Docker Compose、deploy 先のクラウドのアカウント。
 
 ```bash
-git clone https://github.com/Otazoman/cdktn_multicloud_backend.git
-cd cdktn_multicloud_backend
+git clone https://github.com/Otazoman/cdktn_multicloud_webinfra.git
+cd cdktn_multicloud_webinfra
 
 cp .env.sample .env            # ツールのバージョン
 cp .env.ENV.sample .env.dev    # dev 環境の認証情報と秘密の値
 DEPLOY_ENV=dev docker compose -p cdktn-dev up -d --build
-docker compose -p cdktn-dev exec cdktn-backend bash
+docker compose -p cdktn-dev exec cdktn-webinfra bash
 
 # コンテナの中（作業ディレクトリ: /app）
 npm install

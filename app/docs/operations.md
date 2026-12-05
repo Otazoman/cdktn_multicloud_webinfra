@@ -3,7 +3,7 @@
 [日本語](operations.ja.md)
 
 Deploy / destroy procedures and known issues. Run all commands inside the
-`cdktn-backend` container of the environment, from `/app`
+`cdktn-webinfra` container of the environment, from `/app`
 (see getting-started.md, "Environments").
 
 ## Environments
@@ -15,7 +15,7 @@ is started) with that environment's credentials (`.env.<env>`), settings
 ```bash
 # on the host
 DEPLOY_ENV=stg docker compose -p cdktn-stg up -d
-docker compose -p cdktn-stg exec cdktn-backend bash
+docker compose -p cdktn-stg exec cdktn-webinfra bash
 # in the container
 echo "$DEPLOY_ENV"   # check the environment before diff / deploy / destroy
 ```

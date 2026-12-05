@@ -17,7 +17,7 @@ This guide covers everything needed before the first `cdktn deploy`.
 - Docker and Docker Compose (tested with Docker 28.5 / Compose 2.40 on Ubuntu 24.04)
 - An account for each cloud you deploy to (AWS, Google Cloud project, Azure subscription)
 
-All commands run inside the `cdktn-backend` container, which provides Node.js,
+All commands run inside the `cdktn-webinfra` container, which provides Node.js,
 the cdktn CLI, Terraform and OpenTofu (see `Dockerfile`).
 
 ### Environments
@@ -38,7 +38,7 @@ object ID for the Azure CI/CD. If you add a value later, restart the container
 cp .env.sample .env                        # tool versions (build arguments)
 cp .env.ENV.sample .env.dev                # fill in (sections 2, 3 and 5)
 DEPLOY_ENV=dev docker compose -p cdktn-dev up -d --build
-docker compose -p cdktn-dev exec cdktn-backend bash   # working directory: /app
+docker compose -p cdktn-dev exec cdktn-webinfra bash   # working directory: /app
 npm install
 cdktn get    # generates .gen/ (Azure DevOps provider, cdktf.json); again after changing it
 ```
