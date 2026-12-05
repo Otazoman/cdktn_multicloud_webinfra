@@ -26,7 +26,11 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
   if (!isFeatureEnabled("azure", "alerting")) {
     return;
   }
-  const { logAlerts, uptimeCheck } = azureAlertingConfig;
+  const { uptimeCheck } = azureAlertingConfig;
+  // Log alerts of a later build stage are created only from that stage
+  const logAlerts = azureAlertingConfig.logAlerts.filter(
+    ({ fromStage }) => (fromStage ?? 1) <= buildStage(),
+  );
   const metricAlerts = azureAlertingConfig.metricAlerts.filter(
     ({ enabled }) => enabled !== false,
   );
@@ -121,7 +125,7 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
     resourceGroupName: azureMonitorConfig.resourceGroupName,
     location: azureMonitorConfig.location,
     tags: azureMonitorConfig.tags,
-    logAlerts: logAlerts.map(({ notify, scopes, ...alert }) => {
+    logAlerts: logAlerts.map(({ notify, scopes, fromStage: _fromStage, ...alert }) => {
       const resolvedScopes = scopes ?? (workspaceId ? [workspaceId] : undefined);
       if (!resolvedScopes) {
         throw new Error(

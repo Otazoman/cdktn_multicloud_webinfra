@@ -333,10 +333,9 @@ describe("configured alerts (config/<cloud>/monitoring.ts)", () => {
 
   test("AWS: API errors, journal job failures, 5xx and latency of the built ALB only", () => {
     const filters = resourcesOf(synth, "aws_cloudwatch_log_metric_filter");
-    expect(filters.map((f) => f.pattern).sort()).toEqual(['"Journal pruning failed"', '"failed"']);
+    expect(filters.map((f) => f.pattern).sort()).toEqual(['"Journal pruning failed"']);
     const alarms = resourcesOf(synth, "aws_cloudwatch_metric_alarm");
     expect(alarms.map((a) => a.alarm_name).sort()).toEqual([
-      "api-errors",
       "journal-prune-failed",
       "plain-http-alb-elb-5xx",
       "plain-http-alb-latency",
@@ -354,7 +353,6 @@ describe("configured alerts (config/<cloud>/monitoring.ts)", () => {
   test("Google Cloud: log metrics and policies, 5xx and latency of the built load balancer only", () => {
     const policies = resourcesOf(synth, "google_monitoring_alert_policy");
     expect(policies.map((p) => p.display_name).sort()).toEqual([
-      "api-errors",
       "cloud-build-failed",
       "cloud-build-succeeded",
       "journal-prune-failed",
@@ -371,7 +369,6 @@ describe("configured alerts (config/<cloud>/monitoring.ts)", () => {
       'forwarding_rule_name="run-regional-http-lb-http-fw"',
     );
     expect(resourcesOf(synth, "google_logging_metric").map((m) => m.name).sort()).toEqual([
-      "api-errors",
       "journal-prune-failed",
     ]);
   });
@@ -402,7 +399,7 @@ describe("configured alerts (config/<cloud>/monitoring.ts)", () => {
 
   test("Azure: log alerts, and 5xx, unhealthy hosts and latency of the built Application Gateway", () => {
     const logAlerts = resourcesOf(synth, "azurerm_monitor_scheduled_query_rules_alert_v2");
-    expect(logAlerts.map((a) => a.name).sort()).toEqual(["api-errors", "journal-prune-failed"]);
+    expect(logAlerts.map((a) => a.name).sort()).toEqual(["journal-prune-failed"]);
     const metricAlerts = resourcesOf(synth, "azurerm_monitor_metric_alert");
     expect(metricAlerts.map((a) => a.name).sort()).toEqual([
       "plain-http-appgw-5xx",
@@ -603,5 +600,57 @@ describe("uptime checks of /readyz (config/<cloud>/monitoring.ts uptimeCheck)", 
       azureAlertingConfig.uptimeCheck.enabled = originals.azure;
       latencyAlarms.forEach((a: any) => (a.enabled = true));
     }
+  }, 120000);
+});
+
+describe("api-errors alerts are created from build stage 3 (fromStage)", () => {
+  const stageOriginal = process.env.BUILD_STAGE;
+  afterEach(() => {
+    process.env.BUILD_STAGE = stageOriginal;
+  });
+
+  const synthAt = (stage: string) => {
+    process.env.BUILD_STAGE = stage;
+    return synthWith(true);
+  };
+
+  const names = (synth: any) => ({
+    awsFilters: resourcesOf(synth, "aws_cloudwatch_log_metric_filter").map((f) => f.name),
+    awsAlarms: resourcesOf(synth, "aws_cloudwatch_metric_alarm").map((a) => a.alarm_name),
+    googleLogMetrics: resourcesOf(synth, "google_logging_metric").map((m) => m.name),
+    googlePolicies: resourcesOf(synth, "google_monitoring_alert_policy").map((p) => p.display_name),
+    azureLogAlerts: resourcesOf(synth, "azurerm_monitor_scheduled_query_rules_alert_v2").map((a) => a.name),
+  });
+
+  test.each(["1", "2"])(
+    "at build stage %s: no api-errors on any cloud, journal-prune alerts stay",
+    (stage) => {
+      const synth = synthAt(stage);
+      const n = names(synth);
+      expect(n.awsFilters).toContain("journal-prune-failed");
+      expect(n.awsFilters).not.toContain("api-errors");
+      expect(n.awsAlarms).toContain("journal-prune-failed");
+      expect(n.awsAlarms).not.toContain("api-errors");
+      expect(n.googleLogMetrics).toContain("journal-prune-failed");
+      expect(n.googleLogMetrics).not.toContain("api-errors");
+      expect(n.googlePolicies).toContain("journal-prune-failed");
+      expect(n.googlePolicies).not.toContain("api-errors");
+      expect(n.azureLogAlerts).toContain("journal-prune-failed");
+      expect(n.azureLogAlerts).not.toContain("api-errors");
+    },
+    120000,
+  );
+
+  test("at build stage 3: api-errors is created on all three clouds", () => {
+    const synth = synthAt("3");
+    const n = names(synth);
+    expect(n.awsFilters).toContain("api-errors");
+    expect(n.awsAlarms).toContain("api-errors");
+    expect(n.googleLogMetrics).toContain("api-errors");
+    expect(n.googlePolicies).toContain("api-errors");
+    expect(n.azureLogAlerts).toContain("api-errors");
+    // Moved from the configured alerts block (HEAD): AWS metric filter pattern
+    const apiFilter = resourcesOf(synth, "aws_cloudwatch_log_metric_filter").find((f) => f.name === "api-errors");
+    expect(apiFilter.pattern).toBe('"failed"');
   }, 120000);
 });

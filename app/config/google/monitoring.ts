@@ -27,8 +27,16 @@ export type GoogleAlertPolicyConfig = Omit<
   loadBalancer?: string;
   /** Created only when the cicd feature is enabled (build results) */
   cicd?: boolean;
+  /** Created only when the build stage is at least this (config/buildstage.ts). Default: 1 */
+  fromStage?: number;
   /** false: the policy is not created. Default: true */
   enabled?: boolean;
+};
+
+/** Log-based metric. `fromStage`: see GoogleAlertPolicyConfig. */
+export type GoogleLogMetricConfig = GcpLogMetricDefinition & {
+  /** Created only when the build stage is at least this (config/buildstage.ts). Default: 1 */
+  fromStage?: number;
 };
 
 /**
@@ -61,7 +69,7 @@ export interface GoogleUptimeCheckConfig {
 export const googleAlertingConfig: {
   notificationTargets: GoogleNotificationTargetConfig[];
   /** Log-based metrics usable from alertPolicies (metric type "logging.googleapis.com/user/<name>") */
-  logMetrics: GcpLogMetricDefinition[];
+  logMetrics: GoogleLogMetricConfig[];
   alertPolicies: GoogleAlertPolicyConfig[];
   uptimeCheck: GoogleUptimeCheckConfig;
 } = {
@@ -82,6 +90,7 @@ export const googleAlertingConfig: {
       filter:
         'resource.type="cloud_run_revision" AND ' +
         'resource.labels.service_name="web-service-with-lb" AND textPayload:"failed"',
+      fromStage: 3,
     },
     // The journal pruning job (Cloud Run job, apicontainer.ts journalPrune)
     {
@@ -91,10 +100,11 @@ export const googleAlertingConfig: {
   ],
   alertPolicies: [
     ...[
-      { name: "api-errors", resourceType: "cloud_run_revision" },
+      { name: "api-errors", resourceType: "cloud_run_revision", fromStage: 3 },
       { name: "journal-prune-failed", resourceType: "cloud_run_job" },
-    ].map(({ name, resourceType }) => ({
+    ].map(({ name, resourceType, fromStage }) => ({
       displayName: name,
+      fromStage,
       combiner: "OR" as const,
       conditionFilter:
         `metric.type="logging.googleapis.com/user/${name}" AND ` +

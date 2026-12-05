@@ -15,12 +15,20 @@ export interface AwsNotificationTargetConfig {
   tags?: { [key: string]: string };
 }
 
+/** Metric filter. `fromStage`: see AwsAlarmConfig. */
+export type AwsMetricFilterConfig = AwsMetricFilterDefinition & {
+  /** Created only when the build stage is at least this (config/buildstage.ts). Default: 1 */
+  fromStage?: number;
+};
+
 /** CloudWatch alarm. `notify` lists notificationTargets keys. */
 export type AwsAlarmConfig = Omit<
   AwsMetricAlarmDefinition,
   "alarmActions" | "okActions"
 > & {
   notify?: string[];
+  /** Created only when the build stage is at least this (config/buildstage.ts). Default: 1 */
+  fromStage?: number;
   /**
    * ALB name in alb.ts: the alarm is created only when that ALB is built,
    * with its `LoadBalancer` dimension (e.g. for HTTPCode_ELB_5XX_Count)
@@ -62,7 +70,7 @@ export const awsAlertingConfig: {
    * CloudWatch Log Metric Filters. Add entries here to extract custom
    * metrics (e.g. error counts) from the log groups in cloudwatchlogs.ts.
    */
-  metricFilters: AwsMetricFilterDefinition[];
+  metricFilters: AwsMetricFilterConfig[];
   /**
    * CloudWatch Metric Alarms on built-in AWS metrics or on the custom
    * metrics produced by metricFilters.
@@ -92,6 +100,7 @@ export const awsAlertingConfig: {
       pattern: '"failed"',
       metricName: "ApiErrors",
       metricNamespace: "Custom/API",
+      fromStage: 3,
     },
     // The journal pruning job runs the API task definition (same log group)
     {
@@ -104,7 +113,7 @@ export const awsAlertingConfig: {
   ],
   alarms: [
     ...[
-      { alarmName: "api-errors", metricName: "ApiErrors" },
+      { alarmName: "api-errors", metricName: "ApiErrors", fromStage: 3 },
       { alarmName: "journal-prune-failed", metricName: "JournalPruneFailed" },
     ].map((a) => ({
       ...a,

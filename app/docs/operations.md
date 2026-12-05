@@ -294,6 +294,8 @@ repository, `config/notifications.ts`); every cloud's notification target
 | `<load balancer>-uptime` (from build stage 3) | Route 53 health check of `/readyz` (every 30 s, unhealthy after 3 failures), alarm in us-east-1 | Uptime check of `/readyz` (every 60 s, from Google's checker regions) | Application Insights standard test of `/readyz` (every 5 minutes, from 3 locations) | AWS: the health check is unhealthy. Google: more than 1 region fails for 2 minutes. Azure: 2 or more locations fail. Notices the API is down even without traffic |
 | Build results (with the `cicd` feature) | EventBridge rule on the CodeBuild project's state changes (`SUCCEEDED`, `FAILED`, `STOPPED`) to the SNS topic (`buildNotifications`) | Log-match alert policies on the Cloud Build logs: `cloud-build-succeeded` (`DONE`), `cloud-build-failed` (lines starting with `ERROR`); at most one email per 5 minutes each | — (Azure DevOps emails the person who ran the pipeline) | A CI/CD build ends |
 
+`api-errors` is created from build stage 3 only (the placeholder image of stages 1 and 2 logs `failed` for scanner requests).
+
 The load balancer alerts are written for both the HTTP and the HTTPS load
 balancer of each cloud; only the one that is built gets them, so switching
 between them needs no change in the alerts.

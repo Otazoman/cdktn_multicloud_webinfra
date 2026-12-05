@@ -64,6 +64,8 @@ export type AzureLogAlertConfig = Omit<
   scopes?: string[];
   /** azureMonitorConfig.actionGroups keys */
   notify?: string[];
+  /** Created only when the build stage is at least this (config/buildstage.ts). Default: 1 */
+  fromStage?: number;
 };
 
 /** Metric alert. Set either `target` (resolved to its ID) or `scopes`. */
@@ -162,6 +164,7 @@ export const azureAlertingConfig: {
       {
         name: "api-errors",
         query: 'ContainerAppConsoleLogs | where ContainerAppName == "backend-api-service" and Log has "failed"',
+        fromStage: 3,
       },
       {
         name: "journal-prune-failed",

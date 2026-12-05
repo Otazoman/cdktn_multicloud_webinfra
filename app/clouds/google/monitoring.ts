@@ -82,10 +82,15 @@ export function createGoogleMonitoring(ctx: GoogleBuildContext): void {
 
   new GcpMonitoringResources(scope, "google-alerting-monitoring", googleProvider, {
     projectId: PROJECT_NAME,
-    logMetrics: googleAlertingConfig.logMetrics,
+    // Log metrics and policies of a later build stage are skipped together
+    // (a policy references its metric by name)
+    logMetrics: googleAlertingConfig.logMetrics
+      .filter(({ fromStage }) => (fromStage ?? 1) <= buildStage())
+      .map(({ fromStage: _fromStage, ...metric }) => metric),
     notificationChannels,
     alertPolicies: [...googleAlertingConfig.alertPolicies, ...uptimePolicies]
       .filter(({ enabled }) => enabled !== false)
+      .filter(({ fromStage }) => (fromStage ?? 1) <= buildStage())
       // Policies of a load balancer only while it is built (HTTP and HTTPS
       // load balancers are alternatives)
       .filter(
@@ -96,7 +101,7 @@ export function createGoogleMonitoring(ctx: GoogleBuildContext): void {
       )
       // Build results only with CI/CD
       .filter(({ cicd }) => !cicd || isFeatureEnabled("google", "cicd"))
-      .map(({ notify, loadBalancer: _loadBalancer, cicd: _cicd, enabled: _enabled, ...policy }) => ({
+      .map(({ notify, loadBalancer: _loadBalancer, cicd: _cicd, enabled: _enabled, fromStage: _fromStage, ...policy }) => ({
         ...policy,
         notificationChannels: notify?.flatMap((key) => {
           const names = channelNamesByKey[key];

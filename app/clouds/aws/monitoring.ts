@@ -45,13 +45,17 @@ export function createAwsMonitoring(ctx: AwsBuildContext): void {
 
   // Log groups are created up-front (aws-global-cloudwatch); referencing
   // their name attribute orders the metric filters after them.
-  const metricFilters = awsAlertingConfig.metricFilters.map((filter) => ({
-    ...filter,
-    logGroupName: getLogGroup(
-      filter.logGroupName,
-      `metric filter "${filter.name}"`,
-    ).name,
-  }));
+  // Filters and alarms of a later build stage are skipped together (alarms
+  // reference the custom metric of their filter)
+  const metricFilters = awsAlertingConfig.metricFilters
+    .filter(({ fromStage }) => (fromStage ?? 1) <= buildStage())
+    .map(({ fromStage: _fromStage, ...filter }) => ({
+      ...filter,
+      logGroupName: getLogGroup(
+        filter.logGroupName,
+        `metric filter "${filter.name}"`,
+      ).name,
+    }));
 
   // Separate from the up-front Log Group construct (aws-global-cloudwatch)
   // so that alarms can reference resources created by the other modules.
@@ -67,7 +71,8 @@ export function createAwsMonitoring(ctx: AwsBuildContext): void {
         // Alarms of an ALB only while it is built (HTTP and HTTPS ALBs are
         // alternatives)
         .filter((alarm) => !alarm.loadBalancer || ctx.albsByName?.[alarm.loadBalancer])
-        .map(({ notify, notifyOnOk, loadBalancer, enabled: _enabled, ...alarm }) => {
+        .filter((alarm) => (alarm.fromStage ?? 1) <= buildStage())
+        .map(({ notify, notifyOnOk, loadBalancer, enabled: _enabled, fromStage: _fromStage, ...alarm }) => {
           const topicArns = notify?.map((key) =>
             getTopicArn(key, alarm.alarmName),
           );

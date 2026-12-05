@@ -211,6 +211,8 @@ az containerapp job start -n <ジョブ名> -g <リソースグループ>
 | `<ロードバランサー>-uptime`（構築の段階 3 から） | Route 53 のヘルスチェックで `/readyz`（30 秒ごと、3 回続けて失敗で異常）、アラームは us-east-1 | 稼働時間チェックで `/readyz`（60 秒ごと、Google のチェックの各リージョンから） | Application Insights の標準テストで `/readyz`（5 分ごと、3 地点から） | AWS: ヘルスチェックが異常。Google: 2 分間、2 つ以上のリージョンで失敗。Azure: 2 地点以上で失敗。アクセスがなくても API が止まったことに気づける |
 | ビルドの結果（`cicd` が有効なとき） | CodeBuild のプロジェクトの状態の変化（`SUCCEEDED`・`FAILED`・`STOPPED`）を EventBridge のルールで SNS のトピックへ（`buildNotifications`） | Cloud Build のログに一致するログ一致のアラートのポリシー：`cloud-build-succeeded`（`DONE`）、`cloud-build-failed`（`ERROR` で始まる行）。それぞれ最短 5 分に 1 通 | —（Azure DevOps がパイプラインを実行した人にメールする） | CI/CD のビルドが終わったとき |
 
+`api-errors` は構築の段階 3 から作られます（段階 1・2 の仮のイメージは、スキャナーのリクエストに対して `failed` をログに出すため）。
+
 ロードバランサーのアラートは、各クラウドの HTTP と HTTPS の両方のロードバランサーについて書いてあり、作られているほうにだけ
 作られます。HTTP と HTTPS を切り替えても、アラートの設定を変える必要はありません。
 
