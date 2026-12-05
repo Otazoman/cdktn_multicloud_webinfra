@@ -5,9 +5,12 @@
 ## 1. 目的と要件
 
 - 静的サイトのホスティング（StaticWebsiteHosting）。フロントエンドとバックエンドをセットで扱える。フロントエンドだけ・バックエンドだけ・両方のどれでも構築できる。
-- 公開の名前は、本番はルートドメイン（ゾーンのルート）、検証は `feweb.tohonokai.com`（独立したゾーンのルート。親ゾーン `tohonokai.com` から NS で委任）。設定で切り替える。3 クラウドで同時に稼働（Active-Active-Active）し、落ちたクラウドは自動で外す。どのクラウドにつながっても証明書のエラーを出さない。
+- 公開の名前は、本番はルートドメイン（ゾーンのルート）、検証は `feweb.tohonokai.com`（独立したゾーンのルート。親ゾーン `tohonokai.com` から NS で委任）。設定で切り替える。2 クラウドまたは 3 クラウドで同時に稼働（Active-Active）し、落ちたクラウドは自動で外す。どのクラウドにつながっても証明書のエラーを出さない。
+- 配置は、1 クラウドだけ・2 クラウド・3 クラウドのどれでもよい（バックエンドと同じ）。
+  - 2 クラウド以上: 公開の名前を使う（重み付けレコード・ヘルスチェック）。
+  - 1 クラウドだけ: 公開の名前を省略し、そのクラウドの名前だけで使える。公開の名前をそのクラウドに向けることもできる（単純なレコード。重みなし）。
 - フロントエンドのコードは新しい専用のリポジトリ。各クラウドのパイプラインでビルドして配る。
-- 静的サイトを複数作れるようにする（設定は §9。相談中）。
+- 静的サイトを複数作れるようにする（設定は §9）。
 
 ## 2. 全体の構成
 
@@ -16,19 +19,20 @@
   │ DNS 問い合わせ
   ▼
 Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS で委任）
-  ゾーンのルート（feweb.tohonokai.com）の重み付けレコード × 3（各レコードにヘルスチェック）
+  ゾーンのルート（feweb.tohonokai.com）の重み付けレコード × クラウド数（2 または 3。各レコードにヘルスチェック）
   │ 正常なクラウドを重みで 1 つ返す
   ▼
   ├─ AWS:    CloudFront のエイリアス → CloudFront → S3
   ├─ Google: A レコード（固定 IP）→ グローバル外部 LB → GCS（バックエンドバケット）
   └─ Azure:  A レコード（固定 IP）→ Application Gateway → Blob（静的サイト）
 
-各クラウドの名前（仮: feweb.awstest.tohonokai.com / feweb.googletest.tohonokai.com / feweb.azuretest.tohonokai.com）
-  ※ ヘルスチェックの対象と直接アクセス用。各クラウドの公開ゾーンに置く。名前は設定で決める（§12）
+各クラウドの名前（既定: `<サイト名>.<そのクラウドの PUBLIC_DOMAIN>`。例: feweb.awstest.tohonokai.com / feweb.googletest.tohonokai.com / feweb.azuretest.tohonokai.com）
+  ※ ヘルスチェックの対象と直接アクセス用。各クラウドの公開ゾーンに置く。設定で変えられる（§11）
 ```
 
 - ゾーンのルートには CNAME を置けないので、重み付けは CloudFront のエイリアスと A レコード（固定 IP）で作る。
 - エイリアスと A レコードを 1 つの重み付けのまとまりに混ぜられるかは未確認（検証で必ず確かめる。§13）。
+- 1 クラウドだけのサイトは、重み付けを使わない（公開の名前を省略するか、単純なレコードにする）。
 
 ## 3. 利用者がアクセスしたときの動き
 
@@ -46,22 +50,32 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 - DNS のキャッシュが切れた利用者から順に移る。
 - 回復すると自動で戻る。表示中の画面はそのまま使える。
 
-**3 つとも異常のとき**
+**全部のクラウドが異常のとき**
 
 - Route 53 は全部を正常とみなして、全部を返す（仕様）。
 
 **中身（ビルド）**
 
-- 3 クラウドで同じにする。
+- 配置したクラウドすべてで同じにする。
 
 ## 4. クラウドごとの入り口
 
 | クラウド | 配信 | 証明書 | 備考 |
 |---|---|---|---|
-| AWS | S3（非公開。Object Ownership = Bucket owner enforced）＋ CloudFront（OAC、HTTP → HTTPS 転送） | ACM（us-east-1。CloudFront と同じアカウント）。`feweb.tohonokai.com` と AWS の名前を含める。DNS の確認用 CNAME は、検証では `feweb` のゾーンに置く（§5.3） | 代替ドメイン名は 2 つの名前。同じ名前を登録できる CloudFront は 1 つだけ |
-| Google | GCS（非公開。LB のサービスエージェントに `roles/storage.objectViewer`）＋ グローバル外部アプリケーション LB（バックエンドバケット、HTTP → HTTPS 転送、固定 IP） | Certificate Manager の Google 管理の証明書（DNS 認証）。`PER_PROJECT_RECORD` を使い、Let's Encrypt の TXT `_acme-challenge.feweb…` とぶつからないようにする | 今の API の LB はリージョン単位。フロントエンドはグローバル（2026-12-05 決定）。LB に直接付ける方式の証明書は、DNS が他を向いていると発行できないので使わない |
-| Azure | Blob の静的サイト（`$web`。エンドポイントは匿名で読める）＋ Application Gateway（Standard_v2。新しく作る。VNet のサブネットが必要） | Let's Encrypt（lego、DNS-01、Route 53 に TXT を書く。最小限の IAM 権限）→ Key Vault → Application Gateway | 待ち受けに 2 つの名前（マルチサイト）。Blob への転送は Host を Blob の名前に置き換え、ヘルスプローブも Blob の名前で行う |
+| AWS | S3（非公開。Object Ownership = Bucket owner enforced）＋ CloudFront（OAC、HTTP → HTTPS 転送） | ACM（us-east-1。CloudFront と同じアカウント）。`feweb.tohonokai.com` と AWS の名前を含める。DNS の確認用 CNAME は、検証では `feweb` のゾーンに置く（§5.3） | 代替ドメイン名は 2 つの名前。同じ名前を登録できる CloudFront は 1 つだけ。入り口の設定はない（サイトごとに CloudFront。基本料金なし） |
+| Google | GCS（非公開。LB のサービスエージェントに `roles/storage.objectViewer`）＋ グローバル外部アプリケーション LB（バックエンドバケット、HTTP → HTTPS 転送、固定 IP） | Certificate Manager の Google 管理の証明書（DNS 認証）。`PER_PROJECT_RECORD` を使い、Let's Encrypt の TXT `_acme-challenge.feweb…` とぶつからないようにする | 今の API の LB はリージョン単位。フロントエンドはグローバル（2026-12-05 決定）。LB に直接付ける方式の証明書は、DNS が他を向いていると発行できないので使わない。入り口は `entry` で専用か共有（下の注記） |
+| Azure | Blob の静的サイト（`$web`。エンドポイントは匿名で読める）＋ Application Gateway（SKU は設定で選ぶ: `Basic` \| `Standard_v2`。VNet のサブネットが必要。入り口は `entry` で専用か共有。SKU を選べるようにすることは決定（2026-12-05）。検証で使う SKU は未決（提案: Basic。§12）） | Let's Encrypt（lego、DNS-01、Route 53 に TXT を書く。最小限の IAM 権限）→ Key Vault → Application Gateway | 待ち受けに 2 つの名前（マルチサイト）。Blob への転送は Host を Blob の名前に置き換え、ヘルスプローブも Blob の名前で行う |
 
+- 入り口（C）: Google と Azure は、サイトごとに設定で `entry` を決める。
+  - `entry: { type: "dedicated" }`: このサイト専用の入り口を作る。名前はサイトから決まり、設定で変えられる。
+  - `entry: { type: "shared", lbName: "<名前>" }`: フロントエンドの入り口の一覧（Google は `google/loadbalancers.ts`、Azure は `azure/appgateways.ts`）にある入り口を、複数のサイトで共有する。
+  - バックエンドの LB・Application Gateway は共有しない（§11）。
+- 証明書（B）: 各クラウドのサイトに `certificateConfig: { enabled, mode, ... }` を置く（バックエンドの ALB と同じ形）。
+  - mode: AWS `AWS_MANAGED`（ACM が発行）・`IMPORT`（手持ちの証明書を ACM に取り込む）、Google `CERTIFICATE_MANAGER`・`IMPORT`、Azure `LETS_ENCRYPT`・`IMPORT`。
+  - `IMPORT` はバックエンドと同じく証明書のファイルのパスを使う（AWS は `certificatePath`・`privateKeyPath`・`certificateChainPath`、Azure は PFX）。
+  - `enabled: false` は証明書を発行しない。AWS は CloudFront の既定ドメイン（`xxxx.cloudfront.net`。CloudFront の証明書で HTTPS）、Google・Azure は自分の名前または IP で HTTP のみ。
+  - 証明書を発行しない・`IMPORT` は、主に 1 クラウドだけで動かすときの想定。
+  - `enabled: false` のクラウドは公開の名前に入れられない（synth エラー）。利用者に証明書のエラーが出るため。
 - 未確認（構築で確かめる）:
   - Google のバケットを非公開にして、グローバル LB だけから読ませる設定。
   - Application Gateway → Blob の Host の置き換えとプローブ。
@@ -104,7 +118,7 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 | 書くもの | 書く場所 | 今のポリシーで書けるか |
 |---|---|---|
 | `feweb` の NS（委任） | 親ゾーン | 書ける。サブドメインの一覧に `feweb` を足すだけ |
-| 公開の名前（ゾーンのルート）の重み付けレコード × 3（CloudFront のエイリアス、固定 IP の A レコード。ヘルスチェック付き） | `feweb` のゾーン | 親ゾーンには書かない。対象外 |
+| 公開の名前（ゾーンのルート）の重み付けレコード × クラウド数（CloudFront のエイリアス、固定 IP の A レコード。ヘルスチェック付き） | `feweb` のゾーン | 親ゾーンには書かない。対象外 |
 | ACM の確認用 CNAME（`_xxx.feweb.tohonokai.com`） | `feweb` のゾーン | 同上（名前は ACM が決める。未確認） |
 | Google の DNS 認証の CNAME | `feweb` のゾーン | 同上（名前は Certificate Manager が決める。未確認） |
 | Let's Encrypt の TXT（`_acme-challenge.feweb.tohonokai.com`） | `feweb` のゾーン | 同上。Azure のジョブ用に最小限の権限を作る（下の注記） |
@@ -132,6 +146,8 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 | Google | Certificate Manager（Google 管理） | DNS 認証（`PER_PROJECT_RECORD`） | Google の自動更新（未確認） |
 | Azure | Let's Encrypt（lego、DNS-01） | `feweb` のゾーンに TXT | ジョブで更新（置き場所は未決。§8） |
 
+- 証明書の mode（§4 の B と同じ）: AWS `AWS_MANAGED` \| `IMPORT`、Google `CERTIFICATE_MANAGER` \| `IMPORT`、Azure `LETS_ENCRYPT` \| `IMPORT`。上の表は既定（`AWS_MANAGED`・`CERTIFICATE_MANAGER`・`LETS_ENCRYPT`）。
+
 - Let's Encrypt の上限:
   - 登録ドメイン（`tohonokai.com`）全体で 7 日に 50 枚（API の証明書と共有）。
   - 同じ名前の組み合わせは 7 日に 5 枚。dev を作り直すたびに 1 枚使う。
@@ -140,8 +156,8 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 ## 7. 監視
 
 - Route 53 のヘルスチェック:
-  - 対象: 各クラウドの名前（`feweb.<cloud>test…`）。
-  - 方式: HTTPS、パス `/`、30 秒間隔、3 回で異常。
+  - 対象: 各クラウドの名前（§2。既定は `<サイト名>.<クラウドの PUBLIC_DOMAIN>`）。
+  - 方式: HTTPS、パス `/`、30 秒間隔、3 回で異常。設定は `healthCheck`（`path`・`requestInterval`・`failureThreshold`）。
   - 用途: 切り替え。異常の通知もする。
 - API の死活監視（`apiHealthTargets`）とは**別の一覧**にする。
 - 証明書の期限の監視: 未決。
@@ -168,29 +184,96 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
   - Azure の Application Gateway の VNet を、どのスタックが持つか。
   - スタックをまたぐ値の受け渡し（リポジトリに前例がない）。
 
-## 9. 設定ファイル（複数サイト）— 相談中
+## 9. 設定ファイル（複数サイト）
 
-- 方針: backend の設定（配列 ＋ `build`、`byEnv`）を踏襲し、静的サイトを複数作れるようにする。
-- 叩き台: `config/frontend/sites.ts` にサイトの配列を置く。各サイトの項目:
+- 方針: backend の設定（配列 ＋ `build`、`byEnv`）を踏襲する。静的サイトは複数作れる。
+- 配置（2026-12-05 決定）:
 
-| 項目 | 内容 |
+```
+config/frontend/
+ ├ sites.ts            … サイトのリスト（公開の名前・ゾーン・各クラウドの項目への参照・重み・ヘルスチェック）
+ ├ aws/staticsites.ts  … CloudFront＋S3 のリスト（1 件 = 1 サイト分）
+ ├ google/loadbalancers.ts … 共有するグローバル LB のリスト（entry.type = "shared" のとき）
+ ├ google/staticsites.ts   … GCS のリスト（entry を持つ）
+ ├ azure/appgateways.ts    … 共有する Application Gateway のリスト（entry.type = "shared" のとき）
+ ├ azure/staticsites.ts    … Blob のリスト（entry を持つ）
+ └ cicd.ts             … フロントエンドのパイプラインのリスト
+```
+
+### 9.1 共通の決まり（backend と同じ）
+
+| 決まり | 内容 |
 |---|---|
-| 名前 | サイトの識別子 |
-| `build` | ビルドの設定 |
-| 公開の名前 | 例: `feweb.tohonokai.com` |
-| クラウドごとの設定 | 有効か、クラウドの名前、重み、入り口の設定 |
-| ヘルスチェックのパス | 例: `/` |
-| パイプライン | リポジトリ、環境ごとのブランチ |
+| `build` | 各エントリーの先頭に置く。`build: false` のエントリーは作らず、検証もしない |
+| `name` | 必須。`key` は省略できる（Terraform のアドレス。既定は `key ?? name`） |
+| `names: {...}` | 実際のリソース名。省略時は既定の名前 |
+| 環境ごとの値 | `byEnv({...})`、`envScopedName(...)` |
+| 秘密情報 | `process.env` だけから読む |
+| 参照 | 名前で参照する |
+| 位置 | construct の ID に、リストの位置を使わない |
+| 参照先がない場合 | 参照先がない、または `build: false` のとき、synth はエラーで止まる（backend のような黙った既定値への切り替えはしない） |
+| 一覧の追加 | 新しいリストは construct-ids の逆引きテストと `docs/configuration` の表に加える |
 
-- 相談したいこと:
-  - 入り口をサイトごとに作るか、共有するか。
-  - 目安（料金は §14）:
-    - Application Gateway は 1 台で月 200 ドル前後。複数サイトで 1 台を共有する（マルチサイトの待ち受け）ほうが安い。
-    - Google のグローバル LB も、1 つの転送ルールにホスト名のルールで共有できる。
-    - CloudFront は基本料金がないので、サイトごとでよい。
-  - サイトごとのバケット。
-  - 証明書の単位。
-  - パイプラインの単位。
+### 9.2 例（イメージ。確定ではない）
+
+(1) `config/frontend/sites.ts`（2 クラウド以上の例と、1 クラウドだけの例）:
+
+```ts
+export const frontendSiteConfigs: FrontendSiteConfig[] = [
+  {
+    build: true,
+    name: "feweb",
+    publicName: byEnv({ dev: "feweb.tohonokai.com", prod: "<本番のルートドメイン>" }),
+    zone: { createZone: true, delegateFromParent: true },
+    clouds: {
+      aws: { staticSite: "feweb", weight: 1 },
+      google: { staticSite: "feweb", weight: 1 },
+      azure: { staticSite: "feweb", weight: 1 },
+    },
+    healthCheck: { path: "/", requestInterval: 30, failureThreshold: 3 },
+  },
+  {
+    // 1 クラウドだけ: publicName を省略する。書かないクラウドには置かない
+    build: true,
+    name: "feweb-aws",
+    clouds: {
+      aws: { staticSite: "feweb-aws" },
+    },
+  },
+];
+```
+
+(2) `config/frontend/azure/staticsites.ts`:
+
+```ts
+export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
+  {
+    build: true,
+    name: "feweb",
+    entry: {
+      type: "dedicated",
+      sku: "Basic", // 提案。未決（§12）
+      // type: "shared", lbName: "frontend-appgw" // 共有するとき（azure/appgateways.ts の name）
+    },
+    names: { storageAccount: envScopedName("feweb") },
+    dnsConfig: { subdomain: PUBLIC_DOMAIN, fqdn: `feweb.${PUBLIC_DOMAIN}` },
+    certificateConfig: { enabled: true, mode: "LETS_ENCRYPT" },
+  },
+];
+```
+
+### 9.3 検証（synth で止める）
+
+- 公開の名前が 2 クラウド以上にあるとき、その各クラウドは `certificateConfig.enabled: true` が必要。
+- 参照（`staticSite`・`lbName` など）は、存在して `build: true` のものだけ。
+- ホスト名（各クラウドの名前・公開の名前）は、全体で一意（`clouds/hostnames.ts` と同じ考え方）。
+- Azure の Basic SKU: 1 つの入り口のリスナーとルールは、それぞれ 5 件まで（§12 の制限）。
+
+### 9.4 未決
+
+- `weight` と `healthCheck` の既定値。
+- `zone` の細かい形（`createZone`・`delegateFromParent` の意味）。
+- 検証で使う Azure の SKU（§12）。SKU を選べるようにすることは決定済み。
 
 ## 10. パイプライン
 
@@ -207,16 +290,24 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 | フロントエンド用の新しいリポジトリ | 作る |
 | 各クラウドのパイプライン | 各クラウドでビルドして配る |
 | 公開の名前 | 本番はルートドメイン、検証は `feweb.tohonokai.com` を独立したゾーンにしてそのルート。設定で切り替え（2026-12-05） |
-| 重み付けと切り替え | 3 クラウド同時稼働。異常なクラウドは外す |
+| 重み付けと切り替え | 2 または 3 クラウド同時稼働（配置による）。異常なクラウドは外す |
 | 入り口 | AWS は CloudFront ＋ S3、Google はグローバル LB ＋ GCS、Azure は Application Gateway ＋ Blob |
+| 配置 | 1 クラウド・2 クラウド・3 クラウドのどれでもよい（バックエンドと同じ）。2 クラウド以上は公開の名前を使い、重み付けとヘルスチェックで切り替える。1 クラウドだけのときは公開の名前を省略できる（2026-12-05） |
+| 証明書 | 各クラウドのサイトに `certificateConfig`（バックエンドの ALB と同じ形）。mode は AWS `AWS_MANAGED`・`IMPORT`、Google `CERTIFICATE_MANAGER`・`IMPORT`、Azure `LETS_ENCRYPT`・`IMPORT`。`enabled: false` は証明書を発行しない（主に 1 クラウドだけで動かすとき）。`enabled: false` のクラウドは公開の名前に入れられない（synth エラー）（2026-12-05） |
+| 入り口の共有 | Google と Azure は、サイトごとに `entry` で `dedicated`（サイト専用）か `shared`（フロントエンドの入り口の一覧を共有）を選ぶ。バックエンドの LB・Application Gateway は共有しない。理由: Azure の Application Gateway は、リスナーとルールを 1 つのリソースに全部書くため、共有するとフロントエンドの変更がバックエンドのスタックに入る。Google のバックエンド LB はリージョン単位で、フロントエンドはグローバル（2026-12-05） |
+| 各クラウドの名前 | 既定は `<サイト名>.<そのクラウドの PUBLIC_DOMAIN>`（例: `feweb.azuretest.tohonokai.com`）。設定で変えられる。ヘルスチェックの対象と直接アクセス用。証明書が有効なら証明書に含める（2026-12-05） |
 | Azure の証明書 | Let's Encrypt（Route 53 への最小限の書き込み権限） |
-| cdktn のリポジトリ | 1 つ。名前は `cdktn_multicloud_webinfra`（2026-12-05 に GitHub 上で改名済み。手元のフォルダー名は後で変更する）。スタックは base・backend・frontend |
+| Azure の Application Gateway の SKU | 設定で選べる（`entry.sku`）。検証で使う SKU は未決（§12）（2026-12-05） |
+| cdktn のリポジトリ | 1 つ。名前は `cdktn_multicloud_webinfra`（2026-12-05 に GitHub 上と手元のフォルダー名を改名済み）。スタックは base・backend・frontend |
 | 設計書の置き場所 | cdktn（`app/docs/ai/feat05_frontend_design.md`） |
 
 ## 12. 未決・相談事項
 
-- 複数サイトの設定（§9）。
-- 各クラウドの名前の付け方（§2）。
+- 複数サイトの設定の細部（§9.4）。
+- 検証で使う Azure の Application Gateway の SKU（§4・§14）。SKU を設定で選べるようにすることは決定（2026-12-05）。検証で使う SKU は提案が `Basic`（未決）。
+  - Basic は preview（機能の登録 `AllowApplicationGatewayBasicSku` が要る）。SLA の記載が矛盾している（99.9% と、preview では無しの記載）。
+  - Basic の制限: リスナー 5、ルール 5、バックエンドプール 5、200 接続/秒。Key Vault の証明書・マルチサイトは使える。URL の書き換え・mTLS・Private Link・WAF は使えない。
+  - 代わりの案（後で検討）: Container Apps の外部環境（§14）。
 - 親ゾーンの権限の形（§5.3・§5.4）。検証は `feweb` の NS 1 つだけ（サブドメイン一覧に追加）。本番の形は未決。
 - ヘルスチェックを作るアカウント（§5.5。本番のみ）。
 - Azure の VNet と証明書の更新ジョブの置き場所（§8）。
@@ -237,14 +328,29 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 - Application Gateway → Blob の Host の置き換えとプローブ。
 - GCS を非公開にして、グローバル LB から読めるか。
 - 切り替えにかかる時間。
+- Azure の Basic SKU:
+  - 課金の単位（固定 20 容量単位で課金されるか、使った分か）。
+  - preview の登録（`AllowApplicationGatewayBasicSku`）。
+  - Basic で固定 IP とカスタムプローブが使えるか。
+  - SLA の扱い。
+- `enabled: false` の AWS（`xxxx.cloudfront.net`）で、HTTPS の配信が動くか。
 
 ## 14. 費用の目安（未確定）
 
 | 項目 | 目安 |
 |---|---|
-| Application Gateway（Standard_v2） | 月 200 ドル前後 |
 | Google のグローバル LB の転送ルール 1 つ | 月 18 ドル前後 |
 | Route 53 のヘルスチェック（AWS 以外の宛先・HTTPS）1 件 | 月 2.75 ドル前後 |
 | CloudFront・ストレージ・転送量 | 使った分 |
+| Azure の入り口（下の比較） | — |
 
-- 料金のページで確かめる（未確認）。
+Azure の入り口の比較（Japan East・従量課金。Azure Retail Prices API の値。料金ページでは未確認）:
+
+| 入り口 | 目安（月・US$） | 備考 |
+|---|---|---|
+| Application Gateway Standard_v2 | 固定 ≈ 212 ＋ 容量単位 → ≈ 221〜280 | 最小容量を 0 にしても固定料金は残る |
+| Application Gateway Basic（preview） | 固定 ≈ 18 ＋ 容量単位 0.008/h → ≈ 27。固定 20 容量単位で課金される場合は ≈ 138（未確認） | preview。制限は §12 |
+| Container Apps の外部環境 | ≈ 5〜10 ＋ 環境の管理料金（≈ 73 の可能性。未確認） | 固定 IP。証明書は PFX か Key Vault。環境を作り直すと IP が変わる。配信は Blob から nginx のコンテナに変わる。バックエンドの Container Apps 環境は内部用のため再利用できない |
+| 単一の VM ＋ nginx | ≈ 10〜15 | 単一障害点。非推奨 |
+
+- 提案: 検証は Application Gateway Basic で始める（承認待ち。§12）。
