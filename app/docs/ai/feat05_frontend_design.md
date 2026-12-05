@@ -62,9 +62,9 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 
 | クラウド | 配信 | 証明書 | 備考 |
 |---|---|---|---|
-| AWS | S3（非公開。Object Ownership = Bucket owner enforced）＋ CloudFront（OAC、HTTP → HTTPS 転送） | ACM（us-east-1。CloudFront と同じアカウント）。`feweb.tohonokai.com` と AWS の名前を含める。DNS の確認用 CNAME は、検証では `feweb` のゾーンに置く（§5.3） | 代替ドメイン名は 2 つの名前。同じ名前を登録できる CloudFront は 1 つだけ。入り口の設定はない（サイトごとに CloudFront。基本料金なし） |
-| Google | GCS（非公開。LB のサービスエージェントに `roles/storage.objectViewer`）＋ グローバル外部アプリケーション LB（バックエンドバケット、HTTP → HTTPS 転送、固定 IP） | Certificate Manager の Google 管理の証明書（DNS 認証）。`PER_PROJECT_RECORD` を使い、Let's Encrypt の TXT `_acme-challenge.feweb…` とぶつからないようにする | 今の API の LB はリージョン単位。フロントエンドはグローバル（2026-12-05 決定）。LB に直接付ける方式の証明書は、DNS が他を向いていると発行できないので使わない。入り口は `entry` で専用か共有（下の注記） |
-| Azure | Blob の静的サイト（`$web`。エンドポイントは匿名で読める）＋ Application Gateway（SKU は設定で選ぶ: `Basic` \| `Standard_v2`。VNet のサブネットが必要。入り口は `entry` で専用か共有。SKU を選べるようにすることは決定。検証は `Basic`（2026-12-05）） | Let's Encrypt（lego、DNS-01、Route 53 に TXT を書く。最小限の IAM 権限）→ Key Vault → Application Gateway | 待ち受けに 2 つの名前（マルチサイト）。Blob への転送は Host を Blob の名前に置き換え、ヘルスプローブも Blob の名前で行う |
+| AWS | S3（非公開。Object Ownership = Bucket owner enforced）＋ CloudFront（OAC、HTTP → HTTPS 転送） | ACM（us-east-1。CloudFront と同じアカウント）。更新は ACM が自動で行う（残り 60 日で更新）。監視は ACM の `DaysToExpiry`（§7）。`feweb.tohonokai.com` と AWS の名前を含める。DNS の確認用 CNAME は、検証では `feweb` のゾーンに置く（§5.3） | 代替ドメイン名は 2 つの名前。同じ名前を登録できる CloudFront は 1 つだけ。入り口の設定はない（サイトごとに CloudFront。基本料金なし） |
+| Google | GCS（非公開。LB のサービスエージェントに `roles/storage.objectViewer`）＋ グローバル外部アプリケーション LB（バックエンドバケット、HTTP → HTTPS 転送、固定 IP） | Certificate Manager の Google 管理の証明書（DNS 認証）。`PER_PROJECT_RECORD` を使い、Let's Encrypt の TXT `_acme-challenge.feweb…` とぶつからないようにする。更新はクラウドが自動で行う。監視は外形監視の証明書の残り日数（§7） | 今の API の LB はリージョン単位。フロントエンドはグローバル（2026-12-05 決定）。LB に直接付ける方式の証明書は、DNS が他を向いていると発行できないので使わない。入り口は `entry` で専用か共有（下の注記） |
+| Azure | Blob の静的サイト（`$web`。エンドポイントは匿名で読める）＋ Application Gateway（SKU は設定で選ぶ: `Basic` \| `Standard_v2`。VNet はフロントエンド専用で独立させる（バックエンドの VNet は使わない。2026-12-05 決定）。入り口は `entry` で専用か共有。SKU を選べるようにすることは決定。検証は `Basic`（2026-12-05）） | Let's Encrypt（lego、DNS-01。公開の名前は Route 53 の CNAME をたどって Azure DNS に TXT を書く。§15.2 の 2）→ Key Vault（公開アクセスあり・RBAC だけ。§15.2 の 1） → Application Gateway。更新は Container Apps の定期ジョブ（フロントエンド専用の環境。§6）。監視はジョブの失敗をログでアラーム（§7） | 待ち受けに 2 つの名前（マルチサイト）。Blob への転送は Host を Blob の名前に置き換え、ヘルスプローブも Blob の名前で行う |
 
 - 入り口（C）: Google と Azure は、サイトごとに設定で `entry` を決める。
   - `entry: { type: "dedicated" }`: このサイト専用の入り口を作る。名前はサイトから決まり、設定で変えられる。
@@ -109,10 +109,12 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
   4. 確認: `aws sts assume-role` で有効期限が出ること。
   5. 環境ごとに `state/<env>/parent-dns.json` を書く（Git 管理外）。
 - 注意: サブドメインの一覧はポリシーに手で書いてある。**新しい名前（フロントエンドの `feweb` など）は、ポリシーを手で直さないと書けない。**
+- 決定（2026-12-05）: 親アカウントのポリシーのサブドメイン一覧に `feweb` を足すのは利用者の手作業（手順は実装時に渡す）。
 
 ### 5.3 検証の形（`feweb` を独立したゾーンにする）
 
 - `feweb.tohonokai.com` を独立したホストゾーンにする（ワークロードのアカウント）。親ゾーン `tohonokai.com` には、その NS の委任レコードだけを書く。
+- 実装するのは「ゾーンを作り、親ゾーンから委任する」形だけ。既存ゾーンを使う形は保留（§12。2026-12-05 決定）。
 - 書く場所と、今のポリシーで書けるか:
 
 | 書くもの | 書く場所 | 今のポリシーで書けるか |
@@ -121,20 +123,20 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 | 公開の名前（ゾーンのルート）の重み付けレコード × クラウド数（CloudFront のエイリアス、固定 IP の A レコード。ヘルスチェック付き） | `feweb` のゾーン | 親ゾーンには書かない。対象外 |
 | ACM の確認用 CNAME（`_xxx.feweb.tohonokai.com`） | `feweb` のゾーン | 同上（名前は ACM が決める。未確認） |
 | Google の DNS 認証の CNAME | `feweb` のゾーン | 同上（名前は Certificate Manager が決める。未確認） |
-| Let's Encrypt の TXT（`_acme-challenge.feweb.tohonokai.com`） | `feweb` のゾーン | 同上。Azure のジョブ用に最小限の権限を作る（下の注記） |
+| Let's Encrypt の CNAME（`_acme-challenge.feweb.tohonokai.com` → Azure DNS の `_acme-challenge.<Azure の名前>`） | `feweb` のゾーン | 同上。cdktn が作る固定のレコード。Azure のジョブは Route 53 に書かない（§15.2 の 2） |
 
 - 親ゾーンに増えるのは `feweb` の NS 1 つだけ。親ゾーンの権限は、今の形（`NS` だけ・サブドメイン一覧）のまま一覧に 1 つ足す。
-- Azure の更新ジョブの権限（TXT `_acme-challenge` だけ）は、ワークロードのアカウントの `feweb` のゾーンに付ける。
+- Azure の更新ジョブは Route 53 に書かない（CNAME をたどって Azure DNS に TXT を書く。§15.2 の 2）。Route 53 の権限は要らない。
 - 親ゾーンの権限をどこまで広げるかは、検証では決めなくてよい（§12）。
 
 ### 5.4 本番（ルートドメインの公開ゾーン）
 
 - 本番の公開の名前はルートドメインなので、重み付けレコードと証明書の確認用レコードは、本番のルートドメインのゾーンに置く。
-- そのゾーンと親ゾーンの権限の形（どのアカウントに、どの権限を置くか）は**未決**（§12）。
+- そのゾーンと親ゾーンの権限の形（どのアカウントに、どの権限を置くか）は**保留**（本番は構成が変わる可能性があるため、今は検討しない。§12）。既存ゾーンを使う形も、本番の構成を決めるときに検討する（2026-12-05 決定）。
 
 ### 5.5 ヘルスチェック・CAA・IPv4
 
-- ヘルスチェックを親ゾーンのアカウントとワークロードのアカウントのどちらに作るか: **本番は未確認**（レコードに付けられる条件に関わる）。検証は、レコードもヘルスチェックもワークロードのアカウントにあるので、この問題は出ない。
+- ヘルスチェックは**子アカウント**（ゾーン `feweb` と同じワークロードのアカウント）に作る（2026-12-05 決定）。
 - CAA: 親ゾーンに CAA があるなら、Amazon・Google（`pki.goog`）・Let's Encrypt を許可する。CAA がなければ何もしない。
 - 最初は IPv4 だけ。
 
@@ -143,24 +145,36 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 | クラウド | 方式 | 検証 | 更新 |
 |---|---|---|---|
 | AWS | ACM（us-east-1） | DNS（`feweb` のゾーンに確認用 CNAME） | ACM の自動更新 |
-| Google | Certificate Manager（Google 管理） | DNS 認証（`PER_PROJECT_RECORD`） | Google の自動更新（未確認） |
-| Azure | Let's Encrypt（lego、DNS-01） | `feweb` のゾーンに TXT | ジョブで更新（置き場所は未決。§8） |
+| Google | Certificate Manager（Google 管理） | DNS 認証（`PER_PROJECT_RECORD`） | Google の自動更新（クラウドが行う。2026-12-05 決定） |
+| Azure | Let's Encrypt（lego、DNS-01） | `feweb` のゾーンに TXT | ジョブで更新（フロントエンド専用の Container Apps 環境。§8） |
 
 - 証明書の mode（§4 の B と同じ）: AWS `AWS_MANAGED` \| `IMPORT`、Google `CERTIFICATE_MANAGER` \| `IMPORT`、Azure `LETS_ENCRYPT` \| `IMPORT`。上の表は既定（`AWS_MANAGED`・`CERTIFICATE_MANAGER`・`LETS_ENCRYPT`）。
 
 - Let's Encrypt の上限:
   - 登録ドメイン（`tohonokai.com`）全体で 7 日に 50 枚（API の証明書と共有）。
   - 同じ名前の組み合わせは 7 日に 5 枚。dev を作り直すたびに 1 枚使う。
-- Route 53 のヘルスチェックは証明書を検証しない。そのため、証明書の期限の監視を別に用意する（方法は未決。§12）。
+- Route 53 のヘルスチェックは証明書を検証しない。そのため、証明書の期限の監視を別に用意する（§7。2026-12-05 決定）。
+- 証明書の更新方法の調査（2026-12-05 記録。Azure）:
+  - マネージド証明書を使える入り口を調べたが、「Route 53 のゾーンのルートの A レコード＋固定 IP＋Azure の自動更新＋DNS での検証」をすべて満たすものはなかった。
+  - Container Apps と App Service: HTTP 検証のため、重み付けで失敗するおそれ。
+  - Front Door: ルートに Azure DNS が要り、固定 IP もない。
+  - Static Web Apps: TXT 検証と A レコード用の IP がある。ただし 1 リージョンのみで、更新時の検証方式は未確認。LB 統一の方針とも合わない。
+  - Key Vault と提携した認証局: 有料。DNS 検証の可否は未確認。
+  - よって Azure は Let's Encrypt（lego）を使い、バックエンドの更新ジョブを使い回す。
 
 ## 7. 監視
 
 - Route 53 のヘルスチェック:
   - 対象: 各クラウドの名前（§2。既定は `<サイト名>.<クラウドの PUBLIC_DOMAIN>`）。
-  - 方式: HTTPS、パス `/`、30 秒間隔、3 回で異常。設定は `healthCheck`（`path`・`requestInterval`・`failureThreshold`）。
+  - 方式: HTTPS、パス `/`、30 秒間隔、3 回で異常。切り替わりまで約 1.5 分（既定値。2026-12-05 決定）。サイトの設定（`healthCheck`・`path`・`requestInterval`・`failureThreshold`）で上書きできる。
+  - 重み: 各クラウド 1（均等。2026-12-05 決定）。サイトの設定（`weight`）で上書きできる。
   - 用途: 切り替え。異常の通知もする。
 - API の死活監視（`apiHealthTargets`）とは**別の一覧**にする。
-- 証明書の期限の監視: 未決。
+- 証明書の期限の監視（2026-12-05 決定）:
+  - AWS: ACM の `DaysToExpiry` が 30 日を切ったらアラーム。ACM は残り 60 日で更新するので、鳴ったら更新失敗。
+  - Google: 外形監視の証明書の残り日数でアラーム。
+  - Azure: 更新ジョブの失敗をログでアラーム（レプリケーション監視と同じ形）。
+  - `IMPORT` の証明書は自動更新されないため、この監視で気づく。
 
 ## 8. cdktn の構成
 
@@ -179,10 +193,10 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
   - 公開ゾーンは、今は API の LB の設定から作っている。base で、ゾーンの設定から作る形に変える。
   - スタックのクラス `MultiCloudBackendStack` を組み替える。
   - 通知先を移す。
-- 未決:
-  - Azure の Let's Encrypt の更新ジョブを、フロントエンドでどこに置くか。今は backend の Container Apps の環境と Key Vault の上で動く。
-  - Azure の Application Gateway の VNet を、どのスタックが持つか。
-  - スタックをまたぐ値の受け渡し（リポジトリに前例がない）。
+- 決定（2026-12-05）:
+  - Azure の Let's Encrypt の更新ジョブは、フロントエンド専用の Container Apps 環境（従量課金、VNet なし）に置く。証明書の更新だけに使う。今の backend の環境は使わない（§6）。
+  - Azure の Application Gateway の VNet は、フロントエンド専用で独立させる。バックエンドの VNet は使わない。
+  - スタックをまたぐ値の受け渡しは直接しない。各クラウドの `PUBLIC_DOMAIN` のゾーンを名前で検索する（データソース）。スタック同士がつながらず、フロントエンドだけでも作れる。
 
 ## 9. 設定ファイル（複数サイト）
 
@@ -243,6 +257,8 @@ export const frontendSiteConfigs: FrontendSiteConfig[] = [
 ];
 ```
 
+既定値（`weight: 1`・`healthCheck` の値）は 2026-12-05 に決定（§11）。
+
 (2) `config/frontend/azure/staticsites.ts`:
 
 ```ts
@@ -269,10 +285,11 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 - ホスト名（各クラウドの名前・公開の名前）は、全体で一意（`clouds/hostnames.ts` と同じ考え方）。
 - Azure の Basic SKU: 1 つの入り口のリスナーとルールは、それぞれ 5 件まで（§12 の制限）。
 
-### 9.4 未決
+### 9.4 既定値（2026-12-05 決定）
 
-- `weight` と `healthCheck` の既定値。
-- `zone` の細かい形（`createZone`・`delegateFromParent` の意味）。
+- `weight`: 各クラウド 1（均等）。
+- `healthCheck`: パス `/`、HTTPS、間隔 30 秒、失敗 3 回で外す（切り替わりまで約 1.5 分）。サイトの設定で上書きできる。
+- `zone`: ゾーンを作り、親ゾーンから委任する形だけを実装する。既存ゾーンを使う形は保留（§12）。
 
 ## 10. パイプライン
 
@@ -295,26 +312,35 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 | 証明書 | 各クラウドのサイトに `certificateConfig`（バックエンドの ALB と同じ形）。mode は AWS `AWS_MANAGED`・`IMPORT`、Google `CERTIFICATE_MANAGER`・`IMPORT`、Azure `LETS_ENCRYPT`・`IMPORT`。`enabled: false` は証明書を発行しない（主に 1 クラウドだけで動かすとき）。`enabled: false` のクラウドは公開の名前に入れられない（synth エラー）（2026-12-05） |
 | 入り口の共有 | Google と Azure は、サイトごとに `entry` で `dedicated`（サイト専用）か `shared`（フロントエンドの入り口の一覧を共有）を選ぶ。バックエンドの LB・Application Gateway は共有しない。理由: Azure の Application Gateway は、リスナーとルールを 1 つのリソースに全部書くため、共有するとフロントエンドの変更がバックエンドのスタックに入る。Google のバックエンド LB はリージョン単位で、フロントエンドはグローバル（2026-12-05） |
 | 各クラウドの名前 | 既定は `<サイト名>.<そのクラウドの PUBLIC_DOMAIN>`（例: `feweb.azuretest.tohonokai.com`）。設定で変えられる。ヘルスチェックの対象と直接アクセス用。証明書が有効なら証明書に含める（2026-12-05） |
-| Azure の証明書 | Let's Encrypt（Route 53 への最小限の書き込み権限） |
+| Azure の証明書 | Let's Encrypt。公開の名前の DNS 検証は、Route 53 の `_acme-challenge` に Azure DNS を指す CNAME を置き、ジョブは Azure DNS にだけ書く（Route 53 の権限は持たせない。2026-12-05 に変更。§15.2 の 2） |
+| Azure の Key Vault（フロントエンド） | 公開アクセスあり、RBAC だけで守る。更新ジョブの Container Apps の環境は VNet なし（2026-12-05。§15.2 の 1） |
+| スタックの分け方 | base に各クラウドの `PUBLIC_DOMAIN` のゾーンと親ゾーンへの委任を移す。ゾーンの設定はバックエンドの LB の設定から切り離す。state は `state/<env>/<スタック名>.tfstate`。stage は環境で 1 つ（2026-12-05。§15.2 の 3） |
 | Azure の Application Gateway の SKU | 設定で選べる（`entry.sku`）。検証は `Basic`（2026-12-05） |
 | cdktn のリポジトリ | 1 つ。名前は `cdktn_multicloud_webinfra`（2026-12-05 に GitHub 上と手元のフォルダー名を改名済み）。スタックは base・backend・frontend |
 | 設計書の置き場所 | cdktn（`app/docs/ai/feat05_frontend_design.md`） |
+| 重み付けとヘルスチェックの既定値（2026-12-05） | 重みは各クラウド 1（均等）。ヘルスチェックはパス `/`、HTTPS、間隔 30 秒、失敗 3 回で外す（切り替わりまで約 1.5 分）。サイトの設定で上書きできる（§7・§9.4） |
+| ゾーン（2026-12-05） | ゾーンを作り、親ゾーンから委任する形だけを実装する。既存ゾーンを使う形（本番のルートドメインなど）は本番の構成を決めるときに検討（§12）。親アカウントのポリシーのサブドメイン一覧に `feweb` を足すのは利用者の手作業（手順は実装時に渡す）（§5.2・§5.3） |
+| 本番の親ゾーンへの書き込み権限（保留） | 本番は構成が変わる可能性があるため、今は検討しない（§5.4・§12） |
+| ヘルスチェックの置き場所（2026-12-05） | 子アカウント（ゾーン `feweb` と同じワークロードのアカウント）（§5.5） |
+| Azure の VNet（2026-12-05） | フロントエンド専用で独立させる。バックエンドの VNet は使わない（§4・§8） |
+| スタック間の値の受け渡し（2026-12-05） | 直接受け渡さず、各クラウドの `PUBLIC_DOMAIN` のゾーンを名前で検索する（データソース）。スタック同士がつながらず、フロントエンドだけでも作れる（§8） |
+| 証明書の自動更新と監視（2026-12-05） | AWS（ACM）・Google はクラウドが自動更新。Azure はバックエンドの更新ジョブを使い回し、フロントエンド専用の軽量な Container Apps 環境（従量課金、VNet なし）で動かす。監視は AWS の `DaysToExpiry`（30 日を切ったらアラーム）、Google は外形監視の残り日数、Azure は更新ジョブの失敗ログ（§6・§7） |
+| フロントエンドのリポジトリ名（保留） | フロントエンドの CI/CD の形が見えてから決める（§12） |
 
 ## 12. 未決・相談事項
 
-- 複数サイトの設定の細部（§9.4）。
 - Azure の Application Gateway の SKU は、設定で選べるようにし、検証は `Basic` を使うことに決定（2026-12-05）。以下は Basic を使うときの注意。
   - Basic は preview（機能の登録 `AllowApplicationGatewayBasicSku` が要る）。2026-12-05 の調査でも Learn は preview・登録必須の記載のまま（GA の告知を見たという情報もあるが未確認）。利用者の記憶では登録なしで使えた。2026-12-05 に検証用サブスクリプションで確認した結果は `NotRegistered` だったため、同日に `az feature register` で登録し `Registered` を確認、`az provider register --namespace Microsoft.Network` も実行した。Terraform の azurerm は `sku { name = "Basic", tier = "Basic" }` を書ける（導入バージョンは未確認）。容量は 1〜2、自動スケールなし。SLA の記載が矛盾している（99.9% と、preview では無しの記載）。
   - Basic の制限: リスナー 5、ルール 5、バックエンドプール 5、200 接続/秒。Key Vault の証明書・マルチサイトは使える。URL の書き換え・mTLS・Private Link・WAF は使えない。
   - 代わりの案（後で検討）: Container Apps の外部環境（§14）。
-- 親ゾーンの権限の形（§5.3・§5.4）。検証は `feweb` の NS 1 つだけ（サブドメイン一覧に追加）。本番の形は未決。
-- ヘルスチェックを作るアカウント（§5.5。本番のみ）。
-- Azure の VNet と証明書の更新ジョブの置き場所（§8）。
-- スタックをまたぐ値の受け渡し（§8）。
-- 証明書の期限の監視（§6・§7）。
-- フロントエンドのリポジトリの名前。
 - API のドメインと API-23 との関係。
 - 費用の見積もり（§14）。
+
+### 保留（2026-12-05 決定。構成が決まったら検討する）
+
+- 本番の親ゾーンへの書き込み権限（§5.4）。本番は構成が変わる可能性があるため、今は検討しない。
+- 既存ゾーンを使う形（本番のルートドメインなど）（§5.3）。本番の構成を決めるときに検討する。
+- フロントエンドのリポジトリの名前。フロントエンドの CI/CD の形が見えてから決める。
 
 ## 13. 構築で確かめること
 
@@ -323,7 +349,7 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 - 重み付けレコード（エイリアスと A レコード）とヘルスチェックの切り替え（異常時の移り方と時間）。
 - ACM の確認用 CNAME を、`feweb` のゾーンに置いて発行できるか。本番のルートドメインのゾーンを別アカウントに置く場合は、別途確かめる。
 - Google の証明書を、DNS が他を向いている間に発行・更新できるか。
-- Azure のジョブから Route 53 に TXT を書いて発行できるか。
+- Azure の更新ジョブ（フロントエンド専用の Container Apps 環境から）が、Route 53 の CNAME をたどって Azure DNS の TXT で発行・更新できるか。Google（`PER_PROJECT_RECORD`）と ACM の検証レコードとぶつからないか。
 - Application Gateway → Blob の Host の置き換えとプローブ。
 - GCS を非公開にして、グローバル LB から読めるか。
 - 切り替えにかかる時間。
@@ -353,3 +379,71 @@ Azure の入り口の比較（Japan East・従量課金。Azure Retail Prices AP
 | 単一の VM ＋ nginx | ≈ 10〜15 | 単一障害点。非推奨 |
 
 - 決定: 検証は Application Gateway Basic で始める（2026-12-05。§12）。
+
+## 15. 作業計画（2026-12-05 作成。§15.2 は決定済み）
+
+### 15.1 今のコードの状況（2026-12-05 調査）
+
+- スタックは `MultiCloudBackendStack` の 1 つだけ（`stacks/MultiCloudBackendStack.ts:27`、id は `app`）。state は `state/<env>/terraform.tfstate` の 1 本。base・backend・frontend の分割はまだない。
+- スタック id `app` を前提にしている箇所: `scripts/before-destroy.sh:10`、`docs/operations.md:145`、テストの合成ヘルパー `scripts/dev/synthMatrix.ts:95`。
+- 各クラウドの `PUBLIC_DOMAIN` のゾーンは、バックエンドの LB の設定から作っている（`clouds/aws/dns.ts:17-21` など）。親ゾーンへの委任（`resources/publicDnsDelegation.ts`）も同じスタックの中だけを見る。
+- `buildStage()` は環境ごとに 1 つの値（スタックの区別はない）。
+- 使い回せる部品と、足りないところ:
+  - ACM（`constructs/certificates/awsacm.ts`）: ゾーンを名前で探すので、そのまま使える。CloudFront 用は us-east-1 のプロバイダを渡す。
+  - Route 53 のヘルスチェック（`constructs/observability/awshealthcheck.ts`）: そのまま使える。
+  - Route 53 の重み付けレコード: コードがない。新しく作る。
+  - Google の証明書（`constructs/certificates/googlemanagedssl.ts`）: Certificate Manager は REGIONAL だけ。グローバル LB 用（証明書マップ、DNS 認証）に広げる必要がある。
+  - Google の LB（`constructs/loadbalancer/googlelb.ts`）: リージョンの LB 用で VPC が前提。グローバル LB＋GCS のバックエンドバケットは新しく作る。
+  - Azure の Application Gateway（`constructs/loadbalancer/azureappgw.ts`）: SKU の型が `Standard_v2 | WAF_v2` だけ。`Basic` を足す。
+  - Azure の Key Vault（`constructs/secrets/azurekeyvault.ts:61`）: 公開アクセスなし。プライベートエンドポイントだけで、VNet が必要。
+  - Azure の証明書更新ジョブ（`constructs/container/azurecertjob.ts`、`scripts/azure/cert-renew.sh:84`）: lego は Azure DNS（`--dns azuredns`）だけに対応。Route 53 には書けない。
+  - Azure のパイプライン（`config/azure/cicd.ts`、`clouds/azure/cicd.ts`）: 設定も処理も 1 本だけ（§10）。
+- cdktn 0.25.1 で複数スタックをどう deploy・destroy するか（スタック名の指定、順番）は未確認。
+
+### 15.2 決めること（設計の見直し）
+
+調査で、これまでの決定と合わないところが見つかった。
+
+1. Azure の更新ジョブの置き場所（§8 の「VNet なし」の見直し）
+   - Key Vault はプライベートエンドポイントだけなので、VNet のない環境のジョブからは書けない。
+   - 提案: フロントエンド専用の VNet（Application Gateway のために作る）に、更新ジョブ用の Container Apps の環境と、Key Vault のプライベートエンドポイントを置く。Key Vault の守り方はバックエンドと同じになる。費用はプライベートエンドポイントの分（月 ≈ 7〜8 ドル）が増える。
+   - 別案: フロントエンドの Key Vault だけ公開アクセスを有効にする（RBAC だけで守る）。セキュリティの変更になる。
+   - **決定（2026-12-05）: 別案。フロントエンドの Key Vault は公開アクセスを有効にし、RBAC だけで守る。** バックエンドの Key Vault は今のまま（プライベートエンドポイントだけ）。これで、更新ジョブの Container Apps の環境は VNet なしのままでよい（§8 の決定どおり）。Key Vault の部品（`constructs/secrets/azurekeyvault.ts`）に、公開アクセスを選べる設定を足す。
+2. Azure の Let's Encrypt の DNS 検証（§11 の「Route 53 への最小限の書き込み権限」の見直し）
+   - 提案: Route 53 の `_acme-challenge.<公開の名前>` に、Azure DNS の `_acme-challenge.<Azure の名前>` を指す CNAME を 1 つ置く（cdktn が作る固定のレコード）。lego は CNAME をたどるので、ジョブは Azure DNS にだけ書けばよい。今の `cert-renew.sh` をほぼそのまま使え、AWS の資格情報を Azure に置かなくてよい。
+   - Google は `PER_PROJECT_RECORD`、ACM は別の名前の検証レコードを使うので、この CNAME とぶつからない（構築で確かめる）。
+   - 別案: lego の route53 プロバイダを使い、最小限の IAM の資格情報を Key Vault に置く（決定どおり）。
+   - **決定（2026-12-05）: 提案（CNAME をたどる方式）。**
+3. base スタックの作り方
+   - dev の state は空（環境は毎回作り直す）なので、state の移動は要らない。分割する前に、すべての環境を destroy しておくことが条件。
+   - 提案: base に各クラウドの `PUBLIC_DOMAIN` のゾーンと親ゾーンへの委任を移す。ゾーンの設定はバックエンドの LB の設定から切り離す。フロントエンドだけを作るときも base は作る。
+   - state は `state/<env>/<スタック名>.tfstate` に分ける。`buildStage()` は今のまま環境で 1 つ（スタックごとに分けない）。
+   - **決定（2026-12-05）: 提案どおり。**
+
+### 15.3 作業の順番（PR の単位）
+
+コードの変更を含むので、すべて PR にする。各 PR で jest（合成テスト）を通し、dev への deploy と destroy は利用者が行う。
+
+1. **PR1: スタックの分割**
+   - `MultiCloudBackendStack` を base・backend に分け、空の frontend スタックを足す。
+   - ゾーンと親ゾーンへの委任を base に移す。ゾーンの設定を独立させる。
+   - state のパス、`before-destroy.sh`、`docs/operations.md`、合成ヘルパーとテストを直す。
+   - 先に cdktn 0.25.1 の複数スタックの使い方（順番、指定）を確かめる。
+   - 確認: 分割の前後でバックエンドのリソースが同じであること（合成結果の比較）、dev で base → backend の deploy と、逆順の destroy。
+2. **PR2: フロントエンドの設定と AWS**
+   - `config/frontend/`（sites と aws の静的サイト）、合成時の検査（§9.3）。
+   - S3＋CloudFront（OAC）＋ACM（us-east-1）、各クラウドの名前のレコード。
+3. **PR3: Google**
+   - Certificate Manager のグローバル版（証明書マップ、DNS 認証）。
+   - グローバル LB＋GCS のバックエンドバケット。`entry` の dedicated・shared。
+4. **PR4: Azure**
+   - フロントエンド専用の VNet、Blob の静的サイト、Application Gateway（`Basic` を足す）、Key Vault。
+   - Key Vault は公開アクセスあり・RBAC だけ（§15.2 の 1）。証明書の更新ジョブ用の Container Apps の環境（VNet なし）と、更新ジョブの使い回し（§15.2 の 2 の決定に従う）。
+5. **PR5: 公開の名前**
+   - `feweb` のゾーンの作成と親ゾーンからの委任（親アカウントのポリシーに `feweb` を足す作業は利用者）。
+   - ヘルスチェック、重み付けレコード、証明書の期限の監視（§7）。
+   - 確認: クラウドを 1 つ止めて、そのクラウドが外れること（§13）。
+6. **PR6: パイプライン**（フロントエンドのリポジトリと CI/CD の形が決まってから）
+   - 各クラウドのパイプライン。Azure は複数のパイプラインを作れるように直す（§10）。
+
+PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替えられる。1 クラウドだけの構成（証明書なしを含む）は、各 PR の中で確かめる。
