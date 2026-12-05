@@ -64,7 +64,7 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 |---|---|---|---|
 | AWS | S3（非公開。Object Ownership = Bucket owner enforced）＋ CloudFront（OAC、HTTP → HTTPS 転送） | ACM（us-east-1。CloudFront と同じアカウント）。`feweb.tohonokai.com` と AWS の名前を含める。DNS の確認用 CNAME は、検証では `feweb` のゾーンに置く（§5.3） | 代替ドメイン名は 2 つの名前。同じ名前を登録できる CloudFront は 1 つだけ。入り口の設定はない（サイトごとに CloudFront。基本料金なし） |
 | Google | GCS（非公開。LB のサービスエージェントに `roles/storage.objectViewer`）＋ グローバル外部アプリケーション LB（バックエンドバケット、HTTP → HTTPS 転送、固定 IP） | Certificate Manager の Google 管理の証明書（DNS 認証）。`PER_PROJECT_RECORD` を使い、Let's Encrypt の TXT `_acme-challenge.feweb…` とぶつからないようにする | 今の API の LB はリージョン単位。フロントエンドはグローバル（2026-12-05 決定）。LB に直接付ける方式の証明書は、DNS が他を向いていると発行できないので使わない。入り口は `entry` で専用か共有（下の注記） |
-| Azure | Blob の静的サイト（`$web`。エンドポイントは匿名で読める）＋ Application Gateway（SKU は設定で選ぶ: `Basic` \| `Standard_v2`。VNet のサブネットが必要。入り口は `entry` で専用か共有。SKU を選べるようにすることは決定（2026-12-05）。検証で使う SKU は未決（提案: Basic。§12）） | Let's Encrypt（lego、DNS-01、Route 53 に TXT を書く。最小限の IAM 権限）→ Key Vault → Application Gateway | 待ち受けに 2 つの名前（マルチサイト）。Blob への転送は Host を Blob の名前に置き換え、ヘルスプローブも Blob の名前で行う |
+| Azure | Blob の静的サイト（`$web`。エンドポイントは匿名で読める）＋ Application Gateway（SKU は設定で選ぶ: `Basic` \| `Standard_v2`。VNet のサブネットが必要。入り口は `entry` で専用か共有。SKU を選べるようにすることは決定。検証は `Basic`（2026-12-05）） | Let's Encrypt（lego、DNS-01、Route 53 に TXT を書く。最小限の IAM 権限）→ Key Vault → Application Gateway | 待ち受けに 2 つの名前（マルチサイト）。Blob への転送は Host を Blob の名前に置き換え、ヘルスプローブも Blob の名前で行う |
 
 - 入り口（C）: Google と Azure は、サイトごとに設定で `entry` を決める。
   - `entry: { type: "dedicated" }`: このサイト専用の入り口を作る。名前はサイトから決まり、設定で変えられる。
@@ -252,7 +252,7 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
     name: "feweb",
     entry: {
       type: "dedicated",
-      sku: "Basic", // 提案。未決（§12）
+      sku: "Basic", // 検証で使う（2026-12-05 決定）
       // type: "shared", lbName: "frontend-appgw" // 共有するとき（azure/appgateways.ts の name）
     },
     names: { storageAccount: envScopedName("feweb") },
@@ -273,7 +273,6 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 
 - `weight` と `healthCheck` の既定値。
 - `zone` の細かい形（`createZone`・`delegateFromParent` の意味）。
-- 検証で使う Azure の SKU（§12）。SKU を選べるようにすることは決定済み。
 
 ## 10. パイプライン
 
@@ -297,15 +296,15 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 | 入り口の共有 | Google と Azure は、サイトごとに `entry` で `dedicated`（サイト専用）か `shared`（フロントエンドの入り口の一覧を共有）を選ぶ。バックエンドの LB・Application Gateway は共有しない。理由: Azure の Application Gateway は、リスナーとルールを 1 つのリソースに全部書くため、共有するとフロントエンドの変更がバックエンドのスタックに入る。Google のバックエンド LB はリージョン単位で、フロントエンドはグローバル（2026-12-05） |
 | 各クラウドの名前 | 既定は `<サイト名>.<そのクラウドの PUBLIC_DOMAIN>`（例: `feweb.azuretest.tohonokai.com`）。設定で変えられる。ヘルスチェックの対象と直接アクセス用。証明書が有効なら証明書に含める（2026-12-05） |
 | Azure の証明書 | Let's Encrypt（Route 53 への最小限の書き込み権限） |
-| Azure の Application Gateway の SKU | 設定で選べる（`entry.sku`）。検証で使う SKU は未決（§12）（2026-12-05） |
+| Azure の Application Gateway の SKU | 設定で選べる（`entry.sku`）。検証は `Basic`（2026-12-05） |
 | cdktn のリポジトリ | 1 つ。名前は `cdktn_multicloud_webinfra`（2026-12-05 に GitHub 上と手元のフォルダー名を改名済み）。スタックは base・backend・frontend |
 | 設計書の置き場所 | cdktn（`app/docs/ai/feat05_frontend_design.md`） |
 
 ## 12. 未決・相談事項
 
 - 複数サイトの設定の細部（§9.4）。
-- 検証で使う Azure の Application Gateway の SKU（§4・§14）。SKU を設定で選べるようにすることは決定（2026-12-05）。検証で使う SKU は提案が `Basic`（未決）。
-  - Basic は preview（機能の登録 `AllowApplicationGatewayBasicSku` が要る）。SLA の記載が矛盾している（99.9% と、preview では無しの記載）。
+- Azure の Application Gateway の SKU は、設定で選べるようにし、検証は `Basic` を使うことに決定（2026-12-05）。以下は Basic を使うときの注意。
+  - Basic は preview（機能の登録 `AllowApplicationGatewayBasicSku` が要る）。2026-12-05 の調査でも Learn は preview・登録必須の記載のまま（GA の告知を見たという情報もあるが未確認）。利用者の記憶では登録なしで使えた。2026-12-05 に検証用サブスクリプションで確認した結果は `NotRegistered` だったため、同日に `az feature register` で登録し `Registered` を確認、`az provider register --namespace Microsoft.Network` も実行した。Terraform の azurerm は `sku { name = "Basic", tier = "Basic" }` を書ける（導入バージョンは未確認）。容量は 1〜2、自動スケールなし。SLA の記載が矛盾している（99.9% と、preview では無しの記載）。
   - Basic の制限: リスナー 5、ルール 5、バックエンドプール 5、200 接続/秒。Key Vault の証明書・マルチサイトは使える。URL の書き換え・mTLS・Private Link・WAF は使えない。
   - 代わりの案（後で検討）: Container Apps の外部環境（§14）。
 - 親ゾーンの権限の形（§5.3・§5.4）。検証は `feweb` の NS 1 つだけ（サブドメイン一覧に追加）。本番の形は未決。
@@ -330,7 +329,7 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 - 切り替えにかかる時間。
 - Azure の Basic SKU:
   - 課金の単位（固定 20 容量単位で課金されるか、使った分か）。
-  - preview の登録（`AllowApplicationGatewayBasicSku`）。
+  - preview の登録（`AllowApplicationGatewayBasicSku`）: 検証用サブスクリプションで登録済み（2026-12-05）。
   - Basic で固定 IP とカスタムプローブが使えるか。
   - SLA の扱い。
 - `enabled: false` の AWS（`xxxx.cloudfront.net`）で、HTTPS の配信が動くか。
@@ -349,8 +348,8 @@ Azure の入り口の比較（Japan East・従量課金。Azure Retail Prices AP
 | 入り口 | 目安（月・US$） | 備考 |
 |---|---|---|
 | Application Gateway Standard_v2 | 固定 ≈ 212 ＋ 容量単位 → ≈ 221〜280 | 最小容量を 0 にしても固定料金は残る |
-| Application Gateway Basic（preview） | 固定 ≈ 18 ＋ 容量単位 0.008/h → ≈ 27。固定 20 容量単位で課金される場合は ≈ 138（未確認） | preview。制限は §12 |
+| Application Gateway Basic（preview） | 固定 ≈ 18（Japan East 0.0243/h）＋ 容量単位 0.008/h（1 単位 ≈ 6/月）→ ≈ 24〜27。固定 20 容量単位で課金される場合は ≈ 138（未確認） | preview。制限は §12 |
 | Container Apps の外部環境 | ≈ 5〜10 ＋ 環境の管理料金（≈ 73 の可能性。未確認） | 固定 IP。証明書は PFX か Key Vault。環境を作り直すと IP が変わる。配信は Blob から nginx のコンテナに変わる。バックエンドの Container Apps 環境は内部用のため再利用できない |
 | 単一の VM ＋ nginx | ≈ 10〜15 | 単一障害点。非推奨 |
 
-- 提案: 検証は Application Gateway Basic で始める（承認待ち。§12）。
+- 決定: 検証は Application Gateway Basic で始める（2026-12-05。§12）。
