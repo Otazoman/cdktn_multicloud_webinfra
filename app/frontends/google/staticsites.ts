@@ -179,6 +179,11 @@ interface LoadBalancerPlan {
   hostNames: string[];
   /** Cloud DNS zone of a host name (only used with a certificate) */
   zoneOfHost: (hostName: string) => { name: string; project: string };
+  /**
+   * Public name of the site (in hostNames): its DNS authorization goes to the
+   * Route 53 zone with the AWS provider, not to Cloud DNS
+   */
+  publicName?: { name: string; zoneId: string; provider: Providers["aws"] };
   sites: GoogleStaticLbSite[];
   /** true (shared): host rules route each host name to its site */
   hostRules: boolean;
@@ -201,7 +206,9 @@ function createLoadBalancer(
       ]),
     );
     const dnsZones = Object.fromEntries(
-      plan.hostNames.map((host) => [host, plan.zoneOfHost(host)]),
+      plan.hostNames
+        .filter((host) => host !== plan.publicName?.name)
+        .map((host) => [host, plan.zoneOfHost(host)]),
     );
     const certificate = createGoogleGlobalCertificate(scope, provider, {
       name: defaultResourceName("google", "frontend-cert", key),
@@ -210,6 +217,10 @@ function createLoadBalancer(
       domains: plan.hostNames,
       dnsAuthorizationNames,
       dnsZones,
+      route53Zones: plan.publicName
+        ? { [plan.publicName.name]: plan.publicName.zoneId }
+        : undefined,
+      route53Provider: plan.publicName?.provider,
       certificatePath: plan.certificate.certificatePath,
       privateKeyPath: plan.certificate.privateKeyPath,
     });
@@ -246,11 +257,16 @@ type StaticIp = { address: string };
  * Creates the built Google static sites. Only with Google enabled; the
  * references and duplicates are checked in every case.
  */
-export function createGoogleStaticSites(scope: Construct, providers: Providers): void {
+export function createGoogleStaticSites(
+  scope: Construct,
+  providers: Providers,
+  publicNames: Record<string, { name: string; zoneId: string }> = {},
+): GoogleSiteEndpoint[] {
   assertGoogleStaticSites();
-  if (!isCloudEnabled("google")) return;
+  const endpoints: GoogleSiteEndpoint[] = [];
+  if (!isCloudEnabled("google")) return endpoints;
   const built = googleStaticSiteConfigs.filter((site) => site.build);
-  if (built.length === 0) return;
+  if (built.length === 0) return endpoints;
 
   const provider = providers.google;
   const dnsEnabled = isFeatureEnabled("google", "dns");
@@ -333,18 +349,34 @@ export function createGoogleStaticSites(scope: Construct, providers: Providers):
           `or set certificateConfig.enabled to false in ${CONFIG_FILE}.`,
       );
     }
+    // Public name: a dedicated load balancer serves it by its default route,
+    // and its certificate entry (certificate map) selects the certificate
+    const publicName = publicNames[site.name];
+    if (publicName && !certificate.enabled) {
+      throw new Error(
+        `Google static site "${site.name}" (${CONFIG_FILE}) has a public name, which needs a certificate ` +
+          `(certificateConfig.enabled: true).`,
+      );
+    }
     const bucket = createSiteBucket(p);
     const key = site.key ?? site.name;
     const lb = createLoadBalancer(scope, provider, {
       id: `site-${p.id}`,
       key,
       certificate,
-      hostNames: [p.hostName],
+      hostNames: publicName ? [p.hostName, publicName.name] : [p.hostName],
       zoneOfHost: (host) => zoneOfDomain(publicZoneOf(site.name, host, CONFIG_FILE)),
+      publicName: publicName ? { ...publicName, provider: providers.aws } : undefined,
       sites: [{ key: slugOf(key), hostName: p.hostName, backendBucket: bucket.backendBucket }],
       hostRules: false,
     });
     siteOutputs(p, bucket.bucket, bucket.backendBucket, lb.ip);
+    endpoints.push({
+      site: site.name,
+      hostName: p.hostName,
+      address: lb.ip.address,
+      certificate: certificate.enabled,
+    });
   }
 
   // Shared: one load balancer for all the sites that refer to it
@@ -359,6 +391,12 @@ export function createGoogleStaticSites(scope: Construct, providers: Providers):
         `Google frontend load balancer "${lbSettings.name}" (${LB_CONFIG_FILE}) has a certificate, which needs ` +
           `the Google public zones (clouds.google.features.dns in config/commonsettings.ts). Enable features.dns ` +
           `for google, or set certificateConfig.enabled to false in ${LB_CONFIG_FILE}.`,
+      );
+    }
+    if (sites.some((p) => publicNames[p.site.name])) {
+      throw new Error(
+        `Google frontend load balancer "${lbSettings.name}" (${LB_CONFIG_FILE}) serves a site with a public name, ` +
+          `which is supported only on a dedicated load balancer (entry: { type: "dedicated" } in ${CONFIG_FILE}).`,
       );
     }
     const buckets = sites.map((p) => createSiteBucket(p));
@@ -380,4 +418,14 @@ export function createGoogleStaticSites(scope: Construct, providers: Providers):
     });
     sites.forEach((p, i) => siteOutputs(p, buckets[i].bucket, buckets[i].backendBucket, lb.ip));
   }
+  return endpoints;
+}
+
+/** Endpoint of a dedicated Google static site (global LB IP), for the weighted records of its public name */
+export interface GoogleSiteEndpoint {
+  site: string;
+  hostName: string;
+  address: string;
+  /** The load balancer has a certificate (SSL expiry monitoring) */
+  certificate: boolean;
 }

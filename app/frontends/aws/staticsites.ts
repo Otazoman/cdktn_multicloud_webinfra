@@ -93,9 +93,14 @@ function assertAwsStaticSites(): void {
  * Creates the built AWS static sites. Only with AWS enabled; the references
  * and duplicates are checked in every case.
  */
-export function createAwsStaticSites(scope: Construct, providers: Providers): void {
+export function createAwsStaticSites(
+  scope: Construct,
+  providers: Providers,
+  publicNames: Record<string, { name: string; zoneId: string }> = {},
+): AwsSiteEndpoint[] {
   assertAwsStaticSites();
-  if (!isCloudEnabled("aws")) return;
+  const endpoints: AwsSiteEndpoint[] = [];
+  if (!isCloudEnabled("aws")) return endpoints;
 
   // Declared whenever AWS is built (same as clouds/aws/index.ts), so that
   // the certificates' provider exists for the destroy as well
@@ -106,11 +111,19 @@ export function createAwsStaticSites(scope: Construct, providers: Providers): vo
     const hostName = hostNameOf(site);
     const cert = site.certificateConfig;
     const cloudfront = site.cloudfront;
+    // The public name of this site (config/frontend/sites.ts), if any
+    const publicName = publicNames[site.name];
 
     // With the certificate the site is served under hostName: the zone of
     // hostName gets the ACM validation (AWS_MANAGED) and the alias records
     let certificateArn: string | undefined;
     let zone: DataAwsRoute53Zone | undefined;
+    if (publicName && !cert.enabled) {
+      throw new Error(
+        `AWS static site "${site.name}" (${CONFIG_FILE}) has a public name, which needs a certificate ` +
+          `(certificateConfig.enabled: true).`,
+      );
+    }
     if (cert.enabled) {
       // The AWS public zone is created by the base stack only with features.dns
       if (!isFeatureEnabled("aws", "dns")) {
@@ -127,13 +140,17 @@ export function createAwsStaticSites(scope: Construct, providers: Providers): vo
         name: zoneName,
         privateZone: false,
       });
-      // The certificate of CloudFront is requested in us-east-1
+      // The certificate of CloudFront is requested in us-east-1. With a public
+      // name, it covers the name too; its validation record goes to the zone
+      // of the public name (created by the frontend stack)
       certificateArn = createAwsCertificate(scope, usEast1, {
         name: site.name,
         key: `static-${id}`,
         mode: cert.mode,
         domainName: hostName,
         zoneName,
+        subjectAlternativeNames: publicName ? [publicName.name] : undefined,
+        zoneIdOfName: publicName ? { [publicName.name]: publicName.zoneId } : undefined,
         certificatePath: cert.certificatePath,
         privateKeyPath: cert.privateKeyPath,
         certificateChainPath: cert.certificateChainPath,
@@ -170,6 +187,7 @@ export function createAwsStaticSites(scope: Construct, providers: Providers): vo
       originAccessControlName,
       certificateArn,
       hostName,
+      extraAliases: publicName && certificateArn ? [publicName.name] : undefined,
       priceClass: cloudfront?.priceClass,
       defaultRootObject: cloudfront?.defaultRootObject,
       spaFallback: cloudfront?.spaFallback,
@@ -203,5 +221,24 @@ export function createAwsStaticSites(scope: Construct, providers: Providers): vo
     new TerraformOutput(scope, `aws-static-${id}-distribution-domain`, {
       value: staticSite.distribution.domainName,
     });
+
+    endpoints.push({
+      site: site.name,
+      hostName,
+      dnsName: staticSite.distribution.domainName,
+      hostedZoneId: staticSite.distribution.hostedZoneId,
+      certificateArn,
+    });
   }
+  return endpoints;
+}
+
+/** Endpoint of an AWS static site (CloudFront), for the weighted records of its public name */
+export interface AwsSiteEndpoint {
+  site: string;
+  hostName: string;
+  dnsName: string;
+  hostedZoneId: string;
+  /** ACM certificate (us-east-1) of the site, if any (expiry alarm) */
+  certificateArn?: string;
 }
