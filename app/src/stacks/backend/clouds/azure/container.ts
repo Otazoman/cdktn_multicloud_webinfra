@@ -5,12 +5,8 @@ import { RoleAssignment } from "@cdktn/provider-azurerm/lib/role-assignment";
 import { TerraformResource } from "cdktn";
 import * as path from "path";
 
-import {
-  azureAcaConfigs,
-  azureAcaEnvironmentDefaults,
-  azureAcaEnvironmentSettings,
-  azureAppGwConfigs,
-} from "../../../../config/backend/azure/azuresettings";
+import { azureAcaConfigs, azureAcaEnvironmentDefaults, azureAcaEnvironmentSettings } from "../../../../config/backend/azure/containerapps";
+import { azureAppGwConfigs } from "../../../../config/shared/azure/applicationgateway";
 import { apiContainerConfig, replicationMonitoringConfig } from "../../../../config/backend/crosscloud";
 import { buildStage } from "../../../../loaders/buildstage";
 import { AzureAppGwSettings } from "../../../../config/shared/azure/applicationgateway";

@@ -1,9 +1,7 @@
 import { isFeatureEnabled } from "../../../../config/features";
-import {
-  PROJECT_NAME,
-  gcpRunConfigs,
-  googleLogArchiveConfig,
-} from "../../../../config/backend/google/googlesettings";
+import { PROJECT_NAME } from "../../../../config/shared/google/common";
+import { gcpRunConfigs } from "../../../../config/backend/google/cloudrun";
+import { googleLogArchiveConfig } from "../../../../config/backend/google/monitoring";
 import { createGoogleLogArchive } from "../../../../constructs/observability/googlelogarchive";
 import { resourceName } from "../../../../utils/naming";
 import { GoogleBuildContext } from "./context";

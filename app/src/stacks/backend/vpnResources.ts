@@ -1,9 +1,7 @@
-import { awsVpnparams } from "../../config/backend/aws/awssettings";
-import {
-  azureCommonparams,
-  azureVpnparams,
-} from "../../config/backend/azure/azuresettings";
-import { googleVpnParams } from "../../config/backend/google/googlesettings";
+import { awsVpnparams } from "../../config/backend/aws/vpn";
+import { azureCommonparams } from "../../config/shared/azure/common";
+import { azureVpnparams } from "../../config/backend/azure/vpn";
+import { googleVpnParams } from "../../config/backend/google/vpn";
 import { createAwsVpnGateway } from "../../constructs/vpnnetwork/awsvpngw";
 import { createAzureVpnGateway } from "../../constructs/vpnnetwork/azurevpngw";
 import { createGoogleVpnGateway } from "../../constructs/vpnnetwork/googlevpngw";

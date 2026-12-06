@@ -1,7 +1,7 @@
 import { DataGoogleDnsManagedZone } from "@cdktn/provider-google/lib/data-google-dns-managed-zone";
 
 import { isFeatureEnabled } from "../../../../config/features";
-import { gcpLbConfigs } from "../../../../config/backend/google/googlesettings";
+import { gcpLbConfigs } from "../../../../config/shared/google/cloudloadbalancing";
 import { PROJECT_NAME } from "../../../../config/shared/google/common";
 import { assertPublicZonesForLoadBalancers, publicZoneDomains } from "../../../../shared/hostnames";
 import { googlePublicZoneName } from "../../../../shared/publicZoneNames";

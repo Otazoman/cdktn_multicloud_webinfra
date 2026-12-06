@@ -1,13 +1,7 @@
-import {
-  awsVpcResourcesparams,
-  awsVpnparams,
-  createCustomerGatewayParams,
-} from "../../../config/backend/aws/awssettings";
-import {
-  azureVnetResourcesparams,
-  azureVpnparams,
-  createLocalGatewayParams,
-} from "../../../config/backend/azure/azuresettings";
+import { awsVpcResourcesparams } from "../../../config/backend/aws/vpc/vpc";
+import { awsVpnparams, createCustomerGatewayParams } from "../../../config/backend/aws/vpn";
+import { azureVnetResourcesparams } from "../../../config/backend/azure/vnet/vnet";
+import { azureVpnparams, createLocalGatewayParams } from "../../../config/backend/azure/vpn";
 import { createAwsCustomerGateway } from "../../../constructs/vpnnetwork/awscgw";
 import { createAzureLocalGateways } from "../../../constructs/vpnnetwork/azurelocalgwcon";
 import { CloudContext } from "../clouds/types";

@@ -1,10 +1,5 @@
-import {
-  azureAcaConfigs,
-  azureAcaEnvironmentDefaults,
-  azureAcaEnvironmentSettings,
-  azureLogArchiveConfig,
-  azureMonitorConfig,
-} from "../../../../config/backend/azure/azuresettings";
+import { azureAcaConfigs, azureAcaEnvironmentDefaults, azureAcaEnvironmentSettings } from "../../../../config/backend/azure/containerapps";
+import { azureLogArchiveConfig, azureMonitorConfig } from "../../../../config/backend/azure/azuremonitor";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAzureLogArchive } from "../../../../constructs/observability/azurelogarchive";
 import { AzureBuildContext } from "./context";

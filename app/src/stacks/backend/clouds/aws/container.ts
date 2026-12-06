@@ -4,11 +4,8 @@ import { SchedulerSchedule } from "@cdktn/provider-aws/lib/scheduler-schedule";
 import { Route53Record } from "@cdktn/provider-aws/lib/route53-record";
 import * as fs from "fs";
 
-import {
-  albConfigs,
-  awsEcsClusterSettings,
-  awsEcsConfigs,
-} from "../../../../config/backend/aws/awssettings";
+import { albConfigs } from "../../../../config/shared/aws/alb";
+import { awsEcsClusterSettings, awsEcsConfigs } from "../../../../config/backend/aws/ecs";
 import { apiContainerConfig, awsCicdConfigs, replicationMonitoringConfig } from "../../../../config/backend/crosscloud";
 import { buildStage } from "../../../../loaders/buildstage";
 import {

@@ -1,4 +1,4 @@
-import { auroraConfigs, rdsConfigs } from "../../../../config/backend/aws/awssettings";
+import { auroraConfigs, rdsConfigs } from "../../../../config/backend/aws/aurorards/aurorards";
 import { isFeatureEnabled } from "../../../../config/features";
 import {
   AwsRelationalDatabaseConfig,

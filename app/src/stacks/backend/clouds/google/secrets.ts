@@ -1,5 +1,5 @@
 import { isFeatureEnabled } from "../../../../config/features";
-import { googleSecretsConfig } from "../../../../config/backend/google/googlesettings";
+import { googleSecretsConfig } from "../../../../config/backend/google/secrets";
 import { createGoogleSecrets } from "../../../../constructs/secrets/googlesecrets";
 import { GoogleBuildContext } from "./context";
 

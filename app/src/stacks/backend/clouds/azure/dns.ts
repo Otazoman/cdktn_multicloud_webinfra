@@ -1,6 +1,6 @@
 import { DataAzurermDnsZone } from "@cdktn/provider-azurerm/lib/data-azurerm-dns-zone";
 
-import { azureAppGwConfigs } from "../../../../config/backend/azure/azuresettings";
+import { azureAppGwConfigs } from "../../../../config/shared/azure/applicationgateway";
 import { RESOURCE_GROUP } from "../../../../config/shared/azure/common";
 import { isFeatureEnabled } from "../../../../config/features";
 import { assertPublicZonesForLoadBalancers, publicZoneDomains } from "../../../../shared/hostnames";

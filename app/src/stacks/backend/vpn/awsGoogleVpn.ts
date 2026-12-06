@@ -1,12 +1,7 @@
-import {
-  awsVpcResourcesparams,
-  awsVpnparams,
-  createCustomerGatewayParams,
-} from "../../../config/backend/aws/awssettings";
-import {
-  googleVpcResourcesparams,
-  googleVpnParams,
-} from "../../../config/backend/google/googlesettings";
+import { awsVpcResourcesparams } from "../../../config/backend/aws/vpc/vpc";
+import { awsVpnparams, createCustomerGatewayParams } from "../../../config/backend/aws/vpn";
+import { googleVpcResourcesparams } from "../../../config/backend/google/vpc/vpc";
+import { googleVpnParams } from "../../../config/backend/google/vpn";
 import { createAwsCustomerGateway } from "../../../constructs/vpnnetwork/awscgw";
 import { CloudContext } from "../clouds/types";
 import { VpnConnectionResources, VpnResources } from "./types";

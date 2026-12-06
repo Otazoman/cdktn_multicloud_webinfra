@@ -1,4 +1,4 @@
-import { awsLogArchiveConfig } from "../../../../config/backend/aws/awssettings";
+import { awsLogArchiveConfig } from "../../../../config/backend/aws/monitoring";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAwsLogArchive } from "../../../../constructs/observability/awslogarchive";
 import { resourceName } from "../../../../utils/naming";

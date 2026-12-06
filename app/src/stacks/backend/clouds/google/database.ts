@@ -1,8 +1,6 @@
 import { isFeatureEnabled } from "../../../../config/features";
-import {
-  cloudSqlConfig,
-  googlePsaConfig,
-} from "../../../../config/backend/google/googlesettings";
+import { cloudSqlConfig } from "../../../../config/backend/google/cloudsql/cloudsql";
+import { googlePsaConfig } from "../../../../config/backend/google/psa";
 import {
   CloudSqlConfig,
   createGoogleCloudSqlInstance,

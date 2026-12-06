@@ -1,4 +1,4 @@
-import { azureVmsConfigparams } from "../../../../config/backend/azure/azuresettings";
+import { azureVmsConfigparams } from "../../../../config/backend/azure/vm";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAzureVms } from "../../../../constructs/vmresources/azurevm";
 import { addTerraformDependency } from "../../../../utils/terraformDependency";

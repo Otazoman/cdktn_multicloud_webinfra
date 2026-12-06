@@ -1,4 +1,4 @@
-import { efsConfigs } from "../../../../config/backend/aws/awssettings";
+import { efsConfigs } from "../../../../config/backend/aws/efs";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAwsEfs } from "../../../../constructs/storage/awsefs";
 

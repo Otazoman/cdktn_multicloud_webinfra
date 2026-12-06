@@ -1,8 +1,6 @@
 import { isFeatureEnabled } from "../../../../config/features";
-import {
-  filestoreConfigs,
-  googlePsaConfig,
-} from "../../../../config/backend/google/googlesettings";
+import { filestoreConfigs } from "../../../../config/backend/google/filestore";
+import { googlePsaConfig } from "../../../../config/backend/google/psa";
 import { createGoogleFilestoreInstances } from "../../../../constructs/storage/googlefilestore";
 import { GooglePrivateServiceAccess } from "../../../../constructs/vpcnetwork/googlepsa";
 import { GoogleResourcesOutput } from "./types";

@@ -28,11 +28,9 @@ import { DataAzurermDnsZone } from "@cdktn/provider-azurerm/lib/data-azurerm-dns
 import { Providers } from "../../../../providers/providers";
 import { Construct } from "constructs";
 
-import {
-  azureMonitorConfig,
-  azureVnetResourcesparams,
-  azureVpnparams,
-} from "../../../../config/backend/azure/azuresettings";
+import { azureMonitorConfig } from "../../../../config/backend/azure/azuremonitor";
+import { azureVnetResourcesparams } from "../../../../config/backend/azure/vnet/vnet";
+import { azureVpnparams } from "../../../../config/backend/azure/vpn";
 import * as commonSettings from "../../../../config/commonsettings";
 import { buildStage } from "../../../../loaders/buildstage";
 import { isCloudConnected } from "../../../../config/connections";

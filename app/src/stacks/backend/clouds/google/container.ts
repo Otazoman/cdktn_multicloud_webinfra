@@ -22,11 +22,9 @@ import { resourceName, idPart } from "../../../../utils/naming";
 import { Resource as NullResource } from "@cdktn/provider-null/lib/resource";
 
 import { isFeatureEnabled } from "../../../../config/features";
-import {
-  gcpLbConfigs,
-  gcpRunConfigs,
-  googleVpcResourcesparams,
-} from "../../../../config/backend/google/googlesettings";
+import { gcpLbConfigs } from "../../../../config/shared/google/cloudloadbalancing";
+import { gcpRunConfigs } from "../../../../config/backend/google/cloudrun";
+import { googleVpcResourcesparams } from "../../../../config/backend/google/vpc/vpc";
 import { createGoogleCertificate } from "../../../../constructs/certificates/googlemanagedssl";
 import { createGoogleCloudRunResources } from "../../../../constructs/container/googlecloudrun";
 import { createGoogleLbResources } from "../../../../constructs/loadbalancer/googlelb";

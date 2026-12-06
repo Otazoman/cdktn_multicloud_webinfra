@@ -1,11 +1,8 @@
 import { buildStage } from "../../../../loaders/buildstage";
 import { isFeatureEnabled } from "../../../../config/features";
-import {
-  GoogleAlertPolicyConfig,
-  PROJECT_NAME,
-  gcpLbConfigs,
-  googleAlertingConfig,
-} from "../../../../config/backend/google/googlesettings";
+import { GoogleAlertPolicyConfig, googleAlertingConfig } from "../../../../config/backend/google/monitoring";
+import { PROJECT_NAME } from "../../../../config/shared/google/common";
+import { gcpLbConfigs } from "../../../../config/shared/google/cloudloadbalancing";
 import {
   GcpMonitoringResources,
   GcpNotificationChannelDefinition,

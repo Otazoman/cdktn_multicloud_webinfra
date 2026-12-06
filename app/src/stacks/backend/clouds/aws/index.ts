@@ -25,12 +25,9 @@ import { DataAwsRoute53Zone } from "@cdktn/provider-aws/lib/data-aws-route53-zon
 import { Token } from "cdktn";
 import { Construct } from "constructs";
 
-import {
-  awsVpcResourcesparams,
-  cloudwatchLogGroupsConfig,
-  iamPoliciesConfig,
-  iamRolesConfig,
-} from "../../../../config/backend/aws/awssettings";
+import { awsVpcResourcesparams } from "../../../../config/backend/aws/vpc/vpc";
+import { cloudwatchLogGroupsConfig } from "../../../../config/backend/aws/cloudwatchlogs";
+import { iamPoliciesConfig, iamRolesConfig } from "../../../../config/backend/aws/iam";
 import { isCloudEnabled } from "../../../../config/features";
 import { AwsIamResources } from "../../../../constructs/iam/awsiam";
 import { AwsCloudWatchResources } from "../../../../constructs/observability/awscloudwatch";

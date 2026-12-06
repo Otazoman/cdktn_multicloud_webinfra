@@ -31,7 +31,7 @@ import { resourceName } from "../../../../utils/naming";
 import { Construct } from "constructs";
 
 import { isCloudEnabled } from "../../../../config/features";
-import { googleVpcResourcesparams } from "../../../../config/backend/google/googlesettings";
+import { googleVpcResourcesparams } from "../../../../config/backend/google/vpc/vpc";
 import { createGoogleVpcResources } from "../../../../constructs/vpcnetwork/googlevpc";
 import { GoogleResourcesOutput, GoogleVpcResources } from "./types";
 import { GoogleBuildContext } from "./context";

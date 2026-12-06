@@ -1,4 +1,4 @@
-import { awsSecretsConfig } from "../../../../config/backend/aws/awssettings";
+import { awsSecretsConfig } from "../../../../config/backend/aws/secrets";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAwsSecrets } from "../../../../constructs/secrets/awssecrets";
 import { AwsBuildContext } from "./context";

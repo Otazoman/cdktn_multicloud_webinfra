@@ -1,14 +1,10 @@
 import { useVpn } from "../../../../config/commonsettings";
 import { isCloudConnected } from "../../../../config/connections";
 import { isFeatureEnabled } from "../../../../config/features";
-import {
-  PROJECT_NAME,
-  gcpRunConfigs,
-  googleLogBucketsConfig,
-  googleLogRouteNames,
-  googleUseLogBuckets,
-  googleVpnParams,
-} from "../../../../config/backend/google/googlesettings";
+import { PROJECT_NAME } from "../../../../config/shared/google/common";
+import { gcpRunConfigs } from "../../../../config/backend/google/cloudrun";
+import { googleLogBucketsConfig, googleLogRouteNames, googleUseLogBuckets } from "../../../../config/backend/google/cloudlogging";
+import { googleVpnParams } from "../../../../config/backend/google/vpn";
 import {
   GoogleLogRouteParams,
   createGoogleLogRouting,

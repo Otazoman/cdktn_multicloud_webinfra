@@ -1,8 +1,5 @@
-import {
-  azureAlertingConfig,
-  azureDatabaseConfig,
-  azureMonitorConfig,
-} from "../../../../config/backend/azure/azuresettings";
+import { azureAlertingConfig, azureMonitorConfig } from "../../../../config/backend/azure/azuremonitor";
+import { azureDatabaseConfig } from "../../../../config/backend/azure/azuredatabase/databases";
 import { buildStage } from "../../../../loaders/buildstage";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAzureAvailabilityTests } from "../../../../constructs/observability/azureavailability";

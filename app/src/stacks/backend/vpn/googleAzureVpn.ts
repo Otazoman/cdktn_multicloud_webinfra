@@ -1,12 +1,7 @@
-import {
-  azureVnetResourcesparams,
-  azureVpnparams,
-  createLocalGatewayParams,
-} from "../../../config/backend/azure/azuresettings";
-import {
-  googleVpcResourcesparams,
-  googleVpnParams,
-} from "../../../config/backend/google/googlesettings";
+import { azureVnetResourcesparams } from "../../../config/backend/azure/vnet/vnet";
+import { azureVpnparams, createLocalGatewayParams } from "../../../config/backend/azure/vpn";
+import { googleVpcResourcesparams } from "../../../config/backend/google/vpc/vpc";
+import { googleVpnParams } from "../../../config/backend/google/vpn";
 import { createAzureLocalGateways } from "../../../constructs/vpnnetwork/azurelocalgwcon";
 import { CloudContext } from "../clouds/types";
 import { vpnAddressPlan } from "../../../config/backend/crosscloud";

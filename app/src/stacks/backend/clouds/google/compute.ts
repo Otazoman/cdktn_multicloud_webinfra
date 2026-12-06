@@ -1,5 +1,5 @@
 import { isFeatureEnabled } from "../../../../config/features";
-import { gceInstancesParams } from "../../../../config/backend/google/googlesettings";
+import { gceInstancesParams } from "../../../../config/backend/google/gce";
 import { createGoogleGceInstances } from "../../../../constructs/vmresources/googlegce";
 import { addTerraformDependency } from "../../../../utils/terraformDependency";
 import { GoogleBuildContext } from "./context";

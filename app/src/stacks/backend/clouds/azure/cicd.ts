@@ -2,10 +2,8 @@ import { PrivateDnsZone } from "@cdktn/provider-azurerm/lib/private-dns-zone";
 import { Resource as NullResource } from "@cdktn/provider-null/lib/resource";
 import { VirtualNetwork } from "@cdktn/provider-azurerm/lib/virtual-network";
 
-import {
-  azureAcaConfigs,
-  azureDevOpsAcrConfigs,
-} from "../../../../config/backend/azure/azuresettings";
+import { azureAcaConfigs } from "../../../../config/backend/azure/containerapps";
+import { azureDevOpsAcrConfigs } from "../../../../config/backend/azure/devops_acr_config";
 import { appRepository, azureDevOpsConfig, cicdTrigger } from "../../../../config/backend/crosscloud";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAzureDevOpsAcrResources } from "../../../../constructs/cicd/azuredevopsacr";

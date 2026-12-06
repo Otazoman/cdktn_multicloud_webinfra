@@ -1,5 +1,6 @@
 import { VirtualNetwork } from "@cdktn/provider-azurerm/lib/virtual-network";
-import { azureAppGwConfigs, azureKeyVaultConfig } from "../../../../config/backend/azure/azuresettings";
+import { azureAppGwConfigs } from "../../../../config/shared/azure/applicationgateway";
+import { azureKeyVaultConfig } from "../../../../config/backend/azure/secrets";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAzureKeyVault } from "../../../../constructs/secrets/azurekeyvault";
 import { addTerraformDependency } from "../../../../utils/terraformDependency";

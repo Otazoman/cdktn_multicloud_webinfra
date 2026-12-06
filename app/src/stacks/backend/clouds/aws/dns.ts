@@ -1,6 +1,6 @@
 import { DataAwsRoute53Zone } from "@cdktn/provider-aws/lib/data-aws-route53-zone";
 
-import { albConfigs } from "../../../../config/backend/aws/awssettings";
+import { albConfigs } from "../../../../config/shared/aws/alb";
 import { isFeatureEnabled } from "../../../../config/features";
 import { assertPublicZonesForLoadBalancers, publicZoneDomains } from "../../../../shared/hostnames";
 

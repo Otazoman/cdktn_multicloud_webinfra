@@ -1,6 +1,6 @@
 import { PrivateDnsZone } from "@cdktn/provider-azurerm/lib/private-dns-zone";
 
-import { azureFilesConfigs } from "../../../../config/backend/azure/azuresettings";
+import { azureFilesConfigs } from "../../../../config/backend/azure/files";
 import { isFeatureEnabled } from "../../../../config/features";
 import {
   AzureFilesOutput,

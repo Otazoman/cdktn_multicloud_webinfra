@@ -1,10 +1,8 @@
 import { cicdTrigger, googleCicdConfigs } from "../../../../config/backend/crosscloud";
 import { isFeatureEnabled } from "../../../../config/features";
-import {
-  cloudSqlConfig,
-  gcpRunConfigs,
-  googlePsaConfig,
-} from "../../../../config/backend/google/googlesettings";
+import { cloudSqlConfig } from "../../../../config/backend/google/cloudsql/cloudsql";
+import { gcpRunConfigs } from "../../../../config/backend/google/cloudrun";
+import { googlePsaConfig } from "../../../../config/backend/google/psa";
 import { createGoogleCicdResources } from "../../../../constructs/cicd/googlecicd";
 import { branchPattern } from "../../../../utils/branchPattern";
 import { GooglePrivateServiceAccess } from "../../../../constructs/vpcnetwork/googlepsa";

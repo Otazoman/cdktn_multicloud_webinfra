@@ -1,4 +1,4 @@
-import { ec2Configs } from "../../../../config/backend/aws/awssettings";
+import { ec2Configs } from "../../../../config/backend/aws/ec2";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAwsEc2Instances } from "../../../../constructs/vmresources/awsec2";
 

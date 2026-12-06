@@ -1,6 +1,6 @@
 import { DataAwsCodestarconnectionsConnection } from "@cdktn/provider-aws/lib/data-aws-codestarconnections-connection";
 import { Resource as NullResource } from "@cdktn/provider-null/lib/resource";
-import { awsEcsConfigs } from "../../../../config/backend/aws/awssettings";
+import { awsEcsConfigs } from "../../../../config/backend/aws/ecs";
 import { awsCicdConfigs, cicdTrigger } from "../../../../config/backend/crosscloud";
 import { isFeatureEnabled } from "../../../../config/features";
 
