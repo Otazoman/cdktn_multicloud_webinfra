@@ -26,7 +26,7 @@ Each environment (`dev`, `stg`, `prod`) is deployed to its own cloud accounts.
 Run **one container per environment**: `DEPLOY_ENV` selects the environment,
 and the container gets that environment's credentials and secrets
 (`.env.<env>`, section 2), settings (`byEnv` in the config files, section 6)
-and state (`state/<env>/terraform.tfstate`).
+and state (`state/<env>/base.tfstate`, `backend.tfstate`).
 
 Prepare `.env.<env>` **before** starting the container of the environment:
 the container reads it only when it starts. This includes the values found
@@ -944,8 +944,8 @@ Before the first deploy, check the preparation of the features you enabled:
 ```bash
 echo "$DEPLOY_ENV"      # the environment of this container
 npx tsc --noEmit -p .   # type check
-cdktn diff              # review the plan
-cdktn deploy
+cdktn diff base backend # review the plan
+cdktn deploy base backend
 ```
 
 If the deploy stops with a permission error (`AccessDenied`, `not
@@ -954,7 +954,7 @@ the message and run `cdktn deploy` again: the resources already created are
 in the state and are not created twice. Then add the missing permission to
 this guide.
 
-The state is written to `state/<env>/terraform.tfstate` (ignored by Git; keep
+The state is written to `state/<env>/base.tfstate` and `state/<env>/backend.tfstate` (ignored by Git; keep
 it on the work machine).
 
 See [operations.md](operations.md) for destroy procedures and known issues.

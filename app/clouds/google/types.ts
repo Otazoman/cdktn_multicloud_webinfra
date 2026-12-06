@@ -9,7 +9,7 @@ import { ComputeNetwork as GoogleVpc } from "@cdktn/provider-google/lib/compute-
 import { ComputeRegionUrlMap } from "@cdktn/provider-google/lib/compute-region-url-map";
 import { ComputeSubnetwork } from "@cdktn/provider-google/lib/compute-subnetwork";
 import { ComputeUrlMap } from "@cdktn/provider-google/lib/compute-url-map";
-import { DnsManagedZone } from "@cdktn/provider-google/lib/dns-managed-zone";
+import { DataGoogleDnsManagedZone } from "@cdktn/provider-google/lib/data-google-dns-managed-zone";
 import { ITerraformDependable } from "cdktn";
 import { LoadBalancerDnsInfo } from "../common";
 
@@ -59,8 +59,8 @@ export interface GoogleLbResourcesWithDns {
 export interface GoogleResourcesOutput {
   /** VPC resources – passed to VPN and Private Zone orchestrators */
   vpc?: GoogleVpcResources;
-  /** Public DNS zones by domain (features.dns), for the parent zone delegation */
-  publicZones?: Record<string, DnsManagedZone>;
+  /** Public DNS zones by domain (features.dns): data sources of the zones of the base stack */
+  publicZones?: Record<string, DataGoogleDnsManagedZone>;
   /** LB resources with DNS info (A-record registration happens inside the orchestrator) */
   lbs?: GoogleLbResourcesWithDns[];
   /** CloudSQL instance metadata for Private Zone A-record registration */

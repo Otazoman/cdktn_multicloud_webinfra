@@ -10,7 +10,7 @@ Deploy / destroy procedures and known issues. Run all commands inside the
 
 Each container works on one environment (`DEPLOY_ENV`, set when the container
 is started) with that environment's credentials (`.env.<env>`), settings
-(`byEnv` in `config/`) and state (`state/<env>/terraform.tfstate`).
+(`byEnv` in `config/`) and state (`state/<env>/base.tfstate` and `backend.tfstate`, see Stacks).
 
 ```bash
 # on the host
@@ -23,6 +23,34 @@ echo "$DEPLOY_ENV"   # check the environment before diff / deploy / destroy
 Run only one environment at a time: the containers share `app/` and its
 `cdktf.out/`.
 
+## Stacks
+
+The app has two stacks (`app.ts`), deployed in this order:
+
+| Stack | Contents | State |
+|---|---|---|
+| `base` | Public DNS zones of the clouds (`config/publiczones.ts`, features.dns) and their NS records in the parent zone | `state/<env>/base.tfstate` |
+| `backend` | Everything else: networks, databases, platforms, load balancers, DNS A records, private DNS | `state/<env>/backend.tfstate` |
+
+The backend looks the zones up by name, so `base` is deployed first and
+destroyed last. The commands of this guide name both stacks:
+
+```bash
+cdktn diff base backend      # review the plan of both stacks
+cdktn deploy base backend
+cdktn destroy backend base   # backend first, then base
+```
+
+In the text, `cdktn deploy`, `cdktn diff` and `cdktn destroy` without stack
+names mean the commands above. To run one stack alone, add
+`--ignore-missing-stack-dependencies`, e.g.
+`cdktn deploy backend --ignore-missing-stack-dependencies`.
+
+**Existing deployments:** the public zones of an environment deployed before
+this split are in its old state. Moving them to `base` (state migration) is
+not supported: destroy such an environment with the previous version first,
+then deploy this layout (`cdktn deploy base backend`).
+
 ### Move the state of an existing deployment
 
 Deployments made before environments were introduced keep their state in
@@ -33,9 +61,9 @@ files (in the container, nothing running):
 ```bash
 ENV=dev
 mkdir -p "state/$ENV"
-mv terraform.app.tfstate "state/$ENV/terraform.tfstate"
-[ -f terraform.app.tfstate.backup ] && mv terraform.app.tfstate.backup "state/$ENV/terraform.tfstate.backup"
-cdktn diff   # in the container of that environment: expect no changes
+mv terraform.app.tfstate "state/$ENV/backend.tfstate"
+[ -f terraform.app.tfstate.backup ] && mv terraform.app.tfstate.backup "state/$ENV/backend.tfstate.backup"
+cdktn diff backend   # in the container of that environment: expect no changes
 ```
 
 Also move the credentials (repository root `.env`) and the secrets
@@ -72,12 +100,12 @@ scheduled run before the API is deployed would fail, so they come with
 |---|---|---|
 | 1 | One-time preparation: `.env.<env>` (including `AZURE_KEYVAULT_SECRETS_OFFICER_IDS`, your object ID for the Key Vault), the cloud permissions and APIs, and the delegation from the parent zone: the IAM role of the parent account and `state/<env>/parent-dns.json` (without the file, register the NS records by hand during the deploy) | [getting-started.md](getting-started.md), "Public DNS sub-domain delegation" |
 | 2 | `npm run build-stage` shows stage 1 (`npm run before-destroy` sets it back; otherwise `npm run build-stage -- 1`). After a destroy, also change the names that cannot be reused yet ("Deploy again after a destroy" below) | cdktn container, config files |
-| 3 | `cdktn diff`, then `cdktn deploy` ("Deploy" below) | cdktn container |
+| 3 | `cdktn diff base backend`, then `cdktn deploy base backend` ("Deploy" below) | cdktn container |
 | 4 | Set the passwords on every cloud: `scripts/secrets-set.sh <cloud>` (application repository; "Secrets" below) | AWS and Google Cloud: Cloud Shell or their VM; Azure: its VM |
-| 5 | `npm run build-stage -- 2`, then `cdktn deploy`. A cluster without the private DNS (`hostZones` off): `npm run build-stage -- 2 --azure-db-ip <ip>` (below) | cdktn container |
+| 5 | `npm run build-stage -- 2`, then `cdktn deploy base backend`. A cluster without the private DNS (`hostZones` off): `npm run build-stage -- 2 --azure-db-ip <ip>` (below) | cdktn container |
 | 6 | Set up the databases (application repository, getting-started): a cluster with `scripts/cluster-setup.sh <cloud>` on one VM, clouds alone with `scripts/node-setup.sh <cloud>` on each cloud's VM. Without the private DNS, put the line the deploy printed (output `cluster-setup-hosts`) before the command | VM |
 | 7 | Deploy the API: right after the infrastructure is built there is no new commit to merge and the registries are empty, so run each cloud's pipeline once (application repository: getting-started, "Deploy"). Pipelines: `api-service-cicd` (`config/aws/cicd/cicdsettings.ts`), `github-push-trigger` (`config/google/cicdsettings.ts`), `multicloud-api-deploy` (`config/azure/cicd.ts`). The build results are emailed (Azure DevOps to the person who ran it; AWS and Google Cloud to `ALERT_EMAILS`, "Alerting" below) | Cloud Shell, Azure DevOps |
-| 8 | `npm run build-stage -- 3`, then `cdktn deploy`: the load balancers and platforms use `/readyz` and `/healthz`, and the journal pruning jobs are created. Every deploy prints the API's health check URL behind each load balancer (output `api-health-urls`; `cdktn output` prints it again) | cdktn container |
+| 8 | `npm run build-stage -- 3`, then `cdktn deploy base backend`: the load balancers and platforms use `/readyz` and `/healthz`, and the journal pruning jobs are created. Every deploy prints the API's health check URL behind each load balancer (output `api-health-urls`; `cdktn output` prints it again) | cdktn container |
 
 Later releases of the API need no `cdktn deploy`: merging into the
 environment's branch is enough. The stage stays 3.
@@ -97,7 +125,7 @@ az network private-dns record-set a list -g rg_multicloud \
   --query '[].aRecords[0].ipv4Address' -o tsv
 # Step 5, in the cdktn container (kept at stage 3)
 npm run build-stage -- 2 --azure-db-ip <ip>
-cdktn deploy
+cdktn deploy base backend
 ```
 
 The deploy prints the database addresses for the database scripts (output
@@ -115,15 +143,15 @@ stage> --azure-db-ip <ip>`), `cdktn deploy` (the APIs), and run
 ## Deploy
 
 ```bash
-cdktn diff     # always review the plan first
-cdktn deploy
+cdktn diff base backend     # always review the plan first
+cdktn deploy base backend
 ```
 
 ## Destroy
 
 ```bash
 npm run before-destroy   # removes from the state what is deleted with its parent
-cdktn destroy
+cdktn destroy backend base
 ```
 
 `before-destroy` (`scripts/before-destroy.sh`) removes the Azure PostgreSQL
@@ -142,7 +170,7 @@ Destroy the other clouds first, then the waiting one later with
 `cdktn destroy`:
 
 ```bash
-cd /app/cdktf.out/stacks/app
+cd /app/cdktf.out/stacks/backend
 # Azure (aws_ for AWS); the plan lists what is destroyed: answer yes
 terraform destroy $(terraform state list | grep -E '^(azurerm_|azuredevops_)' | sed 's/^/-target=/')
 ```
@@ -557,7 +585,7 @@ gcloud compute networks peerings delete servicenetworking-googleapis-com --netwo
 
 If the destroy then fails on the connection that no longer exists, remove it
 from the state (`terraform state rm` of the
-`google_service_networking_connection` in `cdktf.out/stacks/app`). Delete only
+`google_service_networking_connection` in `cdktf.out/stacks/backend`). Delete only
 the connection and the peering by hand; the destroy removes the rest.
 
 ### Azure — Application Insights: the "Application Insights Smart Detection" action group remains
@@ -605,7 +633,7 @@ a `cdktn deploy`: a repository deployed before this setting existed (or with
 
 ```bash
 aws ecr delete-repository --repository-name <name> --force --region ap-northeast-1
-cdktn destroy
+cdktn destroy backend base
 ```
 
 ### AWS — Aurora / RDS: CloudWatch log groups remain

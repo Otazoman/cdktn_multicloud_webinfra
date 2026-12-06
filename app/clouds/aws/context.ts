@@ -1,5 +1,5 @@
 import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
-import { Route53Zone } from "@cdktn/provider-aws/lib/route53-zone";
+import { DataAwsRoute53Zone } from "@cdktn/provider-aws/lib/data-aws-route53-zone";
 import { SecretsmanagerSecret } from "@cdktn/provider-aws/lib/secretsmanager-secret";
 import { Construct } from "constructs";
 import { AwsIamResources } from "../../constructs/iam/awsiam";
@@ -16,7 +16,7 @@ export interface AwsBuildContext {
   awsVpcResources: AwsVpcResources;
   cloudwatchResources: AwsCloudWatchResources;
   iamResources: AwsIamResources;
-  publicZones: Record<string, Route53Zone>;
+  publicZones: Record<string, DataAwsRoute53Zone>;
   getSecurityGroupId: (name: string) => string;
   getIamRoleArn: (roleName: string, contextLabel: string) => string;
   getLogGroup: (

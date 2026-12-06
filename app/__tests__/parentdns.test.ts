@@ -2,8 +2,9 @@
  * Parent zone delegation: with state/<env>/parent-dns.json, the NS records
  * of every cloud's public zone are written into the parent zone (Route 53 of
  * another AWS account) through an aliased AWS provider that assumes the
- * parent account's role. The settings are mocked so that the test does not
- * depend on (or write) the real state directory.
+ * parent account's role. The NS records are in the base stack, next to the
+ * zones. The settings are mocked so that the test does not depend on (or
+ * write) the real state directory.
  */
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
 
@@ -33,7 +34,7 @@ test("with the parent zone settings: one NS record per public zone, through the 
     hostedZoneId: "ZPARENT",
     accountId: "111122223333",
   };
-  const synth = synthCase({ name: "parentdns", overrides: FEATURE_SETS.allOn });
+  const synth = synthCase({ name: "parentdns", overrides: FEATURE_SETS.allOn }, "base");
 
   // Every public zone of the stack (which ones exist depends on the
   // load balancers built in the config)
@@ -70,7 +71,7 @@ test("with the parent zone settings: one NS record per public zone, through the 
 });
 
 test("without the settings file: no NS record and no parent provider (registered by hand)", () => {
-  const synth = synthCase({ name: "parentdns-none", overrides: FEATURE_SETS.allOn });
+  const synth = synthCase({ name: "parentdns-none", overrides: FEATURE_SETS.allOn }, "base");
 
   expect(nsRecords(synth)).toHaveLength(0);
   expect(synth.provider.aws.some((p: any) => p.alias === "parent-dns")).toBe(false);

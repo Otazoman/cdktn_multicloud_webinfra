@@ -16,7 +16,7 @@ One container (and one `.env.<env>`) per environment; the environment is chosen 
 | `ENVIRONMENTS` | List of environment names | array of strings | `["dev", "stg", "prod"]` | To add an environment: add it here, create `.env.<name>`, then fill every `byEnv` that has no `default` (a type error shows where) |
 | `byEnv({...})` | Value per environment | Either all environments (`{ dev, stg, prod }`) or `{ default, <env>?: ... }` | — | Evaluated when the config file is loaded |
 | `envScopedName(base, { hyphen })` | Name that must be unique per environment | `hyphen: false` for names that do not allow `-` | `hyphen: true` | `dev` keeps `base`; other environments get `-<env>` (or `<env>`). Used for Key Vault, ACR, Azure DB servers, Azure Files accounts |
-| State file | Terraform state | `state/<env>/terraform.tfstate` | — | Local, ignored by Git. Contains secrets in plain text |
+| State files | Terraform state | `state/<env>/base.tfstate`, `state/<env>/backend.tfstate` | — | Local, ignored by Git. Contains secrets in plain text |
 
 ## Accounts (`accounts`)
 

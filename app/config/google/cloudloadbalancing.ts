@@ -111,9 +111,3 @@ export const gcpLbConfigs = [
     defaultBackendName: "run-https-backend",
   },
 ];
-
-// Public DNS zone name per sub-domain used in dnsConfig above
-// (omitted: <project>-google-public-zone-<domain>)
-export const gcpPublicZoneNames: Record<string, string> = {
-  [PUBLIC_DOMAIN]: `zone-${PUBLIC_DOMAIN.replace(/\./g, "-")}`,
-};

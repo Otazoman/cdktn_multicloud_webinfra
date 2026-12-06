@@ -1,39 +1,61 @@
+import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
+import { DataAwsRoute53Zone } from "@cdktn/provider-aws/lib/data-aws-route53-zone";
 import { Route53Zone } from "@cdktn/provider-aws/lib/route53-zone";
 import { TerraformOutput } from "cdktn";
+import { Construct } from "constructs";
 
 import { albConfigs } from "../../config/aws/awssettings";
 import { isFeatureEnabled } from "../../config/features";
+import { assertPublicZonesForLoadBalancers, publicZoneDomains } from "../hostnames";
 
 import { AwsBuildContext } from "./context";
 
-/** 2. Public DNS zones (feature: dns) */
-export function createAwsPublicDns(ctx: AwsBuildContext): void {
-  const { scope, awsProvider, publicZones } = ctx;
+/**
+ * Public DNS zones (feature: dns). Called from the base stack only
+ * (stacks/BaseStack.ts); the zones are listed in config/publiczones.ts.
+ */
+export function createAwsPublicZones(
+  scope: Construct,
+  awsProvider: AwsProvider,
+): Record<string, Route53Zone> {
+  const zones: Record<string, Route53Zone> = {};
+  if (!isFeatureEnabled("aws", "dns")) return zones;
 
-  // ──────────────────────────────────────────────
-  // 2. Public DNS Zone
-  // ──────────────────────────────────────────────
-
-  if (isFeatureEnabled("aws", "dns") && albConfigs) {
-    const unique = (arr: (string | undefined)[]) =>
-      Array.from(new Set(arr.filter(Boolean))) as string[];
-
-    const awsSubdomains = unique(
-      albConfigs.filter((c) => c.build).map((c) => c.dnsConfig?.subdomain),
-    );
-
-    awsSubdomains.forEach((subdomain) => {
-      const zoneSafeName = subdomain.replace(/\./g, "-");
-      const zone = new Route53Zone(scope, `p-zone-aws-${zoneSafeName}`, {
-        provider: awsProvider,
-        name: subdomain,
-        tags: { Name: subdomain },
-      });
-      publicZones[subdomain] = zone;
-      new TerraformOutput(scope, `aws-ns-${zoneSafeName}`, {
-        value: zone.nameServers,
-      });
+  publicZoneDomains("aws").forEach((domain) => {
+    const zoneSafeName = domain.replace(/\./g, "-");
+    const zone = new Route53Zone(scope, `p-zone-aws-${zoneSafeName}`, {
+      provider: awsProvider,
+      name: domain,
+      tags: { Name: domain },
     });
-  }
+    zones[domain] = zone;
+    new TerraformOutput(scope, `aws-ns-${zoneSafeName}`, {
+      value: zone.nameServers,
+    });
+  });
+  return zones;
+}
 
+/**
+ * Public DNS zones (feature: dns) of the backend stack: data sources that
+ * look up the zones created by the base stack by name.
+ */
+export function lookupAwsPublicZones(ctx: AwsBuildContext): void {
+  const { scope, awsProvider, publicZones } = ctx;
+  if (!isFeatureEnabled("aws", "dns")) return;
+
+  assertPublicZonesForLoadBalancers(
+    "aws",
+    "config/aws/alb.ts",
+    albConfigs.filter((c) => c.build),
+    publicZoneDomains("aws"),
+  );
+  publicZoneDomains("aws").forEach((domain) => {
+    const zoneSafeName = domain.replace(/\./g, "-");
+    publicZones[domain] = new DataAwsRoute53Zone(scope, `p-zone-data-aws-${zoneSafeName}`, {
+      provider: awsProvider,
+      name: domain,
+      privateZone: false,
+    });
+  });
 }

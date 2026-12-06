@@ -17,7 +17,7 @@ For the design, see [docs/architecture.md](docs/architecture.md),
 | Path | Description |
 |---|---|
 | `app.ts` | Entry point |
-| `stacks/` | The single stack `MultiCloudBackendStack` that wires everything together |
+| `stacks/` | `BaseStack` (public DNS zones) and `MultiCloudBackendStack` (everything else) |
 | `providers/` | Terraform provider declarations (the only place providers are created) |
 | `clouds/` | Cloud registry (`registry.ts`), shared types (`types.ts`: per-cloud outputs and the `CloudContext` passed to cross-cloud modules) and one module per cloud (`aws/`, `azure/`, `google/`: `index.ts` for the foundations, one file per feature, `types.ts` for the cloud's types) |
 | `config/` | All settings (reference: [docs/configuration/](docs/configuration/README.md)). `commonsettings.ts` holds the global switches (read through `features.ts` / `connections.ts`); `aws/`, `azure/`, `google/` hold per-cloud settings (regions in `common.ts`) |
@@ -54,9 +54,9 @@ Run inside the container from this directory.
 | `npm install` | Install dependencies |
 | `cdktn get` | Generate the provider bindings of `cdktf.json` into `.gen/` (Azure DevOps). Run after `npm install` and after changing `cdktf.json` |
 | `cdktn synth` | Generate Terraform configuration into `cdktf.out/` |
-| `cdktn diff` | Show the plan |
-| `cdktn deploy` | Apply |
-| `cdktn destroy` | Delete all resources (see [docs/operations.md](docs/operations.md)) |
+| `cdktn diff base backend` | Show the plan of both stacks |
+| `cdktn deploy base backend` | Apply (`base` first; see [docs/operations.md](docs/operations.md), "Stacks") |
+| `cdktn destroy backend base` | Delete all resources (see [docs/operations.md](docs/operations.md)) |
 | `npx tsc --noEmit -p .` | Type check |
 | `npx jest __tests__/synth-matrix.test.ts` | Regression test: synthesizes every env × VPN connection pattern and checks invariants |
 
@@ -74,7 +74,7 @@ The output files contain secrets from the environment variables (`.env.<env>`); 
 
 ## Terraform state
 
-State is stored locally per environment (`state/<env>/terraform.tfstate`,
+State is stored locally per environment (`state/<env>/base.tfstate` and `state/<env>/backend.tfstate`,
 ignored by git; see docs/operations.md to move an older `terraform.app.tfstate`). It contains
 secrets in plain text — keep it out of version control and back it up securely.
 

@@ -24,7 +24,7 @@
 import { ContainerApp } from "@cdktn/provider-azurerm/lib/container-app";
 import { ContainerRegistry } from "@cdktn/provider-azurerm/lib/container-registry";
 import { LogAnalyticsWorkspace } from "@cdktn/provider-azurerm/lib/log-analytics-workspace";
-import { DnsZone } from "@cdktn/provider-azurerm/lib/dns-zone";
+import { DataAzurermDnsZone } from "@cdktn/provider-azurerm/lib/data-azurerm-dns-zone";
 import { Providers } from "../../providers/providers";
 import { Construct } from "constructs";
 
@@ -41,7 +41,7 @@ import { AzureMonitorResources } from "../../constructs/observability/azuremonit
 import { createAzureVnetResources } from "../../constructs/vpcnetwork/azurevnet";
 import { AzureResourcesOutput, AzureVnetResources } from "./types";
 import { AzureBuildContext } from "./context";
-import { createAzurePublicDns } from "./dns";
+import { lookupAzurePublicZones } from "./dns";
 import { createAzureStorage } from "./storage";
 import { createAzureDatabaseResources } from "./database";
 import { createAzureSecretResources } from "./secrets";
@@ -125,8 +125,8 @@ export const createAzureResources = (
   }
 
 
-  // Populated by createAzurePublicDns, used by createAzureContainers
-  const publicZones: Record<string, DnsZone> = {};
+  // Populated by lookupAzurePublicZones (zones of the base stack), used by createAzureContainers
+  const publicZones: Record<string, DataAzurermDnsZone> = {};
   output.publicZones = publicZones;
   // Populated by createAzureCicd, used by createAzureContainers
   const acrRegistryMap = new Map<string, ContainerRegistry>();
@@ -146,7 +146,7 @@ export const createAzureResources = (
     azureMonitor,
   };
 
-  createAzurePublicDns(ctx);
+  lookupAzurePublicZones(ctx);
   createAzureStorage(ctx);
   createAzureDatabaseResources(ctx);
   createAzureSecretResources(ctx);

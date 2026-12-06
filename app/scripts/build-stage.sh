@@ -103,4 +103,4 @@ else
   printf '{ "stage": %s }\n' "$stage" > "$FILE"
 fi
 show
-echo "Next: cdktn diff, then cdktn deploy"
+echo "Next: cdktn diff base backend, then cdktn deploy base backend"

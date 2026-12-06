@@ -480,7 +480,7 @@ function resolveAppGwCertificates(
   identityIds?: string[];
   dependencies: TerraformResource[];
 } {
-  const { scope, providers, azureProvider, output, publicZones } = ctx;
+  const { scope, providers, azureProvider, publicZones } = ctx;
   const entries = config.sslCertificates ?? [];
   const letsEncrypt = entries.filter((c) => c.mode === "LETS_ENCRYPT");
 
@@ -565,7 +565,9 @@ function resolveAppGwCertificates(
     addTerraformDependency(job.issued, ctx.keyVaultPrivateAccess ?? []);
     return job.issued;
   });
-  output.needsPublicDnsDelegation = [...(output.needsPublicDnsDelegation ?? []), ...issued];
+  // The NS records of the public zone are created by the base stack, which
+  // the backend stack depends on (app.ts), so the issuance during the
+  // deploy runs after the delegation: no explicit dependency is needed here.
 
   return {
     sslCertificates: entries.map((c) =>

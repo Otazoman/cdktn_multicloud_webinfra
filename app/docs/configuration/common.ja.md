@@ -16,7 +16,7 @@
 | `ENVIRONMENTS` | 環境名の一覧 | 文字列の配列 | `["dev", "stg", "prod"]` | 環境を増やすとき: ここに追加し、`.env.<環境名>` を作り、`default` のない `byEnv` をすべて埋める（型エラーで場所が分かる） |
 | `byEnv({...})` | 環境ごとの値 | すべての環境（`{ dev, stg, prod }`）、または `{ default, <環境名>?: ... }` | — | 設定ファイルの読み込み時に評価される |
 | `envScopedName(base, { hyphen })` | 環境ごとに一意である必要がある名前 | `-` を使えない名前は `hyphen: false` | `hyphen: true` | `dev` は `base` のまま。ほかの環境は `-<環境名>`（または `<環境名>`）が付く。Key Vault、ACR、Azure DB のサーバー、Azure Files のアカウントで使う |
-| state のファイル | Terraform の state | `state/<環境名>/terraform.tfstate` | — | ローカル、Git の管理外。秘密の値が平文で含まれる |
+| state のファイル | Terraform の state | `state/<環境名>/base.tfstate`、`state/<環境名>/backend.tfstate` | — | ローカル、Git の管理外。秘密の値が平文で含まれる |
 
 ## アカウント（`accounts`）
 
