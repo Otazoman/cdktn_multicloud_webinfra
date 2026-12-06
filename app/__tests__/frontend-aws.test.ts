@@ -85,7 +85,10 @@ test("default config (build: false): the frontend stack has no AWS static site r
 
 test("AWS off: no AWS static site resources even when built", () => {
   awsStaticSiteConfigs.push(site());
-  const synth = synthFrontend({});
+  const awsOff = {
+    clouds: { ...clouds, aws: { ...clouds.aws, enabled: false } },
+  };
+  const synth = synthFrontend(awsOff);
   expect(resourcesOf(synth, "aws_s3_bucket")).toHaveLength(0);
 });
 

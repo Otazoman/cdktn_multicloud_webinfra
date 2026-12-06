@@ -8,6 +8,8 @@
  */
 import { cloudwatchLogGroupsConfig } from "../config/aws/cloudwatchlogs";
 import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../config/frontend/aws/staticsites";
+import { GoogleStaticSiteSettings, googleStaticSiteConfigs } from "../config/frontend/google/staticsites";
+import { googleFrontendLbConfigs } from "../config/frontend/google/loadbalancers";
 import { clouds } from "../config/commonsettings";
 import { securityGroups as awsSecurityGroups } from "../config/aws/vpc/securitygroups";
 import { subnets as awsSubnets } from "../config/aws/vpc/subnets";
@@ -107,5 +109,55 @@ test("reordering the AWS static site list keeps every frontend Terraform address
     expect(addresses(synthFrontend())).toEqual(before);
   } finally {
     awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length, ...saved);
+  }
+}, 120000);
+
+test("reordering the Google static site and LB lists keeps every frontend Terraform address", () => {
+  const site = (name: string, over: Partial<GoogleStaticSiteSettings> = {}): GoogleStaticSiteSettings => ({
+    build: true,
+    name,
+    location: "ASIA-NORTHEAST1",
+    entry: { type: "shared", lbName: "frontend-shared" },
+    forceDestroy: false,
+    ...over,
+  });
+  const savedSites = [...googleStaticSiteConfigs];
+  const savedLbs = [...googleFrontendLbConfigs];
+  googleStaticSiteConfigs.splice(
+    0,
+    googleStaticSiteConfigs.length,
+    site("site-a", { hostName: "site-a.googletest.tohonokai.com" }),
+    site("site-b", { hostName: "site-b.googletest.tohonokai.com" }),
+    site("site-c", {
+      entry: { type: "dedicated", certificateConfig: { enabled: true, mode: "CERTIFICATE_MANAGER" } },
+    }),
+  );
+  googleFrontendLbConfigs.splice(0, googleFrontendLbConfigs.length, {
+    build: true,
+    name: "frontend-shared",
+    certificateConfig: { enabled: true, mode: "CERTIFICATE_MANAGER" },
+  });
+  const synthFrontend = () =>
+    synthCase(
+      {
+        name: "construct-ids-frontend-google",
+        overrides: {
+          clouds: {
+            ...clouds,
+            google: { ...clouds.google, enabled: true, features: { ...clouds.google.features, dns: true } },
+          },
+        },
+      },
+      "frontend",
+    );
+  try {
+    const before = addresses(synthFrontend());
+    expect(before.some((a) => a.startsWith("google_storage_bucket."))).toBe(true);
+    googleStaticSiteConfigs.reverse();
+    googleFrontendLbConfigs.reverse();
+    expect(addresses(synthFrontend())).toEqual(before);
+  } finally {
+    googleStaticSiteConfigs.splice(0, googleStaticSiteConfigs.length, ...savedSites);
+    googleFrontendLbConfigs.splice(0, googleFrontendLbConfigs.length, ...savedLbs);
   }
 }, 120000);

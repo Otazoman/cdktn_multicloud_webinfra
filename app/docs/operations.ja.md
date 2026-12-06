@@ -26,7 +26,7 @@ echo "$DEPLOY_ENV"   # diff / deploy / destroy の前に環境を確認する
 |---|---|---|
 | `base` | クラウドの公開ゾーン（`config/publiczones.ts`、features.dns）と、親ゾーンへの NS レコード | `state/<環境名>/base.tfstate` |
 | `backend` | それ以外すべて：ネットワーク、データベース、基盤、ロードバランサー、DNS の A レコード、プライベート DNS | `state/<環境名>/backend.tfstate` |
-| `frontend` | フロントエンドのサイト（`config/frontend/`）：AWS の静的サイト（S3 バケット、CloudFront、証明書、サイトの DNS レコード） | `state/<環境名>/frontend.tfstate` |
+| `frontend` | フロントエンドのサイト（`config/frontend/`）：AWS の静的サイト（S3 バケット、CloudFront、証明書、サイトの DNS レコード）と Google の静的サイト（Cloud Storage バケット、グローバルのロードバランサー、証明書、サイトの DNS レコード） | `state/<環境名>/frontend.tfstate` |
 
 backend と frontend はゾーンを名前で探すため、`base` を先に deploy し、最後に destroy します。frontend は backend に依存しません。この手順書のコマンドは 3 つのスタックすべてを指定します：
 
@@ -42,6 +42,11 @@ frontend だけを deploy・destroy するには（base だけが必要です）
 cdktn deploy base frontend
 cdktn destroy frontend base
 ```
+
+Google の静的サイト（`config/frontend/google/`）の注意：
+
+- 中身のあるバケットは、`forceDestroy` が `true` でなければ削除されません。例の設定では dev だけ `true` にしています（`byEnv`）。ほかの環境では、`cdktn destroy` の前にバケットを空にしないと destroy が失敗します。
+- Google 管理の証明書（`CERTIFICATE_MANAGER`）は、DNS レコードがあり Google がその検証を終えたあとに発行されます。最初の deploy は、証明書が有効になる前に終わることがあり、それまで HTTPS は失敗します。発行にかかる時間は、まだ測っていません。
 
 本文の `cdktn deploy`・`cdktn diff`・`cdktn destroy` は、スタック名を付けない場合も上のコマンドを指します。1 つのスタックだけを実行するには `--ignore-missing-stack-dependencies` を付けます。例：`cdktn deploy backend --ignore-missing-stack-dependencies`。
 

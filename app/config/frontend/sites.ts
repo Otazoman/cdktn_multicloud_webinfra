@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
 // Frontend sites (FEAT-05). One entry per public site; each cloud's part of
 // the site refers to a static site of that cloud by name (`staticSite`):
-// clouds.aws -> config/frontend/aws/staticsites.ts.
+// clouds.aws -> config/frontend/aws/staticsites.ts,
+// clouds.google -> config/frontend/google/staticsites.ts.
 //
 // Public name and zone (publicName, zone) are not part of this file yet: they
 // are added with the public name (FEAT-05 PR5).
