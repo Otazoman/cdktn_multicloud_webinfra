@@ -393,7 +393,7 @@ Azure の入り口の比較（Japan East・従量課金。Azure Retail Prices AP
 
 - （2026-12-06 に修正。調査時点の記述は古い）スタックは `BaseStack`・`MultiCloudBackendStack`・`FrontendStack` の 3 つ（`stacks/`、`app.ts`）。frontend の state は `state/<env>/frontend.tfstate`（`stacks/FrontendStack.ts`）。
 - スタック id `app` を前提にしている箇所: `scripts/before-destroy.sh:10`、`docs/operations.md:145`、テストの合成ヘルパー `scripts/dev/synthMatrix.ts:95`。
-- 各クラウドの `PUBLIC_DOMAIN` のゾーンは、バックエンドの LB の設定から作っている（`backend/clouds/aws/dns.ts:17-21` など）。親ゾーンへの委任（`shared/publicDnsDelegation.ts`）も同じスタックの中だけを見る。
+- （2026-12-06 に構成を変更。以下は変更後の場所）各クラウドの `PUBLIC_DOMAIN` のゾーンは `base/publicZones/<cloud>.ts` が作り、`backend/clouds/<cloud>/dns.ts` は名前で検索するだけ。親ゾーンへの委任（`shared/publicDnsDelegation.ts`）は base スタックで作る。
 - `buildStage()` は環境ごとに 1 つの値（スタックの区別はない）。
 - 使い回せる部品と、足りないところ:
   - ACM（`constructs/certificates/awsacm.ts`）: ゾーンを名前で探すので、そのまま使える。CloudFront 用は us-east-1 のプロバイダを渡す。
@@ -480,7 +480,7 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 
 - 設定: `config/frontend/sites.ts` に `publicName`（`byEnv`。dev は `feweb.tohonokai.com`）と `zone`（`createZone`・`delegateFromParent`）。例は `build: false` のままなので、既定の synth は変わらない。通知の宛先は `config/frontend/notifications.ts`（既定は `ALERT_EMAILS`、`FRONTEND_ALERT_EMAILS` で上書き）。
 - 検査（synth 時）: 名前の形式、`createZone` は `true` が必要、クラウドの静的サイトは built、重みは 0〜255 の整数、名前の重複。
-- ゾーンと委任: `frontend/publicName.ts`。子アカウントの `Route53Zone`。委任は `createAwsNsDelegation`（親のプロバイダーは `providers.awsParentDns()`）。`stacks/FrontendStack.ts` から呼ぶ（stacks は resources を import してよい。frontend/ から resources/ を呼ばない）。
+- ゾーンと委任: `frontend/publicName.ts`。子アカウントの `Route53Zone`。委任は `createAwsNsDelegation`（親のプロバイダーは `providers.awsParentDns()`）。`stacks/FrontendStack.ts` から呼ぶ（stacks は自分の層のモジュールと `shared/` を import する。`frontend/` は `backend/` を import しない。`frontend/` が使う公開ゾーンの名前は `shared/publicZoneNames.ts`）。
 - 重み付けレコード: クラウドごとに `A`（AWS はエイリアス）、`set_identifier` はクラウド名、`health_check_id` は Route 53 のヘルスチェック（HTTPS、そのクラウド自身のホスト名）。
 - ACM（`constructs/certificates/awsacm.ts`、追加のみの変更）: 名前ごとに検証レコードを 1 つ作る（添字 0 は今の ID `record-${key}`、以降は `record-${key}-<添字>`）。ACM の検証の順番は synth 時に分からないため、各レコードは添字の検証オプションから値を取る。名前が複数のゾーンにまたがるときは、`Fn.lookup` で「オプションの `domain_name` からゾーン ID を選ぶ」形にする。ワイルドカードと親名は同じ検証レコードになるため、2 件以上のときは `allowOverwrite` を付ける（synth 時には重複を除けない）。引数: `zoneId`、`zoneIdOfName`（既存の `zoneName` は変えない）。
 - CloudFront: `aliases` に公開の名前を追加（`extraAliases`）。
