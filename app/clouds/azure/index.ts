@@ -143,6 +143,7 @@ export const createAzureResources = (
     acrRegistryMap,
     containerApps,
     journalPruneJobs: new Map(),
+    replicationCheckJobs: new Map(),
     azureMonitor,
   };
 

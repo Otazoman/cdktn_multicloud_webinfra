@@ -79,6 +79,7 @@ Azure 全体で一意である必要がある名前は `envScopedName()` を使�
 | `serverAdminLogin`、`serverAdminPassword` | 管理者 | `AZUREDB_ROOT_USER`、`AZUREDB_ROOT_PASSWORD` から | | |
 | `skuName` | SKU | 例: `B_Standard_B1ms`、`GP_Standard_D2ds_v4` | **必須** | リージョンによっては容量不足のエラーになる |
 | `storageMb`、`storageIops` | ストレージ | MB、IOPS | provider の既定 | |
+| `autoGrowEnabled` | PostgreSQL：ほぼ満杯になったときストレージを自動で増やす（`auto_grow_enabled`） | 真偽値 | `true` | 既存のサーバーをその場で更新する。ストレージの費用が増える。`databases.ts` で設定し、構築が渡す |
 | `version` | PostgreSQL のメジャーバージョン | 例: `"18"` | **必須** | |
 | `backupRetentionDays` | バックアップの保存期間 | 7〜35 | provider の既定 | |
 | `geoRedundantBackupEnabled` | geo 冗長バックアップ | `boolean` | `false` | |
@@ -247,7 +248,7 @@ cdktn が設定するパイプラインの変数: `AZURE_CLIENT_ID`、`ACR_NAME`
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
 | `logAlerts[]` | ログ検索のアラート | `scopes` / `actionGroups` を除いた `AzureLogAlertDefinition` に、`scopes?`、`notify?: string[]` を加えたもの | `[]` | `notify`: `actionGroups` のキー。`key?` でアドレスを固定する |
-| `metricAlerts[]` | メトリクスのアラート | `scopes` / `actionGroups` を除いた `AzureMetricAlertDefinition` に、`target?: { type: "containerApp" \| "applicationGateway", name }`、`scopes?`、`notify?`、`enabled?` を加えたもの。`dimensions?: [{ name, operator, values }]` | 各 Application Gateway の 5xx、正常でないホスト（`UnhealthyHostCount` が 0 超）、応答の時間（`ApplicationGatewayTotalTime` の平均が 1 秒超） | `applicationGateway` のアラートは、その Application Gateway が作られているときだけ作る。`enabled: false`：作らない |
+| `metricAlerts[]` | メトリクスのアラート | `scopes` / `actionGroups` を除いた `AzureMetricAlertDefinition` に、`target?: { type: "containerApp" \| "applicationGateway" \| "postgresFlexible", name }`、`scopes?`、`notify?`、`enabled?` を加えたもの。`dimensions?: [{ name, operator, values }]` | 各 Application Gateway の 5xx、正常でないホスト（`UnhealthyHostCount` が 0 超）、応答の時間（`ApplicationGatewayTotalTime` の平均が 1 秒超）。PostgreSQL サーバーのレプリケーションの遅れ（`logical_replication_delay_in_bytes` が 1 GiB 超）と `storage_percent` が 80 超（`postgresFlexible`。`name` は `databases.ts` のデータベースの `name`） | `applicationGateway` のアラートは、その Application Gateway が作られているときだけ作る。`postgresFlexible` のアラートは、そのデータベースが作られているときだけ作る。`enabled: false`：作らない |
 | `uptimeCheck` | 作られている Application Gateway ごとに `/readyz` の Application Insights の標準テストとアラート（構築の段階 3 から） | `{ enabled, frequency, timeout, locationCount, failedLocationCount, geoLocations[], notify[] }` | `true`、`300`、`30`、`3`、`2`、東日本から順に 15 の候補、`ops` | Log Analytics ワークスペースの上に Application Insights（`azureMonitorConfig.applicationInsightsName`）を作る。`geoLocations`（場所のタグ、使いたい順）の先頭から `locationCount` 地点でテストし、そのうち `failedLocationCount` 地点で失敗すると通知する。Microsoft は 5 地点以上と、`locationCount - 2` での通知（5 地点なら 3）を推奨。`frequency` が 300・600・900 以外、`locationCount` が 1〜候補の数（最大 16）の外、`failedLocationCount` が 1〜`locationCount` の外、候補の重複のときは、合成がエラーで止まる |
 
 ### ログのアーカイブ（`azureLogArchiveConfig`、機能 `logArchive`）

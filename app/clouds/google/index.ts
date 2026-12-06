@@ -111,6 +111,7 @@ export const createGoogleResources = (
     psaDependencies: undefined,
     cloudRunServices: {},
     journalPruneJobs: {},
+    replicationCheckJobs: {},
   };
 
   lookupGooglePublicZones(ctx);

@@ -85,9 +85,9 @@ Git); without the file the stage is 1.
 
 | Stage | Deploy | API container settings (`config/apicontainer.ts`) | Why not earlier |
 |---|---|---|---|
-| 1 | 1st (step 3) | `azureSecretReady`, `readinessProbe` and `journalPrune.enabled` off | — |
+| 1 | 1st (step 3) | `azureSecretReady`, `readinessProbe`, `journalPrune.enabled` and `replicationMonitoringConfig.job.enabled` off | — |
 | 2 | 2nd (step 5), after the secrets | `azureSecretReady` on | The Azure Container App cannot start without the Key Vault secret, which can be set only after the 1st deploy created the vault (from inside the VNet; cdktn cannot create it, unlike the dummy values of AWS and Google Cloud) |
-| 3 | 3rd (step 8), after CI/CD has deployed the API on every cloud | All three on | The placeholder images answer only `/` (health checks on `/readyz` would fail). The journal pruning jobs are created here as well, so that they start with the API's image |
+| 3 | 3rd (step 8), after CI/CD has deployed the API on every cloud | All three on | The placeholder images answer only `/` (health checks on `/readyz` would fail). The journal pruning and replication check jobs are created here as well, so that they start with the API's image |
 
 Only `readinessProbe` strictly needs the 3rd deploy. The pruning jobs could
 be created earlier (AWS and Google Cloud from the 1st deploy, Azure from the
@@ -314,8 +314,10 @@ repository, `config/notifications.ts`); every cloud's notification target
 
 | Alert | AWS | Google Cloud | Azure | Fires when |
 |---|---|---|---|---|
-| `api-errors` | Log metric filter on `/aws/ecs/api-service` (`"failed"`) and alarm | Log-based metric on the Cloud Run service and alert policy | Log alert on `ContainerAppConsoleLogs` of `backend-api-service` | The API logs an error within 5 minutes (e.g. `Readiness check failed: ...` when its database is unreachable or a migration is missing, `Idle connection to ... failed`) |
+| `api-errors` | Log metric filter on `/aws/ecs/api-service` (`"failed" -"Replication check failed" -"Journal pruning failed"`) and alarm | Log-based metric on the Cloud Run service and alert policy | Log alert on `ContainerAppConsoleLogs` of `backend-api-service` | The API logs an error within 5 minutes (e.g. `Readiness check failed: ...` when its database is unreachable or a migration is missing, `Idle connection to ... failed`) |
 | `journal-prune-failed` | Same log group (the job runs the API task definition) | Log-based metric on the Cloud Run job | Log alert on the Container Apps job's logs | The daily journal pruning job failed (`Journal pruning failed: ...`) |
+| `replication-check-failed` (from build stage 3) | Log metric filter on `/aws/ecs/api-service` (`"Replication check failed"`) and alarm | Log-based metric on the Cloud Run job and alert policy | Log alert on the Container Apps job's logs | The replication check job found a problem every 5 minutes (`Replication check failed: ...`, see "Replication monitoring" below) |
+| Database replication (native metrics) | `aurora-transaction-logs-disk-usage`: `TransactionLogsDiskUsage` of the Aurora cluster | `cloud-sql-disk-utilization`: disk utilization of the Cloud SQL instance | `postgres-replication-lag` (`logical_replication_delay_in_bytes`) and `postgres-storage-percent` (`storage_percent`) of the PostgreSQL server | Aurora: retained WAL above 1 GiB. Google Cloud: disk above 80 %. Azure: replication lag above 1 GiB, storage above 80 % |
 | `<load balancer>-5xx` | `HTTPCode_ELB_5XX_Count` and `HTTPCode_Target_5XX_Count` of the ALB | `request_count` of the regional load balancer with response code class 500 | `ResponseStatus` of the Application Gateway, `HttpStatusGroup` 5xx | 10 or more 5xx responses within 5 minutes (from the load balancer, e.g. no healthy API, or from the API) |
 | `<load balancer>-latency` | p95 of the ALB's `TargetResponseTime` | p95 of the regional load balancer's `total_latencies` | Average of the Application Gateway's `ApplicationGatewayTotalTime` (the metric has no percentiles) | The response time is above 1 second over 5 minutes |
 | `<gateway>-unhealthy-hosts` | — (the uptime check covers it) | — (the uptime check covers it) | `UnhealthyHostCount` of the Application Gateway | The gateway has an unhealthy backend (API replica) over 5 minutes |
@@ -323,6 +325,12 @@ repository, `config/notifications.ts`); every cloud's notification target
 | Build results (with the `cicd` feature) | EventBridge rule on the CodeBuild project's state changes (`SUCCEEDED`, `FAILED`, `STOPPED`) to the SNS topic (`buildNotifications`) | Log-match alert policies on the Cloud Build logs: `cloud-build-succeeded` (`DONE`), `cloud-build-failed` (lines starting with `ERROR`); at most one email per 5 minutes each | — (Azure DevOps emails the person who ran the pipeline) | A CI/CD build ends |
 
 `api-errors` is created from build stage 3 only (the placeholder image of stages 1 and 2 logs `failed` for scanner requests).
+
+On AWS, the job runs write to the same log group as the API. The `api-errors` filter excludes their failure lines (`-"Replication check failed"`, `-"Journal pruning failed"`), so a failed job fires only its own alert (`journal-prune-failed` or `replication-check-failed`), not `api-errors`.
+
+### Replication monitoring
+
+The replication check job (`node dist/replication-check.js`, application `src/replication-check.ts`) runs every 5 minutes on every cloud with a database, from build stage 3, with the API's image and settings. It reads the replication state of its own node (`ops.replication_health()`): the slots' retained WAL, the subscriptions' state and the time since the last received message. It fails with `Replication check failed: ...` and exit code 1 on any problem, which the `replication-check-failed` alert matches. The thresholds are in `config/replicationmonitoring.ts` (`replicationMonitoringConfig.thresholds`: 1 GiB of retained WAL, 10 minutes without a message, 80 % disk usage for the database alarms) and are passed to the job as `REPLICATION_MAX_SLOT_WAL_BYTES` and `REPLICATION_MAX_RECEIVE_DELAY_MINUTES`. Like the journal pruning job, CI/CD updates its image with the API's (`_REPLICATION_CHECK_JOB` in Google Cloud Build, `REPLICATION_CHECK_JOB_NAME` in Azure Pipelines). The application pipelines must support these first (merge order: application repository, then cdktn; see the implementation report).
 
 The load balancer alerts are written for both the HTTP and the HTTPS load
 balancer of each cloud; only the one that is built gets them, so switching

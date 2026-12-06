@@ -6,6 +6,7 @@ import * as settings from "../config/commonsettings";
 import { CloudId } from "../config/commonsettings";
 import { isCloudConnected } from "../config/connections";
 import { isFeatureEnabled } from "../config/features";
+import { replicationMonitoringConfig } from "../config/replicationmonitoring";
 
 const CLOUDS: CloudId[] = ["aws", "google", "azure"];
 
@@ -179,6 +180,21 @@ export const JOURNAL_PRUNE_COMMAND = ["node", "dist/prune.js"];
 /** Environment of the journal pruning job, in addition to the API's. */
 export const journalPruneEnvironment = (): { name: string; value: string }[] => [
   { name: "JOURNAL_RETENTION_DAYS", value: String(apiContainerConfig.journalPrune.retentionDays) },
+];
+
+/** Command of the replication check job (replicationMonitoringConfig.job). */
+export const REPLICATION_CHECK_COMMAND = ["node", "dist/replication-check.js"];
+
+/** Environment of the replication check job, in addition to the API's. */
+export const replicationCheckEnvironment = (): { name: string; value: string }[] => [
+  {
+    name: "REPLICATION_MAX_SLOT_WAL_BYTES",
+    value: String(replicationMonitoringConfig.thresholds.maxSlotWalBytes),
+  },
+  {
+    name: "REPLICATION_MAX_RECEIVE_DELAY_MINUTES",
+    value: String(replicationMonitoringConfig.thresholds.maxReceiveDelayMinutes),
+  },
 ];
 
 /** Readiness / liveness paths of the API (apiContainerConfig.readinessProbe). */

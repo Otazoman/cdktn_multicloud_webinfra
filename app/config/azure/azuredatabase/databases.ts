@@ -24,6 +24,9 @@ export const azureDatabaseConfig = {
       skuName: "B_Standard_B1ms",
       storageMb: 32768, // 32 GB
       storageIops: 360, // Storage IOPS
+      // Grows the storage by itself when nearly full (replication WAL, FEAT-06 §3).
+      // Costs more; the server is updated in place
+      autoGrowEnabled: true,
       version: "18", // PostgreSQL 18
       // Backup configuration
       backupRetentionDays: 7,

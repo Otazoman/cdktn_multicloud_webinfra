@@ -4,6 +4,7 @@ import type {
 } from "../../constructs/observability/azuremonitor";
 import { LOCATION, RESOURCE_GROUP } from "./common";
 import { alertEmails } from "../notifications";
+import { replicationMonitoringConfig } from "../replicationmonitoring";
 
 /**
  * Azure Monitor configuration for Log Analytics Workspace and Diagnostic Settings.
@@ -77,7 +78,7 @@ export type AzureMetricAlertConfig = Omit<
    * Resolved to its ID. An Application Gateway alert is created only when
    * that gateway is built (HTTP and HTTPS gateways are alternatives).
    */
-  target?: { type: "containerApp" | "applicationGateway"; name: string };
+  target?: { type: "containerApp" | "applicationGateway" | "postgresFlexible"; name: string };
   scopes?: string[];
   /** azureMonitorConfig.actionGroups keys */
   notify?: string[];
@@ -170,6 +171,12 @@ export const azureAlertingConfig: {
         name: "journal-prune-failed",
         query: 'ContainerAppConsoleLogs | where Log has "Journal pruning failed"',
       },
+      // The replication check job (config/replicationmonitoring.ts)
+      {
+        name: "replication-check-failed",
+        query: 'ContainerAppConsoleLogs | where Log has "Replication check failed"',
+        fromStage: 3,
+      },
     ].map((a) => ({
       ...a,
       severity: 2,
@@ -212,6 +219,33 @@ export const azureAlertingConfig: {
       windowSize: "PT5M",
       notify: ["ops"],
     })),
+    // Replication (FEAT-06 §3) of the built PostgreSQL Flexible Server: the
+    // retained WAL of the logical replication slots, and the storage. One
+    // per alert; only the built server gets them.
+    {
+      name: "postgres-replication-lag",
+      target: { type: "postgresFlexible" as const, name: "postgres-database" },
+      metricNamespace: "Microsoft.DBforPostgreSQL/flexibleServers",
+      metricName: "logical_replication_delay_in_bytes",
+      aggregation: "Maximum" as const,
+      operator: "GreaterThan" as const,
+      threshold: replicationMonitoringConfig.thresholds.maxSlotWalBytes,
+      frequency: "PT5M",
+      windowSize: "PT5M",
+      notify: ["ops"],
+    },
+    {
+      name: "postgres-storage-percent",
+      target: { type: "postgresFlexible" as const, name: "postgres-database" },
+      metricNamespace: "Microsoft.DBforPostgreSQL/flexibleServers",
+      metricName: "storage_percent",
+      aggregation: "Maximum" as const,
+      operator: "GreaterThan" as const,
+      threshold: replicationMonitoringConfig.thresholds.maxDiskUsagePercent,
+      frequency: "PT5M",
+      windowSize: "PT5M",
+      notify: ["ops"],
+    },
     // Response time (whole request at the gateway, ms): average over 5
     // minutes above 1 second (the metric has no percentiles). One per
     // gateway; only the built one gets it.

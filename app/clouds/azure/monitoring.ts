@@ -1,5 +1,6 @@
 import {
   azureAlertingConfig,
+  azureDatabaseConfig,
   azureMonitorConfig,
 } from "../../config/azure/azuresettings";
 import { buildStage } from "../../config/buildstage";
@@ -53,12 +54,32 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
       return group.id;
     });
 
+  // The PostgreSQL Flexible Server of a built database (config name), from
+  // the same order as clouds/azure/database.ts
+  const postgresServerId = (name: string): string | undefined => {
+    const index = azureDatabaseConfig.databases
+      .filter((config) => config.build)
+      .findIndex((config) => config.name === name);
+    return ctx.output.dbResources?.[index]?.server.id;
+  };
+
   const getTargetId = (
-    target: { type: "containerApp" | "applicationGateway"; name: string },
+    target: { type: "containerApp" | "applicationGateway" | "postgresFlexible"; name: string },
     alertName: string,
   ): string => {
     if (target.type === "applicationGateway") {
       return appGwsByName![target.name].appGw.id;
+    }
+    if (target.type === "postgresFlexible") {
+      const id = postgresServerId(target.name);
+      if (!id) {
+        throw new Error(
+          `Database "${target.name}" referenced by alert "${alertName}" was not found. ` +
+            `Make sure it is built in config/azure/azuredatabase/databases.ts (build: true) ` +
+            `and clouds.azure.features.dbs is enabled.`,
+        );
+      }
+      return id;
     }
     const app = containerApps.get(target.name);
     if (!app) {
@@ -144,6 +165,10 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
       // Alerts of an Application Gateway only while it is built
       .filter(
         ({ target }) => target?.type !== "applicationGateway" || appGwsByName?.[target.name],
+      )
+      // Alerts of a database only while it is built
+      .filter(
+        ({ target }) => target?.type !== "postgresFlexible" || postgresServerId(target.name),
       )
       .map(({ notify, scopes, target, enabled: _enabled, ...alert }) => {
       const resolvedScopes =

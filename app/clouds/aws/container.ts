@@ -16,7 +16,10 @@ import {
   apiLocalDbHost,
   JOURNAL_PRUNE_COMMAND,
   journalPruneEnvironment,
+  REPLICATION_CHECK_COMMAND,
+  replicationCheckEnvironment,
 } from "../apicontainer";
+import { replicationMonitoringConfig } from "../../config/replicationmonitoring";
 import { isFeatureEnabled } from "../../config/features";
 import { createAwsCertificate } from "../../constructs/certificates/awsacm";
 import {
@@ -443,6 +446,90 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
                       name: config.containerName,
                       command: JOURNAL_PRUNE_COMMAND,
                       environment: journalPruneEnvironment(),
+                    },
+                  ],
+                }),
+              },
+            });
+            addTerraformDependency(schedule, schedulerPolicy);
+          }
+
+          // Replication check job (config/replicationmonitoring.ts): the same
+          // task definition as the journal pruning job, with its own command
+          // and schedule.
+          if (api && replicationMonitoringConfig.job.enabled) {
+            const check = replicationMonitoringConfig.job;
+            const jobName = resourceName(check.names.aws, "aws", "replication-check");
+            const schedulerRole = new IamRole(scope, `replication-check-scheduler-role-${idPart(config.name)}`, {
+              provider: awsProvider,
+              name: `${jobName}-scheduler`,
+              assumeRolePolicy: JSON.stringify({
+                Version: "2012-10-17",
+                Statement: [
+                  {
+                    Effect: "Allow",
+                    Principal: { Service: "scheduler.amazonaws.com" },
+                    Action: "sts:AssumeRole",
+                  },
+                ],
+              }),
+            });
+            const schedulerPolicy = new IamRolePolicy(
+              scope,
+              `replication-check-scheduler-policy-${idPart(config.name)}`,
+              {
+                provider: awsProvider,
+                name: "run-replication-check-task",
+                role: schedulerRole.name,
+                policy: JSON.stringify({
+                  Version: "2012-10-17",
+                  Statement: [
+                    {
+                      Effect: "Allow",
+                      Action: ["ecs:RunTask"],
+                      Resource: [
+                        ecs.taskDefinition.arnWithoutRevision,
+                        `${ecs.taskDefinition.arnWithoutRevision}:*`,
+                      ],
+                    },
+                    {
+                      Effect: "Allow",
+                      Action: ["iam:PassRole"],
+                      Resource: [executionRoleArn, taskRoleArn],
+                    },
+                  ],
+                }),
+              },
+            );
+            const schedule = new SchedulerSchedule(scope, `replication-check-${idPart(config.name)}`, {
+              provider: awsProvider,
+              name: jobName,
+              scheduleExpression: check.schedules.aws,
+              scheduleExpressionTimezone: check.timeZone,
+              flexibleTimeWindow: { mode: "OFF" },
+              target: {
+                arn: ecs.cluster.arn,
+                roleArn: schedulerRole.arn,
+                retryPolicy: { maximumRetryAttempts: 2 },
+                ecsParameters: {
+                  taskDefinitionArn: ecs.taskDefinition.arnWithoutRevision,
+                  launchType: "FARGATE",
+                  networkConfiguration: {
+                    assignPublicIp: false,
+                    securityGroups: config.securityGroupNames.map(
+                      (name) => awsVpcResources.securityGroupMapping[name],
+                    ),
+                    subnets: config.subnetNames.map(
+                      (name) => awsVpcResources.subnetsByName[name].id,
+                    ),
+                  },
+                },
+                input: JSON.stringify({
+                  containerOverrides: [
+                    {
+                      name: config.containerName,
+                      command: REPLICATION_CHECK_COMMAND,
+                      environment: replicationCheckEnvironment(),
                     },
                   ],
                 }),

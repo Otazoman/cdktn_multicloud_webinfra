@@ -336,6 +336,7 @@ describe("configured alerts (config/<cloud>/monitoring.ts)", () => {
     expect(filters.map((f) => f.pattern).sort()).toEqual(['"Journal pruning failed"']);
     const alarms = resourcesOf(synth, "aws_cloudwatch_metric_alarm");
     expect(alarms.map((a) => a.alarm_name).sort()).toEqual([
+      "aurora-transaction-logs-disk-usage",
       "journal-prune-failed",
       "plain-http-alb-elb-5xx",
       "plain-http-alb-latency",
@@ -355,6 +356,7 @@ describe("configured alerts (config/<cloud>/monitoring.ts)", () => {
     expect(policies.map((p) => p.display_name).sort()).toEqual([
       "cloud-build-failed",
       "cloud-build-succeeded",
+      "cloud-sql-disk-utilization",
       "journal-prune-failed",
       "run-regional-http-lb-5xx",
       "run-regional-http-lb-latency",
@@ -397,7 +399,7 @@ describe("configured alerts (config/<cloud>/monitoring.ts)", () => {
     });
   });
 
-  test("Azure: log alerts, and 5xx, unhealthy hosts and latency of the built Application Gateway", () => {
+  test("Azure: log alerts, 5xx, unhealthy hosts and latency of the built Application Gateway, and the database's replication alerts", () => {
     const logAlerts = resourcesOf(synth, "azurerm_monitor_scheduled_query_rules_alert_v2");
     expect(logAlerts.map((a) => a.name).sort()).toEqual(["journal-prune-failed"]);
     const metricAlerts = resourcesOf(synth, "azurerm_monitor_metric_alert");
@@ -405,11 +407,14 @@ describe("configured alerts (config/<cloud>/monitoring.ts)", () => {
       "plain-http-appgw-5xx",
       "plain-http-appgw-latency",
       "plain-http-appgw-unhealthy-hosts",
+      "postgres-replication-lag",
+      "postgres-storage-percent",
     ]);
-    metricAlerts.forEach((a) =>
+    const appGwAlerts = metricAlerts.filter((a) => a.name.startsWith("plain-http-appgw"));
+    appGwAlerts.forEach((a) =>
       expect(a.scopes).toEqual(["${azurerm_application_gateway.appgw-plain-http-appgw.id}"]),
     );
-    expect(metricAlerts.map((a) => a.criteria[0].metric_name).sort()).toEqual([
+    expect(appGwAlerts.map((a) => a.criteria[0].metric_name).sort()).toEqual([
       "ApplicationGatewayTotalTime",
       "ResponseStatus",
       "UnhealthyHostCount",
@@ -637,6 +642,12 @@ describe("api-errors alerts are created from build stage 3 (fromStage)", () => {
       expect(n.googlePolicies).not.toContain("api-errors");
       expect(n.azureLogAlerts).toContain("journal-prune-failed");
       expect(n.azureLogAlerts).not.toContain("api-errors");
+      // The replication check alerts start with the check job (stage 3)
+      expect(n.awsFilters).not.toContain("replication-check-failed");
+      expect(n.awsAlarms).not.toContain("replication-check-failed");
+      expect(n.googleLogMetrics).not.toContain("replication-check-failed");
+      expect(n.googlePolicies).not.toContain("replication-check-failed");
+      expect(n.azureLogAlerts).not.toContain("replication-check-failed");
     },
     120000,
   );
@@ -649,8 +660,65 @@ describe("api-errors alerts are created from build stage 3 (fromStage)", () => {
     expect(n.googleLogMetrics).toContain("api-errors");
     expect(n.googlePolicies).toContain("api-errors");
     expect(n.azureLogAlerts).toContain("api-errors");
+    expect(n.awsFilters).toContain("replication-check-failed");
+    expect(n.awsAlarms).toContain("replication-check-failed");
+    expect(n.googleLogMetrics).toContain("replication-check-failed");
+    expect(n.googlePolicies).toContain("replication-check-failed");
+    expect(n.azureLogAlerts).toContain("replication-check-failed");
     // Moved from the configured alerts block (HEAD): AWS metric filter pattern
     const apiFilter = resourcesOf(synth, "aws_cloudwatch_log_metric_filter").find((f) => f.name === "api-errors");
-    expect(apiFilter.pattern).toBe('"failed"');
+    expect(apiFilter.pattern).toBe('"failed" -"Replication check failed" -"Journal pruning failed"');
   }, 120000);
+});
+
+describe("replication monitoring (FEAT-06, config/replicationmonitoring.ts)", () => {
+  let synth: any;
+  beforeAll(() => {
+    synth = synthWith(true);
+  }, 120000);
+
+  test("AWS: the Aurora cluster's transaction logs disk usage above the limit (bytes)", () => {
+    const alarm = resourcesOf(synth, "aws_cloudwatch_metric_alarm").find(
+      (a) => a.alarm_name === "aurora-transaction-logs-disk-usage",
+    );
+    expect(alarm).toMatchObject({
+      namespace: "AWS/RDS",
+      metric_name: "TransactionLogsDiskUsage",
+      dimensions: { DBClusterIdentifier: "aurora-postgres-cluster" },
+      statistic: "Maximum",
+      comparison_operator: "GreaterThanThreshold",
+      threshold: 1073741824,
+    });
+  });
+
+  test("Google Cloud: Cloud SQL disk utilization above 80 % (fraction)", () => {
+    const policy = resourcesOf(synth, "google_monitoring_alert_policy").find(
+      (p) => p.display_name === "cloud-sql-disk-utilization",
+    );
+    const condition = policy.conditions[0].condition_threshold;
+    expect(condition.filter).toContain("cloudsql.googleapis.com/database/disk/utilization");
+    expect(condition.filter).toContain('resource.type="cloudsql_database"');
+    expect(condition.comparison).toBe("COMPARISON_GT");
+    expect(condition.threshold_value).toBe(0.8);
+  });
+
+  test("Azure: the PostgreSQL Flexible Server's replication lag and storage percent", () => {
+    const alerts = resourcesOf(synth, "azurerm_monitor_metric_alert");
+    const lag = alerts.find((a) => a.name === "postgres-replication-lag");
+    expect(lag.scopes).toEqual(["${azurerm_postgresql_flexible_server.azure-postgres-server-azure-postgres-server-2025-1108.id}"]);
+    expect(lag.criteria[0]).toMatchObject({
+      metric_namespace: "Microsoft.DBforPostgreSQL/flexibleServers",
+      metric_name: "logical_replication_delay_in_bytes",
+      aggregation: "Maximum",
+      operator: "GreaterThan",
+      threshold: 1073741824,
+    });
+    const storage = alerts.find((a) => a.name === "postgres-storage-percent");
+    expect(storage.criteria[0]).toMatchObject({ metric_name: "storage_percent", threshold: 80 });
+  });
+
+  test("Azure: the storage of the PostgreSQL server grows automatically", () => {
+    const [server] = resourcesOf(synth, "azurerm_postgresql_flexible_server");
+    expect(server.auto_grow_enabled).toBe(true);
+  });
 });
