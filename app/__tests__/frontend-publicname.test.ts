@@ -7,8 +7,8 @@
 import { Testing } from "cdktn";
 import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
 import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
-import { PUBLIC_DOMAIN } from "../config/aws/common";
-import { PUBLIC_DOMAIN as AZURE_PUBLIC_DOMAIN } from "../config/azure/common";
+import { PUBLIC_DOMAIN } from "../config/shared/aws/common";
+import { PUBLIC_DOMAIN as AZURE_PUBLIC_DOMAIN } from "../config/shared/azure/common";
 import { clouds } from "../config/commonsettings";
 import { AzureStaticSiteSettings, azureStaticSiteConfigs } from "../config/frontend/azure/staticsites";
 import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../config/frontend/aws/staticsites";
@@ -18,8 +18,8 @@ import { createGoogleGlobalCertificate } from "../constructs/certificates/google
 import {
   createFrontendAwsCertAlarms,
   createFrontendGoogleSslMonitoring,
-} from "../resources/frontendMonitoring";
-import { frontendPublicNameSpecs } from "../resources/frontendPublicName";
+} from "../frontend/monitoring";
+import { frontendPublicNameSpecs } from "../frontend/publicName";
 import { synthCase } from "../scripts/dev/synthMatrix";
 
 const savedSites = [...awsStaticSiteConfigs];

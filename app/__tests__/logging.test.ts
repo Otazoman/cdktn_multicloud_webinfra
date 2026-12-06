@@ -3,16 +3,16 @@
  * buckets / sinks / _Default exclusions, Azure Container Apps environment
  * logs and table retention, AWS VPN log format and ECS log settings.
  */
-import { apiContainerConfig } from "../config/apicontainer";
-import { awsEcsClusterSettings, awsEcsConfigs } from "../config/aws/ecs";
-import { awsVpnparams } from "../config/aws/vpn";
-import { azureAlertingConfig, azureMonitorConfig } from "../config/azure/azuremonitor";
-import { azureAcaEnvironmentDefaults } from "../config/azure/containerapps";
-import { azureVpnparams } from "../config/azure/vpn";
-import * as cloudlogging from "../config/google/cloudlogging";
-import { googleLogBucketsConfig } from "../config/google/cloudlogging";
-import { gcpRunConfigs } from "../config/google/cloudrun";
-import { googleVpnParams } from "../config/google/vpn";
+import { apiContainerConfig } from "../config/backend/apicontainer";
+import { awsEcsClusterSettings, awsEcsConfigs } from "../config/backend/aws/ecs";
+import { awsVpnparams } from "../config/backend/aws/vpn";
+import { azureAlertingConfig, azureMonitorConfig } from "../config/backend/azure/azuremonitor";
+import { azureAcaEnvironmentDefaults } from "../config/backend/azure/containerapps";
+import { azureVpnparams } from "../config/backend/azure/vpn";
+import * as cloudlogging from "../config/backend/google/cloudlogging";
+import { googleLogBucketsConfig } from "../config/backend/google/cloudlogging";
+import { gcpRunConfigs } from "../config/backend/google/cloudrun";
+import { googleVpnParams } from "../config/backend/google/vpn";
 import {
   FEATURE_SETS,
   buildDependencyGraph,

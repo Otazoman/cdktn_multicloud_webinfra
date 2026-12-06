@@ -1,13 +1,13 @@
 import { LocalBackend, TerraformStack } from "cdktn";
 import { Construct } from "constructs";
 import * as path from "path";
-import { createCloudResources } from "../clouds/registry";
-import { CloudContext } from "../clouds/types";
+import { createCloudResources } from "../backend/clouds/registry";
+import { CloudContext } from "../backend/clouds/types";
 import { hostZones, useVpn } from "../config/commonsettings";
 import { currentEnv } from "../config/environment";
 import { createProviders } from "../providers/providers";
-import { createPrivateZoneResources } from "../resources/privateZoneResources";
-import { createVpnResources } from "../resources/vpnResources";
+import { createPrivateZoneResources } from "../backend/privateZoneResources";
+import { createVpnResources } from "../backend/vpnResources";
 
 /**
  * MultiCloudBackendStack

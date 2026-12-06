@@ -3,11 +3,11 @@
  * sink) and Azure Storage (diagnostic settings), switched by
  * `features.logArchive`.
  */
-import { awsLogArchiveConfig } from "../config/aws/monitoring";
-import { azureLogArchiveConfig } from "../config/azure/azuremonitor";
-import { azureAcaEnvironmentSettings } from "../config/azure/containerapps";
-import { gcpRunConfigs } from "../config/google/cloudrun";
-import { googleLogArchiveConfig } from "../config/google/monitoring";
+import { awsLogArchiveConfig } from "../config/backend/aws/monitoring";
+import { azureLogArchiveConfig } from "../config/backend/azure/azuremonitor";
+import { azureAcaEnvironmentSettings } from "../config/backend/azure/containerapps";
+import { gcpRunConfigs } from "../config/backend/google/cloudrun";
+import { googleLogArchiveConfig } from "../config/backend/google/monitoring";
 import {
   FEATURE_SETS,
   buildDependencyGraph,

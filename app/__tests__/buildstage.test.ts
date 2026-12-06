@@ -61,8 +61,8 @@ test.each([
 ])("stage %i sets the API container settings", (stage, expected) => {
   process.env.BUILD_STAGE = String(stage);
   jest.isolateModules(() => {
-    const { apiContainerConfig } = require("../config/apicontainer");
-    const { replicationMonitoringConfig } = require("../config/replicationmonitoring");
+    const { apiContainerConfig } = require("../config/backend/apicontainer");
+    const { replicationMonitoringConfig } = require("../config/backend/replicationmonitoring");
     expect({
       azureSecretReady: apiContainerConfig.azureSecretReady,
       readinessProbe: apiContainerConfig.readinessProbe,

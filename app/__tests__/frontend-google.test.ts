@@ -10,7 +10,7 @@ jest.mock("fs", () => {
   const actual = jest.requireActual("fs");
   return { ...actual, readFileSync: jest.fn((...args: any[]) => (actual.readFileSync as any)(...args)) };
 });
-import { PUBLIC_DOMAIN, PROJECT_NAME } from "../config/google/common";
+import { PUBLIC_DOMAIN, PROJECT_NAME } from "../config/shared/google/common";
 import { clouds } from "../config/commonsettings";
 import {
   GoogleFrontendLbSettings,

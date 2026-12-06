@@ -3,10 +3,10 @@
  * host name (same A record), or two clouds with the same public zone (same
  * NS record in the parent zone), stop the synthesis with a clear message.
  */
-import { albConfigs } from "../config/aws/alb";
-import { azureAppGwConfigs } from "../config/azure/applicationgateway";
-import { gcpLbConfigs } from "../config/google/cloudloadbalancing";
-import { assertUniquePublicZoneNames } from "../clouds/hostnames";
+import { albConfigs } from "../config/shared/aws/alb";
+import { azureAppGwConfigs } from "../config/shared/azure/applicationgateway";
+import { gcpLbConfigs } from "../config/shared/google/cloudloadbalancing";
+import { assertUniquePublicZoneNames } from "../shared/hostnames";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
 
 const mutable: object[][] = [albConfigs, gcpLbConfigs, azureAppGwConfigs];

@@ -3,8 +3,8 @@ import { Construct } from "constructs";
 import * as path from "path";
 import { currentEnv } from "../config/environment";
 import { createProviders } from "../providers/providers";
-import { createPublicDnsDelegation } from "../resources/publicDnsDelegation";
-import { createPublicZoneResources } from "../resources/publicZoneResources";
+import { createPublicDnsDelegation } from "../shared/publicDnsDelegation";
+import { createPublicZoneResources } from "../base/publicZoneResources";
 
 /**
  * BaseStack

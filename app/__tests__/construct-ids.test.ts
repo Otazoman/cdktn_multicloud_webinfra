@@ -6,19 +6,19 @@
  * The config lists below are reversed in memory; every resource must keep
  * its address.
  */
-import { cloudwatchLogGroupsConfig } from "../config/aws/cloudwatchlogs";
+import { cloudwatchLogGroupsConfig } from "../config/backend/aws/cloudwatchlogs";
 import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../config/frontend/aws/staticsites";
 import { GoogleStaticSiteSettings, googleStaticSiteConfigs } from "../config/frontend/google/staticsites";
 import { googleFrontendLbConfigs } from "../config/frontend/google/loadbalancers";
 import { AzureStaticSiteSettings, azureStaticSiteConfigs } from "../config/frontend/azure/staticsites";
 import { azureFrontendAppGwConfigs } from "../config/frontend/azure/appgateways";
 import { clouds } from "../config/commonsettings";
-import { securityGroups as awsSecurityGroups } from "../config/aws/vpc/securitygroups";
-import { subnets as awsSubnets } from "../config/aws/vpc/subnets";
-import { subnets as azureSubnets } from "../config/azure/vnet/subnets";
-import { azureVmsConfigparams } from "../config/azure/vm";
-import { gceInstancesParams } from "../config/google/gce";
-import { googlePsaConfig } from "../config/google/psa";
+import { securityGroups as awsSecurityGroups } from "../config/backend/aws/vpc/securitygroups";
+import { subnets as awsSubnets } from "../config/backend/aws/vpc/subnets";
+import { subnets as azureSubnets } from "../config/backend/azure/vnet/subnets";
+import { azureVmsConfigparams } from "../config/backend/azure/vm";
+import { gceInstancesParams } from "../config/backend/google/gce";
+import { googlePsaConfig } from "../config/backend/google/psa";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
 
 const addresses = (synth: any): string[] =>

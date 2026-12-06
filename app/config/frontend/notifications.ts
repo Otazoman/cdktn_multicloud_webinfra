@@ -8,7 +8,7 @@
 // alerts elsewhere.
 // ---------------------------------------------------------------------------
 
-import { alertEmails } from "../notifications";
+import { alertEmails } from "../backend/notifications";
 import { PROJECT_NAME } from "../naming";
 
 const frontendAlertEmails: string[] = (process.env.FRONTEND_ALERT_EMAILS ?? "")

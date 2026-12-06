@@ -3,7 +3,7 @@
  * frontends/azure/staticsites.ts into the frontend stack. The config arrays
  * are changed in memory for each test and restored afterwards.
  */
-import { PUBLIC_DOMAIN } from "../config/azure/common";
+import { PUBLIC_DOMAIN } from "../config/shared/azure/common";
 import { clouds } from "../config/commonsettings";
 import {
   AzureFrontendAppGwSettings,

@@ -2,7 +2,7 @@
  * Google Private Service Access: the destroy removes the VPC peering when
  * the API refuses to delete the connection (deletion_policy REMOVE_PEERING).
  */
-import { googlePsaConfig } from "../config/google/psa";
+import { googlePsaConfig } from "../config/backend/google/psa";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
 
 const resourcesOf = (synth: any, type: string): any[] =>

@@ -7,7 +7,7 @@
 // the deploy (the frontend stack only looks it up through its resources).
 // ---------------------------------------------------------------------------
 
-import { LOCATION, RESOURCE_GROUP } from "../../azure/common";
+import { LOCATION, RESOURCE_GROUP } from "../../shared/azure/common";
 
 export const frontendAzureNetworkConfig = {
   /**
