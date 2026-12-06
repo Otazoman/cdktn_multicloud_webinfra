@@ -13,8 +13,8 @@ const mockSettings = {
     | { roleArn: string; hostedZoneId: string; accountId: string }
     | undefined,
 };
-jest.mock("../loaders/parentdns", () => ({
-  ...jest.requireActual("../loaders/parentdns"),
+jest.mock("../src/loaders/parentdns", () => ({
+  ...jest.requireActual("../src/loaders/parentdns"),
   parentDnsSettings: () => mockSettings.current,
 }));
 

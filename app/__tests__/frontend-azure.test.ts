@@ -3,22 +3,22 @@
  * frontend/azure/staticsites.ts into the frontend stack. The config arrays
  * are changed in memory for each test and restored afterwards.
  */
-import { PUBLIC_DOMAIN } from "../config/shared/azure/common";
-import { clouds } from "../config/commonsettings";
+import { PUBLIC_DOMAIN } from "../src/config/shared/azure/common";
+import { clouds } from "../src/config/commonsettings";
 import {
   AzureFrontendAppGwSettings,
   AzureFrontendCertificateSettings,
   azureFrontendAppGwConfigs,
-} from "../config/frontend/azure/appgateways";
-import { frontendAzureNetworkConfig } from "../config/frontend/azure/network";
+} from "../src/config/frontend/azure/appgateways";
+import { frontendAzureNetworkConfig } from "../src/config/frontend/azure/network";
 import {
   AzureStaticSiteSettings,
   azureStaticSiteConfigs,
-} from "../config/frontend/azure/staticsites";
+} from "../src/config/frontend/azure/staticsites";
 import {
   FrontendSiteSettings,
   frontendSiteConfigs,
-} from "../config/frontend/sites";
+} from "../src/config/frontend/sites";
 import { synthCase } from "../scripts/dev/synthMatrix";
 
 const savedSites = [...azureStaticSiteConfigs];

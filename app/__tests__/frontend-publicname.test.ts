@@ -7,19 +7,19 @@
 import { Testing } from "cdktn";
 import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
 import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
-import { PUBLIC_DOMAIN } from "../config/shared/aws/common";
-import { PUBLIC_DOMAIN as AZURE_PUBLIC_DOMAIN } from "../config/shared/azure/common";
-import { clouds } from "../config/commonsettings";
-import { AzureStaticSiteSettings, azureStaticSiteConfigs } from "../config/frontend/azure/staticsites";
-import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../config/frontend/aws/staticsites";
-import { FrontendSiteSettings, frontendSiteConfigs } from "../config/frontend/sites";
-import { createAwsCertificate } from "../constructs/certificates/awsacm";
-import { createGoogleGlobalCertificate } from "../constructs/certificates/googlemanagedssl";
+import { PUBLIC_DOMAIN } from "../src/config/shared/aws/common";
+import { PUBLIC_DOMAIN as AZURE_PUBLIC_DOMAIN } from "../src/config/shared/azure/common";
+import { clouds } from "../src/config/commonsettings";
+import { AzureStaticSiteSettings, azureStaticSiteConfigs } from "../src/config/frontend/azure/staticsites";
+import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../src/config/frontend/aws/staticsites";
+import { FrontendSiteSettings, frontendSiteConfigs } from "../src/config/frontend/sites";
+import { createAwsCertificate } from "../src/constructs/certificates/awsacm";
+import { createGoogleGlobalCertificate } from "../src/constructs/certificates/googlemanagedssl";
 import {
   createFrontendAwsCertAlarms,
   createFrontendGoogleSslMonitoring,
-} from "../frontend/monitoring";
-import { frontendPublicNameSpecs } from "../frontend/publicName";
+} from "../src/stacks/frontend/monitoring";
+import { frontendPublicNameSpecs } from "../src/stacks/frontend/publicName";
 import { synthCase } from "../scripts/dev/synthMatrix";
 
 const savedSites = [...awsStaticSiteConfigs];

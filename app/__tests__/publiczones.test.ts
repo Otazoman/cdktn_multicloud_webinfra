@@ -6,9 +6,9 @@
  * depend on (or write) the real state directory.
  */
 import { Testing } from "cdktn";
-import { BaseStack } from "../stacks/BaseStack";
-import { MultiCloudBackendStack } from "../stacks/MultiCloudBackendStack";
-import { publicZoneConfigs } from "../config/publiczones";
+import { BaseStack } from "../src/stacks/base/BaseStack";
+import { MultiCloudBackendStack } from "../src/stacks/backend/MultiCloudBackendStack";
+import { publicZoneConfigs } from "../src/config/publiczones";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
 
 const mockParentDns = {
@@ -16,8 +16,8 @@ const mockParentDns = {
     | { roleArn: string; hostedZoneId: string; accountId: string }
     | undefined,
 };
-jest.mock("../loaders/parentdns", () => ({
-  ...jest.requireActual("../loaders/parentdns"),
+jest.mock("../src/loaders/parentdns", () => ({
+  ...jest.requireActual("../src/loaders/parentdns"),
   parentDnsSettings: () => mockParentDns.current,
 }));
 

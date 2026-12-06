@@ -1,9 +1,9 @@
 // Credentials and secrets come from the container environment: compose.yaml
 // loads .env.<DEPLOY_ENV> (FEAT-04). config/.env is no longer read.
 import { App } from "cdktn";
-import { BaseStack } from "./stacks/BaseStack";
-import { FrontendStack } from "./stacks/FrontendStack";
-import { MultiCloudBackendStack } from "./stacks/MultiCloudBackendStack";
+import { BaseStack } from "./src/stacks/base/BaseStack";
+import { FrontendStack } from "./src/stacks/frontend/FrontendStack";
+import { MultiCloudBackendStack } from "./src/stacks/backend/MultiCloudBackendStack";
 
 const app = new App();
 // The public DNS zones (base) are deployed before the backend and frontend

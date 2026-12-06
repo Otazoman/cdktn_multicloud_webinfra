@@ -96,12 +96,12 @@ export function synthCase(
   stack: StackName = "backend",
 ): any {
   process.env.DEPLOY_ENV = process.env.DEPLOY_ENV || "dev";
-  const settings = require(path.join(APP_DIR, "config/commonsettings"));
-  const { BaseStack } = require(path.join(APP_DIR, "stacks/BaseStack"));
+  const settings = require(path.join(APP_DIR, "src/config/commonsettings"));
+  const { BaseStack } = require(path.join(APP_DIR, "src/stacks/base/BaseStack"));
   const { MultiCloudBackendStack } = require(
-    path.join(APP_DIR, "stacks/MultiCloudBackendStack"),
+    path.join(APP_DIR, "src/stacks/backend/MultiCloudBackendStack"),
   );
-  const { FrontendStack } = require(path.join(APP_DIR, "stacks/FrontendStack"));
+  const { FrontendStack } = require(path.join(APP_DIR, "src/stacks/frontend/FrontendStack"));
 
   const original = { ...settings };
   const { log, warn } = console;

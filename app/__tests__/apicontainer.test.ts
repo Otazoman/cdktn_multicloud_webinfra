@@ -1,9 +1,9 @@
-import { apiContainerConfig } from "../config/shared/apicontainer";
-import { awsEcsConfigs } from "../config/backend/aws/ecs";
-import { gcpRunConfigs } from "../config/backend/google/cloudrun";
+import { apiContainerConfig } from "../src/config/shared/apicontainer";
+import { awsEcsConfigs } from "../src/config/backend/aws/ecs";
+import { gcpRunConfigs } from "../src/config/backend/google/cloudrun";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
-import { azureAppGwConfigs } from "../config/shared/azure/applicationgateway";
-import { replicationMonitoringConfig } from "../config/backend/replicationmonitoring";
+import { azureAppGwConfigs } from "../src/config/shared/azure/applicationgateway";
+import { replicationMonitoringConfig } from "../src/config/backend/replicationmonitoring";
 
 const resourcesOf = (synth: any, type: string): Record<string, any> =>
   synth.resource?.[type] ?? {};

@@ -3,12 +3,12 @@
  * and checks that notification targets, alarms and their references are
  * created per cloud, and that `features.alerting` switches them off.
  */
-import { awsAlertingConfig } from "../config/backend/aws/monitoring";
-import { azureAppGwConfigs } from "../config/shared/azure/applicationgateway";
-import { albConfigs } from "../config/shared/aws/alb";
-import { gcpLbConfigs } from "../config/shared/google/cloudloadbalancing";
-import { azureAlertingConfig } from "../config/backend/azure/azuremonitor";
-import { googleAlertingConfig } from "../config/backend/google/monitoring";
+import { awsAlertingConfig } from "../src/config/backend/aws/monitoring";
+import { azureAppGwConfigs } from "../src/config/shared/azure/applicationgateway";
+import { albConfigs } from "../src/config/shared/aws/alb";
+import { gcpLbConfigs } from "../src/config/shared/google/cloudloadbalancing";
+import { azureAlertingConfig } from "../src/config/backend/azure/azuremonitor";
+import { googleAlertingConfig } from "../src/config/backend/google/monitoring";
 import {
   FEATURE_SETS,
   buildDependencyGraph,

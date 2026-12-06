@@ -3,23 +3,23 @@
  * buckets / sinks / _Default exclusions, Azure Container Apps environment
  * logs and table retention, AWS VPN log format and ECS log settings.
  */
-import { apiContainerConfig } from "../config/shared/apicontainer";
-import { awsEcsClusterSettings, awsEcsConfigs } from "../config/backend/aws/ecs";
-import { awsVpnparams } from "../config/backend/aws/vpn";
-import { azureAlertingConfig, azureMonitorConfig } from "../config/backend/azure/azuremonitor";
-import { azureAcaEnvironmentDefaults } from "../config/backend/azure/containerapps";
-import { azureVpnparams } from "../config/backend/azure/vpn";
-import * as cloudlogging from "../config/backend/google/cloudlogging";
-import { googleLogBucketsConfig } from "../config/backend/google/cloudlogging";
-import { gcpRunConfigs } from "../config/backend/google/cloudrun";
-import { googleVpnParams } from "../config/backend/google/vpn";
+import { apiContainerConfig } from "../src/config/shared/apicontainer";
+import { awsEcsClusterSettings, awsEcsConfigs } from "../src/config/backend/aws/ecs";
+import { awsVpnparams } from "../src/config/backend/aws/vpn";
+import { azureAlertingConfig, azureMonitorConfig } from "../src/config/backend/azure/azuremonitor";
+import { azureAcaEnvironmentDefaults } from "../src/config/backend/azure/containerapps";
+import { azureVpnparams } from "../src/config/backend/azure/vpn";
+import * as cloudlogging from "../src/config/backend/google/cloudlogging";
+import { googleLogBucketsConfig } from "../src/config/backend/google/cloudlogging";
+import { gcpRunConfigs } from "../src/config/backend/google/cloudrun";
+import { googleVpnParams } from "../src/config/backend/google/vpn";
 import {
   FEATURE_SETS,
   buildDependencyGraph,
   findDependencyCycle,
   synthCase,
 } from "../scripts/dev/synthMatrix";
-import { resourceName } from "../utils/naming";
+import { resourceName } from "../src/utils/naming";
 
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});

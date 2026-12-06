@@ -10,13 +10,13 @@ jest.mock("fs", () => {
   const actual = jest.requireActual("fs");
   return { ...actual, readFileSync: jest.fn((...args: any[]) => (actual.readFileSync as any)(...args)) };
 });
-import { PUBLIC_DOMAIN } from "../config/shared/aws/common";
-import { clouds } from "../config/commonsettings";
+import { PUBLIC_DOMAIN } from "../src/config/shared/aws/common";
+import { clouds } from "../src/config/commonsettings";
 import {
   AwsStaticSiteSettings,
   awsStaticSiteConfigs,
-} from "../config/frontend/aws/staticsites";
-import { FrontendSiteSettings, frontendSiteConfigs } from "../config/frontend/sites";
+} from "../src/config/frontend/aws/staticsites";
+import { FrontendSiteSettings, frontendSiteConfigs } from "../src/config/frontend/sites";
 import { synthCase } from "../scripts/dev/synthMatrix";
 import { Testing } from "cdktn";
 
@@ -354,9 +354,9 @@ test("two built sites with the same host name stop the synthesis", () => {
 });
 
 test("the frontend stack depends on base only (app.ts)", () => {
-  const { BaseStack } = require("../stacks/BaseStack");
-  const { FrontendStack } = require("../stacks/FrontendStack");
-  const { MultiCloudBackendStack } = require("../stacks/MultiCloudBackendStack");
+  const { BaseStack } = require("../src/stacks/base/BaseStack");
+  const { FrontendStack } = require("../src/stacks/frontend/FrontendStack");
+  const { MultiCloudBackendStack } = require("../src/stacks/backend/MultiCloudBackendStack");
   const app = Testing.app();
   const base = new BaseStack(app, "base");
   const backend = new MultiCloudBackendStack(app, "backend");

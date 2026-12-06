@@ -4,7 +4,7 @@
  * that must always hold. No snapshot is stored because the synthesized output
  * contains secrets from the environment variables (.env.<env>).
  */
-import { apiContainerConfig } from "../config/shared/apicontainer";
+import { apiContainerConfig } from "../src/config/shared/apicontainer";
 import {
   buildDependencyGraph,
   buildMatrixCases,
@@ -33,7 +33,7 @@ describe.each(buildMatrixCases().map((c) => [c.name, c] as const))(
     let synth: any;
     const { vpnMode, awsToGoogle, awsToAzure, googleToAzure, useVpn } =
       matrixCase.overrides as Record<string, any>;
-    const vpnEnabled = useVpn ?? require("../config/commonsettings").useVpn;
+    const vpnEnabled = useVpn ?? require("../src/config/commonsettings").useVpn;
 
     beforeAll(() => {
       synth = synthCase(matrixCase);

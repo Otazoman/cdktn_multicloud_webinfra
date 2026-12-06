@@ -7,9 +7,9 @@
  */
 import * as fs from "fs";
 import * as path from "path";
-import { auroraConfigs } from "../config/backend/aws/aurorards/aurorards";
-import { azureDatabaseConfig } from "../config/backend/azure/azuredatabase/databases";
-import { cloudSqlConfig } from "../config/backend/google/cloudsql/cloudsql";
+import { auroraConfigs } from "../src/config/backend/aws/aurorards/aurorards";
+import { azureDatabaseConfig } from "../src/config/backend/azure/azuredatabase/databases";
+import { cloudSqlConfig } from "../src/config/backend/google/cloudsql/cloudsql";
 
 const PARAMETER_FILE_KEYS = [
   "dbClusterParameterGroupParametersFile", // AWS Aurora (aurorards.ts)
@@ -18,9 +18,9 @@ const PARAMETER_FILE_KEYS = [
 ];
 
 const EXPECTED_FILES = [
-  "config/backend/aws/aurorards/aurora-postgres-cluster-parameters.ts",
-  "config/backend/azure/azuredatabase/postgres-parameters.ts",
-  "config/backend/google/cloudsql/postgres-parameters.ts",
+  "src/config/backend/aws/aurorards/aurora-postgres-cluster-parameters.ts",
+  "src/config/backend/azure/azuredatabase/postgres-parameters.ts",
+  "src/config/backend/google/cloudsql/postgres-parameters.ts",
 ];
 
 function referencedParameterFiles(value: unknown, found: string[] = []): string[] {
