@@ -66,7 +66,7 @@
 
 **作り**
 
-- 削除ジョブと同じ型にする。削除ジョブは、アプリの `src/prune.ts`、cdktn の `app/config/backend/apicontainer.ts` の journalPrune 設定、各クラウドのスケジュール実行で動く。
+- 削除ジョブと同じ型にする。削除ジョブは、アプリの `src/prune.ts`、cdktn の `app/config/shared/apicontainer.ts` の journalPrune 設定、各クラウドのスケジュール実行で動く。
 - 実行するもの: API のイメージ、各クラウドのスケジューラー、5 分ごと。
 - 各クラウドのジョブは、自クラウドの DB だけを見る。
 - 1 クラウドが丸ごと止まっても、他の 2 クラウドからは、そのクラウドのスロットのたまり・受信の途絶として見える。

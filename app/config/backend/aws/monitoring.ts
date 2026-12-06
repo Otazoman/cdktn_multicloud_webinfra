@@ -2,7 +2,7 @@ import type {
   AwsMetricAlarmDefinition,
   AwsMetricFilterDefinition,
 } from "../../../constructs/observability/awscloudwatch";
-import { alertEmails } from "../notifications";
+import { alertEmails } from "../../shared/notifications";
 import { replicationMonitoringConfig } from "../replicationmonitoring";
 import { auroraConfigs } from "./aurorards/aurorards";
 

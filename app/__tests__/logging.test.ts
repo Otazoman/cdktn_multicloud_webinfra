@@ -3,7 +3,7 @@
  * buckets / sinks / _Default exclusions, Azure Container Apps environment
  * logs and table retention, AWS VPN log format and ECS log settings.
  */
-import { apiContainerConfig } from "../config/backend/apicontainer";
+import { apiContainerConfig } from "../config/shared/apicontainer";
 import { awsEcsClusterSettings, awsEcsConfigs } from "../config/backend/aws/ecs";
 import { awsVpnparams } from "../config/backend/aws/vpn";
 import { azureAlertingConfig, azureMonitorConfig } from "../config/backend/azure/azuremonitor";

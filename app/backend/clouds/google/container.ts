@@ -6,7 +6,7 @@ import { DataGoogleProject } from "@cdktn/provider-google/lib/data-google-projec
 import { ServiceAccount } from "@cdktn/provider-google/lib/service-account";
 import { DnsRecordSet } from "@cdktn/provider-google/lib/dns-record-set";
 import { SecretManagerSecretIamMember } from "@cdktn/provider-google/lib/secret-manager-secret-iam-member";
-import { apiContainerConfig } from "../../../config/backend/apicontainer";
+import { apiContainerConfig } from "../../../config/shared/apicontainer";
 import {
   API_LIVENESS_PATH,
   API_READINESS_PATH,
@@ -123,7 +123,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
               ]
             : undefined;
 
-          // The API (config/backend/apicontainer.ts): the service CI/CD deploys to,
+          // The API (config/shared/apicontainer.ts): the service CI/CD deploys to,
           // when Google Cloud has a database. It runs as the default compute
           // service account (CI/CD acts as it: constructs/cicd/googlecicd.ts),
           // which may read only the password secret.
@@ -198,7 +198,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
 
           cloudRunServices[config.name] = res.service;
 
-          // Journal pruning job (config/backend/apicontainer.ts journalPrune): the
+          // Journal pruning job (config/shared/apicontainer.ts journalPrune): the
           // API's image (read from the deployed service; CI/CD updates the
           // job afterwards), settings and network, started by Cloud Scheduler.
           if (api && apiContainerConfig.journalPrune.enabled) {

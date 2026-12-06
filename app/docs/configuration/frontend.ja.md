@@ -73,7 +73,7 @@ zone: { createZone: true, delegateFromParent: true },
 
 ### 証明書の期限と更新の監視（`notifications.ts`）
 
-`config/frontend/notifications.ts`：宛先の既定は `ALERT_EMAILS`（`config/backend/notifications.ts`）。フロントエンドの通知だけ別の宛先にするには `.env.<env>` に `FRONTEND_ALERT_EMAILS`（カンマ区切り）を設定します。
+`config/frontend/notifications.ts`：宛先の既定は `ALERT_EMAILS`（`config/shared/notifications.ts`）。フロントエンドの通知だけ別の宛先にするには `.env.<env>` に `FRONTEND_ALERT_EMAILS`（カンマ区切り）を設定します。
 
 | クラウド | 内容 | 閾値の設定 |
 |---|---|---|

@@ -39,7 +39,7 @@ export const replicationMonitoringConfig = {
   job: {
     /**
      * Build stage 3 (after CI/CD has deployed the API), like the journal
-     * pruning job (config/backend/apicontainer.ts journalPrune.enabled)
+     * pruning job (config/shared/apicontainer.ts journalPrune.enabled)
      */
     enabled: buildStage() >= 3,
     /** Every 5 minutes, per cloud, each cloud's own syntax */

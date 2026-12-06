@@ -4,7 +4,7 @@
  * that must always hold. No snapshot is stored because the synthesized output
  * contains secrets from the environment variables (.env.<env>).
  */
-import { apiContainerConfig } from "../config/backend/apicontainer";
+import { apiContainerConfig } from "../config/shared/apicontainer";
 import {
   buildDependencyGraph,
   buildMatrixCases,

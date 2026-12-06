@@ -10,7 +10,7 @@ import {
   awsEcsClusterSettings,
   awsEcsConfigs,
 } from "../../../config/backend/aws/awssettings";
-import { apiContainerConfig } from "../../../config/backend/apicontainer";
+import { apiContainerConfig } from "../../../config/shared/apicontainer";
 import {
   apiContainerSettings,
   apiLocalDbHost,
@@ -266,7 +266,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
             requestCountResourceLabel = `${albRes.alb.arnSuffix}/${albRes.targetGroups[config.targetGroupName].arnSuffix}`;
           }
 
-          // The API (config/backend/apicontainer.ts): the ECS service CI/CD deploys
+          // The API (config/shared/apicontainer.ts): the ECS service CI/CD deploys
           // to, when AWS has a database. The password comes from Secrets
           // Manager, read by the execution role when a task starts.
           const api = apiServiceNames.has(config.name)
@@ -368,7 +368,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
             addTerraformDependency(ecs.service, apiSecretPolicy);
           }
 
-          // Journal pruning job (config/backend/apicontainer.ts journalPrune): runs
+          // Journal pruning job (config/shared/apicontainer.ts journalPrune): runs
           // the latest revision of the API's task definition, which CI/CD
           // registers with each deployed image, with the command overridden.
           if (api && apiContainerConfig.journalPrune.enabled) {

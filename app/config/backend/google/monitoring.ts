@@ -2,7 +2,7 @@ import type {
   GcpAlertPolicyDefinition,
   GcpLogMetricDefinition,
 } from "../../../constructs/observability/googlecloudmonitoring";
-import { alertEmails } from "../notifications";
+import { alertEmails } from "../../shared/notifications";
 import { replicationMonitoringConfig } from "../replicationmonitoring";
 import { LOCATION } from "../../shared/google/common";
 

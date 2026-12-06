@@ -2,7 +2,7 @@ import type { AwsRelationalDatabaseConfig } from "../../../../constructs/relatio
 
 /**
  * RDS instances (PostgreSQL only). None is built: the API and the
- * replication use the Aurora cluster below (config/backend/apicontainer.ts). The
+ * replication use the Aurora cluster below (config/shared/apicontainer.ts). The
  * fields are those of an Aurora entry, with `identifier` and `username`
  * (docs/configuration/aws.md).
  */

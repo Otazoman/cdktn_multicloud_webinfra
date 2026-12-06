@@ -83,7 +83,7 @@ Shared by the CI/CD of every cloud (feature `cicd`). The build definitions are i
 | `appRepository.owner`, `appRepository.name` | GitHub repository of the application | strings | `Otazoman`, `multipleclouds-api-app` | `appRepositoryUrl` is built from it |
 | `cicdTrigger.branches` | Branches whose pushes (merged pull requests) start the build | exact branch names, `byEnv` | dev `["dev"]`, stg `["staging"]`, prod `["prod"]` | Turned into a regular expression per cloud |
 
-## API container (`config/backend/apicontainer.ts`)
+## API container (`config/shared/apicontainer.ts`)
 
 Settings of the API container (FEAT-01 §9 #5), applied to the CI/CD deploy target of each cloud (ECS service, Cloud Run service, Container App) when the cloud's `dbs` feature is enabled. With `topology` `cluster` the nodes are the clouds whose `dbs` is enabled; with `independent` every cloud is a node alone (`PEER_NODES` empty). Each API gets `CLOUD_ID`, `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_SSLMODE`, `PEER_NODES` and `DB_<NODE>_HOST` as plain variables, and `DB_PASSWORD` and every `DB_<NODE>_PASSWORD` from its own cloud's `db-api-password` secret. `DB_HOST` is the endpoint of the cloud's own PostgreSQL database (Aurora cluster endpoint, Cloud SQL private IP, Azure FQDN; exactly one PostgreSQL database must be built on the cloud), so a cloud alone needs no VPN or private DNS; `DB_<NODE>_HOST` is the other node's private DNS name (ECS `secrets` with the execution role allowed to read it; Cloud Run secret references with the default compute service account allowed to read it; Container Apps Key Vault reference with a user-assigned identity, "Key Vault Secrets User").
 
@@ -141,7 +141,7 @@ The ECS service ignores task definition changes (CI/CD deploys new revisions). A
 | `AZURE_APPGW_SSL_CERT_PASSWORD` | Password of the PFX certificate | `config/shared/azure/applicationgateway.ts` | Only for the HTTPS pattern that imports a PFX |
 | `GOOGLE_AZURE_VPN_PRESHARED_KEY` | Pre-shared key | `config/backend/vpn/addressPlan.ts` | |
 | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | Object ID of the DevOpsInfrastructure service principal | `config/shared/azure/cicd.ts` | Azure CI/CD only. Not secret, but tenant-specific: kept out of Git |
-| `ALERT_EMAILS` | Addresses of the alerts (comma-separated) | `config/backend/notifications.ts` (`ops` target of every cloud) | Kept out of Git |
+| `ALERT_EMAILS` | Addresses of the alerts (comma-separated) | `config/shared/notifications.ts` (`ops` target of every cloud) | Kept out of Git |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Object IDs (comma-separated) allowed to set the Key Vault secrets | `config/backend/azure/secrets.ts` (`secretsOfficerPrincipalIds`) | Not secret, but tenant-specific: kept out of Git |
 
 Quoting: Docker Compose reads `.env.<env>`. Wrap values that contain `$` in **single quotes** (otherwise `$...` is expanded, even inside double quotes), and values that contain ` #` in quotes.

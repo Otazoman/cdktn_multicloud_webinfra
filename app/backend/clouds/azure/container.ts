@@ -11,7 +11,7 @@ import {
   azureAcaEnvironmentSettings,
   azureAppGwConfigs,
 } from "../../../config/backend/azure/azuresettings";
-import { apiContainerConfig } from "../../../config/backend/apicontainer";
+import { apiContainerConfig } from "../../../config/shared/apicontainer";
 import { AzureAppGwSettings } from "../../../config/shared/azure/applicationgateway";
 import { azureCertRenewalConfig } from "../../../config/shared/azure/certrenewal";
 import { subnets as azureSubnetConfigs } from "../../../config/backend/azure/vnet/subnets";
@@ -112,7 +112,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             pullRoles = pull.roleAssignments;
           }
 
-          // The API (config/backend/apicontainer.ts): the app CI/CD deploys to, when
+          // The API (config/shared/apicontainer.ts): the app CI/CD deploys to, when
           // Azure has a database. The password comes from the Key Vault
           // secret, which is set from the Azure VM: referenced only once
           // azureSecretReady (a missing secret stops the revision).
@@ -214,7 +214,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
           // ... and the Key Vault role before it reads the secret
           secretRoles.forEach((role) => addTerraformDependency(aca.app, role));
 
-          // Journal pruning job (config/backend/apicontainer.ts journalPrune): the
+          // Journal pruning job (config/shared/apicontainer.ts journalPrune): the
           // API's image (read from the deployed app; CI/CD updates the job
           // afterwards), settings, registry and secret, in the same
           // environment (VNet).

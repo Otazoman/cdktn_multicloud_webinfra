@@ -1,4 +1,4 @@
-import { apiContainerConfig } from "../config/backend/apicontainer";
+import { apiContainerConfig } from "../config/shared/apicontainer";
 import { awsEcsConfigs } from "../config/backend/aws/ecs";
 import { gcpRunConfigs } from "../config/backend/google/cloudrun";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
@@ -72,7 +72,7 @@ afterAll(() => {
   azureAppGwConfigs.forEach((c, i) => (c.build = appGwBuild[i]));
 });
 
-describe("API container (config/backend/apicontainer.ts)", () => {
+describe("API container (config/shared/apicontainer.ts)", () => {
   describe("defaults", () => {
     let synth: any;
     beforeAll(() => {

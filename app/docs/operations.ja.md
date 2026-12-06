@@ -87,7 +87,7 @@ cdktn diff backend   # その環境のコンテナで: 変更がないことを�
 設定し、`npm run build-stage` で表示します。段階は Terraform の state と同じ `state/<環境名>/build-stage.json` に
 記録されます（Git の管理外）。ファイルがなければ段階 1 です。
 
-| 段階 | deploy | API コンテナの設定（`config/backend/apicontainer.ts`） | 先に有効にできない理由 |
+| 段階 | deploy | API コンテナの設定（`config/shared/apicontainer.ts`） | 先に有効にできない理由 |
 |---|---|---|---|
 | 1 | 1 回目（手順 3） | `azureSecretReady`・`readinessProbe`・`journalPrune.enabled`・`replicationMonitoringConfig.job.enabled` を無効 | — |
 | 2 | 2 回目（手順 5）、シークレットを入れた後 | `azureSecretReady` を有効 | Azure の Container App は Key Vault のシークレットがないと起動できず、シークレットは 1 回目で Key Vault ができた後にしか入れられない（VNet の中から。AWS と Google Cloud のダミーの値と違い、cdktn は作れない） |
@@ -241,7 +241,7 @@ az containerapp job start -n <ジョブ名> -g <リソースグループ>
 ## アラート
 
 `config/commonsettings.ts` で `clouds.<cloud>.features.alerting` を有効にすると、クラウドごとにアラートを作ります。
-通知先は `.env.<環境名>` の `ALERT_EMAILS`（カンマ区切り。公開リポジトリに入れないため。`config/backend/notifications.ts`）の
+通知先は `.env.<環境名>` の `ALERT_EMAILS`（カンマ区切り。公開リポジトリに入れないため。`config/shared/notifications.ts`）の
 アドレスで、各クラウドの通知先 `ops` がこれを使います。
 
 ### 監視している内容
@@ -319,7 +319,7 @@ API と論理レプリケーション（FEAT-01）が使う DB のパスワー�
 
 API のロールのパスワードは**全ノードで同じ**です。すべてのクラウドの `db-api-password` に同じ値を設定します。
 各クラウドの API コンテナは、これを `DB_PASSWORD` とすべての `DB_<NODE>_PASSWORD` に使います
-（`config/backend/apicontainer.ts`。アプリのリポジトリの getting-started）。レプリケーションのパスワードも全ノードで同じです。
+（`config/shared/apicontainer.ts`。アプリのリポジトリの getting-started）。レプリケーションのパスワードも全ノードで同じです。
 
 Azure: Container App が Key Vault のシークレットを参照するのは `apiContainerConfig.azureSecretReady` が `true` の
 ときだけです（構築の段階 2 以降）。参照するシークレットがないと Container App は起動できません。段階 1 で deploy し、

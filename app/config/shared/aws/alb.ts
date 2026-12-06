@@ -1,9 +1,9 @@
 import type { AlbConfig } from "../../../constructs/loadbalancer/awsalb";
-import { apiContainerConfig } from "../../backend/apicontainer";
+import { apiContainerConfig } from "../apicontainer";
 import { PUBLIC_DOMAIN } from "./common";
 
 // Health check of the API target groups: readiness (/readyz) once the API
-// image is deployed, "/" before (config/backend/apicontainer.ts readinessProbe)
+// image is deployed, "/" before (config/shared/apicontainer.ts readinessProbe)
 const apiHealthCheckPath = apiContainerConfig.readinessProbe ? "/readyz" : "/";
 
 /**

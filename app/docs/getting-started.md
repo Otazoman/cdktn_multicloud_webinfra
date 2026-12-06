@@ -281,7 +281,7 @@ Cloud SQL (the Editor role is not sufficient).
 For CI/CD, cdktn grants roles to the build service account
 (`cloudbuild-deployer`), and for the API it lets the Cloud Run runtime
 service account read the database password secret
-(`config/backend/apicontainer.ts`). Both need permission to change IAM policies (the
+(`config/shared/apicontainer.ts`). Both need permission to change IAM policies (the
 Editor role cannot). Grant the service account used by cdktn these roles, as
 the project owner (without them the deploy fails with
 `setIamPolicy ... denied` / `Policy update access denied` /

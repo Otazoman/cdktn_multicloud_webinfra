@@ -1,6 +1,6 @@
 import { Lazy, TerraformOutput, TerraformStack } from "cdktn";
 import { Construct } from "constructs";
-import { apiContainerConfig } from "../../config/backend/apicontainer";
+import { apiContainerConfig } from "../../config/shared/apicontainer";
 import { buildStage } from "../../config/buildstage";
 import * as settings from "../../config/commonsettings";
 import { CloudId } from "../../config/commonsettings";
@@ -93,7 +93,7 @@ function clusterSetupHostsOutput(stack: TerraformStack, nodes: CloudId[]): void 
 }
 
 /**
- * Environment of the API container on `cloud` (config/backend/apicontainer.ts), or
+ * Environment of the API container on `cloud` (config/shared/apicontainer.ts), or
  * undefined when the cloud has no database (dbs feature off). The nodes are
  * the clouds whose dbs feature is enabled (topology "cluster"; one cloud
  * alone needs no VPN, two or more reach each other's databases through it,

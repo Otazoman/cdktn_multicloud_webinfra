@@ -235,7 +235,7 @@ gcloud projects add-iam-policy-binding "$PROJECT" \
 
 Cloud SQL を使う場合、cdktn が使うサービスアカウントには **Network Administrator**（ネットワーク管理者）のロールが必要です（編集者のロールでは足りません）。
 
-CI/CD では、cdktn がビルド用のサービスアカウント（`cloudbuild-deployer`）にロールを付けます。また API のために、Cloud Run の実行用のサービスアカウントが DB のパスワードのシークレットを読めるようにします（`config/backend/apicontainer.ts`）。どちらも IAM ポリシーを変更する権限が必要です（編集者のロールにはありません）。プロジェクトの所有者として、cdktn が使うサービスアカウントに次のロールを付けてください（ないと、deploy が `setIamPolicy ... denied` / `Policy update access denied` / `Permission 'secretmanager.secrets.setIamPolicy' denied` で失敗します）。
+CI/CD では、cdktn がビルド用のサービスアカウント（`cloudbuild-deployer`）にロールを付けます。また API のために、Cloud Run の実行用のサービスアカウントが DB のパスワードのシークレットを読めるようにします（`config/shared/apicontainer.ts`）。どちらも IAM ポリシーを変更する権限が必要です（編集者のロールにはありません）。プロジェクトの所有者として、cdktn が使うサービスアカウントに次のロールを付けてください（ないと、deploy が `setIamPolicy ... denied` / `Policy update access denied` / `Permission 'secretmanager.secrets.setIamPolicy' denied` で失敗します）。
 
 ```bash
 CDKTN_SA=<cdktn が使うサービスアカウントのメールアドレス>   # キーの client_email

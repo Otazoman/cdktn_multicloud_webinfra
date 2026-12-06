@@ -83,7 +83,7 @@ ASN は、各クラウドの `vpn.ts` に書きます。
 | `appRepository.owner`、`appRepository.name` | アプリの GitHub のリポジトリ | 文字列 | `Otazoman`、`multipleclouds-api-app` | `appRepositoryUrl` はこれから作られる |
 | `cicdTrigger.branches` | push（マージされたプルリクエスト）でビルドを起動するブランチ | ブランチ名そのもの、`byEnv` | dev `["dev"]`、stg `["staging"]`、prod `["prod"]` | クラウドごとに正規表現に変換される |
 
-## API コンテナ（`config/backend/apicontainer.ts`）
+## API コンテナ（`config/shared/apicontainer.ts`）
 
 API コンテナの設定（FEAT-01 §9 #5）。各クラウドの CI/CD のデプロイ先（ECS サービス、Cloud Run サービス、Container App）に、そのクラウドの `dbs` 機能が有効なときに適用します。`topology` が `cluster` ならノードは `dbs` が有効なクラウド、`independent` なら各クラウドが単体のノードです（`PEER_NODES` は空）。各 API には `CLOUD_ID`、`DB_HOST`、`DB_NAME`、`DB_USER`、`DB_SSLMODE`、`PEER_NODES`、`DB_<NODE>_HOST` を平文の変数として、`DB_PASSWORD` とすべての `DB_<NODE>_PASSWORD` を自クラウドのシークレット `db-api-password` から渡します。`DB_HOST` は自クラウドの PostgreSQL の接続先です（Aurora のクラスタのエンドポイント、Cloud SQL のプライベート IP、Azure の FQDN。そのクラウドで作る PostgreSQL はちょうど1つであること）。このため、クラウド単体では VPN もプライベート DNS も不要です。`DB_<NODE>_HOST` は他ノードのプライベート DNS 名です（ECS は `secrets` と実行ロールへの読み取り権限、Cloud Run はシークレットの参照と既定の Compute サービスアカウントへの読み取り権限、Container Apps は Key Vault の参照とユーザー割り当てのマネージド ID への「Key Vault Secrets User」）。
 
@@ -141,7 +141,7 @@ ECS サービスはタスク定義の変更を無視します（CI/CD が新し�
 | `AZURE_APPGW_SSL_CERT_PASSWORD` | PFX 証明書のパスワード | `config/shared/azure/applicationgateway.ts` | PFX を取り込む HTTPS のパターンのときだけ |
 | `GOOGLE_AZURE_VPN_PRESHARED_KEY` | 事前共有鍵 | `config/backend/vpn/addressPlan.ts` | |
 | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | サービスプリンシパル DevOpsInfrastructure のオブジェクト ID | `config/shared/azure/cicd.ts` | Azure の CI/CD のみ。秘密の値ではないが、テナントごとの値なので Git に入れない |
-| `ALERT_EMAILS` | アラートの通知先のアドレス（カンマ区切り） | `config/backend/notifications.ts`（各クラウドの通知先 `ops`） | Git に入れない |
+| `ALERT_EMAILS` | アラートの通知先のアドレス（カンマ区切り） | `config/shared/notifications.ts`（各クラウドの通知先 `ops`） | Git に入れない |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Key Vault のシークレットを設定できるオブジェクト ID（カンマ区切り） | `config/backend/azure/secrets.ts`（`secretsOfficerPrincipalIds`） | 秘密の値ではないが、テナントごとの値なので Git に入れない |
 
 引用符: `.env.<環境名>` は Docker Compose が読みます。`$` を含む値は**シングルクォート**で囲みます（囲まないと、ダブルクォートの中でも `$...` が展開されます）。` #` を含む値も引用符で囲みます。

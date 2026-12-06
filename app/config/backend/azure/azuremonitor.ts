@@ -3,7 +3,7 @@ import type {
   AzureMetricAlertDefinition,
 } from "../../../constructs/observability/azuremonitor";
 import { LOCATION, RESOURCE_GROUP } from "../../shared/azure/common";
-import { alertEmails } from "../notifications";
+import { alertEmails } from "../../shared/notifications";
 import { replicationMonitoringConfig } from "../replicationmonitoring";
 
 /**

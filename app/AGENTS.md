@@ -238,17 +238,17 @@ Configuration is split by stack:
 - `config/` (top level): global settings (`commonsettings.ts`, `environment.ts`,
   `features.ts`, `connections.ts`, `naming.ts`, `buildstage.ts`, `publiczones.ts`)
 - `config/base/`: the parent zone delegation (`parentdns.ts`)
-- `config/shared/<cloud>/`: settings that more than one stack reads (`common.ts`
-  with regions and names; load balancer, CI/CD and certificate renewal settings)
+- `config/shared/`: settings that more than one stack reads: `<cloud>/` (`common.ts`
+  with regions and names; load balancer, CI/CD and certificate renewal settings),
+  `apicontainer.ts` and `notifications.ts` (used by the backend and frontend stacks)
 - `config/backend/`: the backend stack (`<cloud>/`, `vpn/addressPlan.ts`, `cicd.ts`,
-  `notifications.ts`, `replicationmonitoring.ts`, `apicontainer.ts`).
+  `replicationmonitoring.ts`).
   `config/backend/<cloud>/awssettings.ts`, `azuresettings.ts`, `googlesettings.ts`
   re-export the backend and shared settings of each cloud.
 - `config/frontend/`: the frontend stack
 
-Known exceptions (the stack that reads a file is not the stack that owns it):
-`config/shared/aws/alb.ts` imports `config/backend/apicontainer.ts`, and
-`config/frontend/notifications.ts` imports `config/backend/notifications.ts`.
+Config files of one stack do not import config files of another stack:
+`config/shared/` and `config/frontend/` do not import `config/backend/`.
 
 ### 6.2 backend, base, frontend and shared
 

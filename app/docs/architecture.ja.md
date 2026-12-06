@@ -32,7 +32,7 @@ shared/   複数のスタックで使うもの: hostnames.ts、publicZoneNames.t
     utils/    共通の補助関数（命名、依存関係）
 ```
 
-import の規則: `base/` と `frontend/` が import してよいのは `base/`、`shared/`、`constructs/`、`config/`、`utils/`、`providers/` だけです。どちらも `backend/` を import しません。`backend/` は `base/` と `frontend/` を import しません。`config/` の既知の例外は [AGENTS.md](../AGENTS.md)（6.1 節）にあります。
+import の規則: `base/` と `frontend/` が import してよいのは `base/`、`shared/`、`constructs/`、`config/`、`utils/`、`providers/` だけです。どちらも `backend/` を import しません。`backend/` は `base/` と `frontend/` を import しません。`config/shared/` と `config/frontend/` は `config/backend/` を import しません（[AGENTS.md](../AGENTS.md) の 6.1 節）。
 
 ## 処理の流れ
 

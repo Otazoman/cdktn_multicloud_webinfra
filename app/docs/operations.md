@@ -118,7 +118,7 @@ them (`config/buildstage.ts`). Set it in the cdktn container with
 kept in `state/<env>/build-stage.json`, next to the Terraform state (not in
 Git); without the file the stage is 1.
 
-| Stage | Deploy | API container settings (`config/backend/apicontainer.ts`) | Why not earlier |
+| Stage | Deploy | API container settings (`config/shared/apicontainer.ts`) | Why not earlier |
 |---|---|---|---|
 | 1 | 1st (step 3) | `azureSecretReady`, `readinessProbe`, `journalPrune.enabled` and `replicationMonitoringConfig.job.enabled` off | — |
 | 2 | 2nd (step 5), after the secrets | `azureSecretReady` on | The Azure Container App cannot start without the Key Vault secret, which can be set only after the 1st deploy created the vault (from inside the VNet; cdktn cannot create it, unlike the dummy values of AWS and Google Cloud) |
@@ -342,7 +342,7 @@ the 5 certificates Let's Encrypt issues for the same names per 7 days; set
 Alerting is created per cloud when `clouds.<cloud>.features.alerting` is
 enabled in `config/commonsettings.ts`. The alerts go to the addresses in
 `ALERT_EMAILS` of `.env.<env>` (comma-separated; kept out of this public
-repository, `config/backend/notifications.ts`); every cloud's notification target
+repository, `config/shared/notifications.ts`); every cloud's notification target
 `ops` uses them.
 
 ### What is monitored
@@ -458,7 +458,7 @@ Secret names (default names; see the config files):
 The API role password is **the same on every node**: set the same value in
 the `db-api-password` secret of every cloud. Each cloud's API container
 reads it for `DB_PASSWORD` and every `DB_<NODE>_PASSWORD`
-(`config/backend/apicontainer.ts`; application repository: getting-started). The
+(`config/shared/apicontainer.ts`; application repository: getting-started). The
 replication password is also the same on every node.
 
 Azure: the Container App references the Key Vault secret only when

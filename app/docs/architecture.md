@@ -34,8 +34,8 @@ shared/   used by more than one stack: hostnames.ts, publicZoneNames.ts, types.t
 
 Import rules: `base/` and `frontend/` import only `base/`, `shared/`,
 `constructs/`, `config/`, `utils/` and `providers/`; neither imports `backend/`.
-`backend/` does not import `base/` or `frontend/`. Known exceptions in `config/`
-are listed in [AGENTS.md](../AGENTS.md) (section 6.1).
+`backend/` does not import `base/` or `frontend/`. `config/shared/` and
+`config/frontend/` do not import `config/backend/` (see [AGENTS.md](../AGENTS.md), section 6.1).
 
 ## Flow
 

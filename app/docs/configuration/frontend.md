@@ -73,7 +73,7 @@ An alias record (AWS) and plain `A` records (Google, Azure) in one weighted set,
 
 ### Certificate expiry and renewal monitoring (`notifications.ts`)
 
-`config/frontend/notifications.ts`: recipients default to `ALERT_EMAILS` (`config/backend/notifications.ts`); set `FRONTEND_ALERT_EMAILS` in `.env.<env>` (comma-separated) to send the frontend alerts elsewhere.
+`config/frontend/notifications.ts`: recipients default to `ALERT_EMAILS` (`config/shared/notifications.ts`); set `FRONTEND_ALERT_EMAILS` in `.env.<env>` (comma-separated) to send the frontend alerts elsewhere.
 
 | Cloud | What | Threshold setting |
 |---|---|---|
