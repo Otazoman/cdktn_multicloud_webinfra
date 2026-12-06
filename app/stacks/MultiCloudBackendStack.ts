@@ -7,7 +7,6 @@ import { hostZones, useVpn } from "../config/commonsettings";
 import { currentEnv } from "../config/environment";
 import { createProviders } from "../providers/providers";
 import { createPrivateZoneResources } from "../resources/privateZoneResources";
-import { createPublicDnsDelegation } from "../resources/publicDnsDelegation";
 import { createVpnResources } from "../resources/vpnResources";
 
 /**
@@ -21,18 +20,21 @@ import { createVpnResources } from "../resources/vpnResources";
  * references are available for CDKTN to generate proper references in cdk.tf.json,
  * which is the key fix for the Google VPC subnet zombie-deletion issue.
  *
- * Cross-cloud resources (VPN, Private DNS Zones, parent zone delegation) receive every cloud's output through
+ * Cross-cloud resources (VPN, Private DNS Zones) receive every cloud's output through
  * a single CloudContext.
+ *
+ * The public DNS zones and their parent zone delegation are in BaseStack
+ * (deployed first; this stack depends on it, see app.ts). The zones are looked
+ * up here by name.
  */
 export class MultiCloudBackendStack extends TerraformStack {
   constructor(scope: Construct, id: string) {
     super(scope, id);
 
-    // ── State per environment (FEAT-04): state/<DEPLOY_ENV>/terraform.tfstate
-    // (local, not in Git; same base directory as the default
-    // terraform.<stack>.tfstate)
+    // ── State per environment (FEAT-04): state/<DEPLOY_ENV>/backend.tfstate
+    // (local, not in Git)
     new LocalBackend(this, {
-      path: path.join(process.cwd(), "state", currentEnv(), "terraform.tfstate"),
+      path: path.join(process.cwd(), "state", currentEnv(), "backend.tfstate"),
     });
 
     // ── Providers (declared only in providers/providers.ts) ────────────────
@@ -58,9 +60,5 @@ export class MultiCloudBackendStack extends TerraformStack {
     if (hostZones) {
       createPrivateZoneResources(ctx, vpn);
     }
-
-    // ── Cross-cloud: NS records of the public zones in the parent zone ─────
-    // Only with state/<env>/parent-dns.json (config/parentdns.ts).
-    createPublicDnsDelegation(ctx);
   }
 }

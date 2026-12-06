@@ -3,7 +3,7 @@ import { KeyVault } from "@cdktn/provider-azurerm/lib/key-vault";
 import { Providers } from "../../providers/providers";
 import { ContainerApp } from "@cdktn/provider-azurerm/lib/container-app";
 import { ContainerRegistry } from "@cdktn/provider-azurerm/lib/container-registry";
-import { DnsZone } from "@cdktn/provider-azurerm/lib/dns-zone";
+import { DataAzurermDnsZone } from "@cdktn/provider-azurerm/lib/data-azurerm-dns-zone";
 import { AzurermProvider } from "@cdktn/provider-azurerm/lib/provider";
 import { StorageAccount } from "@cdktn/provider-azurerm/lib/storage-account";
 import { TerraformResource } from "cdktn";
@@ -18,7 +18,7 @@ export interface AzureBuildContext {
   azureProvider: AzurermProvider;
   output: AzureResourcesOutput;
   azureVnetResources: AzureVnetResources;
-  publicZones: Record<string, DnsZone>;
+  publicZones: Record<string, DataAzurermDnsZone>;
   acrRegistryMap: Map<string, ContainerRegistry>;
   /** Container Apps by config name */
   containerApps: Map<string, ContainerApp>;

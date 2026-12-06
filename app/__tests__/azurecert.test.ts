@@ -58,7 +58,7 @@ test("LETS_ENCRYPT: renewal job with its roles, waited for before the gateway", 
     DOMAINS: "api.azuretest.tohonokai.com",
     ACME_SERVER: "https://acme-v02.api.letsencrypt.org/directory",
     AZURE_AUTH_METHOD: "msi",
-    AZURE_ZONE_NAME: expect.stringContaining("azurerm_dns_zone."),
+    AZURE_ZONE_NAME: expect.stringContaining("data.azurerm_dns_zone."),
   });
 
   // Roles of the job's system-assigned identity
@@ -103,7 +103,9 @@ test("LETS_ENCRYPT: renewal job with its roles, waited for before the gateway", 
   expect(gwRole).toBeDefined();
 });
 
-test("LETS_ENCRYPT with the parent zone: the issuance waits for the NS record", () => {
+test("LETS_ENCRYPT with the parent zone: no NS record in the backend (the base stack delivers it)", () => {
+  // The issuance runs after the base stack (the stack dependency, app.ts):
+  // the backend has no NS record and the wait has no dependency on one
   mockParentDns.current = {
     roleArn: "arn:aws:iam::111122223333:role/cdktn-ns-delegation",
     hostedZoneId: "ZPARENT",
@@ -111,13 +113,11 @@ test("LETS_ENCRYPT with the parent zone: the issuance waits for the NS record", 
   };
   const synth = synthHttps();
 
-  const [nsKey] = entriesOf(synth, "aws_route53_record")
-    .filter(([, r]) => r.type === "NS" && r.name === "azuretest.tohonokai.com")
-    .map(([k]) => k);
+  expect(resourcesOf(synth, "aws_route53_record").filter((r) => r.type === "NS")).toHaveLength(0);
   const [wait] = entriesOf(synth, "null_resource")
     .filter(([k]) => k.startsWith("cert-renew-wait-"))
     .map(([, w]) => w);
-  expect(wait.depends_on).toEqual(expect.arrayContaining([`aws_route53_record.${nsKey}`]));
+  expect(wait.depends_on.some((d: string) => d.startsWith("aws_route53_record."))).toBe(false);
 });
 
 test("LETS_ENCRYPT without dbs: the Key Vault is created for the certificate", () => {

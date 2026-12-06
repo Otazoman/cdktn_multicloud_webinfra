@@ -8,7 +8,8 @@ For the meaning of every setting, see the [configuration reference](configuratio
 
 ```text
 app.ts
- └ stacks/MultiCloudBackendStack.ts      single stack; knows no cloud names
+ └ stacks/BaseStack.ts                   public DNS zones and their NS delegation (deployed first)
+ └ stacks/MultiCloudBackendStack.ts      everything else; knows no cloud names
     ├ providers/providers.ts              the only place providers are created
     ├ clouds/registry.ts                  runs every registered cloud module
     │   └ clouds/<cloud>/index.ts         foundations (network, ...) + feature modules
@@ -63,7 +64,7 @@ One repository and one branch deploy `dev`, `stg` and `prod` to separate cloud a
 | Unique names | `envScopedName()` appends the environment name outside `dev` (Key Vault, ACR, Azure DB servers, storage accounts) |
 | Credentials and secrets | `.env.<env>` in the repository root, loaded by `compose.yaml` into the container of that environment |
 | Accounts | `accounts` in `config/commonsettings.ts` and `PROJECT_NAME` in `config/google/common.ts`; the providers refuse to run against another account |
-| State | `state/<env>/terraform.tfstate` (`LocalBackend` in `stacks/MultiCloudBackendStack.ts`) |
+| State | `state/<env>/base.tfstate` (`BaseStack`) and `state/<env>/backend.tfstate` (`MultiCloudBackendStack`), `LocalBackend` in each stack |
 | VPN method | `vpnMode`, per environment |
 
 See [configuration/common.md](configuration/common.md).

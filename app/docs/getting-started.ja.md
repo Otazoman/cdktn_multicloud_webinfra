@@ -25,7 +25,7 @@
 
 - その環境の認証情報と秘密の値（`.env.<環境名>`、2 章）
 - 設定（設定ファイルの `byEnv`、6 章）
-- state（`state/<環境名>/terraform.tfstate`）
+- state（`state/<環境名>/base.tfstate`、`backend.tfstate`）
 
 `.env.<環境名>` は、その環境のコンテナを起動する**前に**用意します。コンテナは起動するときにだけ `.env.<環境名>` を読み込むためです。クラウド側の準備（5 章）で調べる値（Azure の CI/CD の DevOpsInfrastructure のオブジェクト ID など）も、ここに含めます。後から値を足した場合は、コンテナを起動し直します（`DEPLOY_ENV=<環境名> docker compose -p cdktn-<環境名> up -d`）。
 
@@ -706,12 +706,12 @@ build: byEnv({ default: false, stg: true }),   // 既定値 + 違う環境だけ
 ```bash
 echo "$DEPLOY_ENV"      # このコンテナの環境
 npx tsc --noEmit -p .   # 型チェック
-cdktn diff              # plan を確認する
-cdktn deploy
+cdktn diff base backend # plan を確認する
+cdktn deploy base backend
 ```
 
 deploy が権限のエラー（`AccessDenied`、`not authorized`、`403`、`setIamPolicy ... denied`）で止まった場合は、メッセージに出ている権限を付けて、もう一度 `cdktn deploy` を実行します。作成済みのリソースは state に記録されているので、二重には作られません。足りなかった権限は、この手順書に追記してください。
 
-state は `state/<環境名>/terraform.tfstate` に書き込まれます（Git の管理外。作業端末で管理してください）。
+state は `state/<環境名>/base.tfstate` と `state/<環境名>/backend.tfstate` に書き込まれます（Git の管理外。作業端末で管理してください）。
 
 削除の手順と既知の問題は [operations.md](operations.md) を参照してください。

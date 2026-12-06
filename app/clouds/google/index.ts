@@ -25,7 +25,7 @@
  */
 
 import { ComputeSubnetwork } from "@cdktn/provider-google/lib/compute-subnetwork";
-import { DnsManagedZone } from "@cdktn/provider-google/lib/dns-managed-zone";
+import { DataGoogleDnsManagedZone } from "@cdktn/provider-google/lib/data-google-dns-managed-zone";
 import { Providers } from "../../providers/providers";
 import { resourceName } from "../../utils/naming";
 import { Construct } from "constructs";
@@ -35,7 +35,7 @@ import { googleVpcResourcesparams } from "../../config/google/googlesettings";
 import { createGoogleVpcResources } from "../../constructs/vpcnetwork/googlevpc";
 import { GoogleResourcesOutput, GoogleVpcResources } from "./types";
 import { GoogleBuildContext } from "./context";
-import { createGooglePublicDns } from "./dns";
+import { lookupGooglePublicZones } from "./dns";
 import { createGoogleStorage } from "./storage";
 import { createGoogleDatabases } from "./database";
 import { createGoogleSecretResources } from "./secrets";
@@ -95,8 +95,8 @@ export const createGoogleResources = (
   output.vpc = googleVpcResources;
 
 
-  // Populated by createGooglePublicDns, used by createGoogleContainers
-  const publicZones: Record<string, DnsManagedZone> = {};
+  // Populated by lookupGooglePublicZones (zones of the base stack), used by createGoogleContainers
+  const publicZones: Record<string, DataGoogleDnsManagedZone> = {};
 
   const ctx: GoogleBuildContext = {
     scope,
@@ -113,7 +113,7 @@ export const createGoogleResources = (
     journalPruneJobs: {},
   };
 
-  createGooglePublicDns(ctx);
+  lookupGooglePublicZones(ctx);
   createGoogleStorage(ctx);
   createGoogleDatabases(ctx);
   createGoogleSecretResources(ctx);

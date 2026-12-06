@@ -447,3 +447,22 @@ Azure の入り口の比較（Japan East・従量課金。Azure Retail Prices AP
    - 各クラウドのパイプライン。Azure は複数のパイプラインを作れるように直す（§10）。
 
 PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替えられる。1 クラウドだけの構成（証明書なしを含む）は、各 PR の中で確かめる。
+
+### 15.4 PR2〜PR4 の決定（2026-12-06）
+
+事前調査（PR2 AWS、PR3 Google、PR4 Azure）を受けて決めたこと。
+
+1. バケットを中身ごと消せるか（S3 の `forceDestroy`、GCS の `forceDestroy`、Blob）: サイトごとに設定ファイルで指定する（`byEnv` で環境ごとに変えられる）。dev 固定にはしない。
+2. SPA 向けの 404 → `/index.html`: サイトごとに設定ファイルで選ぶ。
+3. CloudFront の配信地域（`priceClass`）: 設定ファイルで選ぶ。
+4. Azure のリソースグループ: 手で作ったリソースグループを使う（フロントエンドのスタックでは作らない）。名前は設定ファイルで指定する。
+5. Azure のフロントエンドの VNet: `10.200.0.0/16`（第 2 オクテットは 2 桁か 3 桁を使う方針）。既存のアドレス計画のテストで重なりを確かめる。
+6. Let's Encrypt の CNAME の行き先: 公開の名前の `_acme-challenge` は、Azure DNS の専用の名前（例: `_acme-challenge-public.feweb.azuretest.tohonokai.com`）を指す。Azure の名前の検証用 TXT と同じ名前に重ならないようにする。lego は CNAME を 1 段たどり、行き先の名前に TXT を書く。Azure DNS のゾーンは `AZURE_ZONE_NAME` の固定値。
+7. Google の API: Compute、Cloud DNS、Cloud Storage の API を手順書（`docs/getting-started(.ja).md`）の有効化の表に足す（PR3 で行う）。
+
+事前調査で分かった、実装で扱うこと:
+
+- AWS: CloudFront の部品は新しく作る（S3＋OAC＋CloudFront）。ACM の部品は us-east-1 のプロバイダーを渡して使う。ACM の部品は検証レコードを 1 件しか作らないので、名前を 2 つ以上入れる PR5 で直す（既存の ALB のアドレスが変わる場合は、そのときに承認を取る）。
+- Google: Certificate Manager の部品に、グローバル（location `global`、証明書マップとエントリ）の道を足す。リージョン用の道は変えない。静的サイト用のグローバル LB の部品（バックエンドバケット）は新しく作る（今のグローバル LB の部品はバックエンドサービス専用で、Certificate Manager の証明書を無視するため）。
+- Azure: Application Gateway の部品に `Basic`、待ち受けのホスト名、ヘルスプローブを足す（未指定なら今と同じ合成結果）。Key Vault の部品に公開アクセスの設定を足し、そのときはプライベートエンドポイントを作らない。Blob の静的サイトは `azurerm_storage_account_static_website`。更新ジョブの部品とスクリプトはそのまま使う（公開イメージ、VNet なしの Container Apps の環境で動く）。
+- 構築で確かめること: 非公開の GCS バケットを LB から読めるか、`allowNestedItemsToBePublic=false` で `$web` を配信できるか、Basic で `priority` と自動スケールの扱い、CloudFront の alias の `evaluateTargetHealth`。

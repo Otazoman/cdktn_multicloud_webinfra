@@ -1,5 +1,6 @@
 import { CloudId } from "../config/commonsettings";
 import { isFeatureEnabled } from "../config/features";
+import { publicZoneConfigs } from "../config/publiczones";
 
 /** A built load balancer and its public DNS settings (dnsConfig) */
 export interface LoadBalancerHostName {
@@ -34,6 +35,38 @@ export function assertUniqueLoadBalancerHostNames(
       );
     }
     owners.set(key, lb.name);
+  }
+}
+
+/** Domains of the public zones built for a cloud (config/publiczones.ts) */
+export function publicZoneDomains(cloud: CloudId): string[] {
+  return publicZoneConfigs
+    .filter((zone) => zone.build && zone.cloud === cloud)
+    .map((zone) => zone.domain);
+}
+
+/**
+ * Stops the synthesis when a built load balancer uses a public DNS subdomain
+ * that has no built public zone of its cloud (config/publiczones.ts): the
+ * backend stack looks the zone up by name, and the zone is created only by
+ * the base stack. Checked only with the cloud's public DNS (dns feature).
+ */
+export function assertPublicZonesForLoadBalancers(
+  cloud: CloudId,
+  configFile: string,
+  loadBalancers: LoadBalancerHostName[],
+  zoneDomains: string[],
+): void {
+  if (!isFeatureEnabled(cloud, "dns")) return;
+  const zones = new Set(zoneDomains.map(normalize));
+  for (const lb of loadBalancers) {
+    const subdomain = lb.dnsConfig?.subdomain;
+    if (!subdomain || zones.has(normalize(subdomain))) continue;
+    throw new Error(
+      `${cloud}: load balancer "${lb.name}" uses the public zone "${normalize(subdomain)}", which is not ` +
+        `built in config/publiczones.ts (build: true, cloud: "${cloud}"). Add the zone there, or change ` +
+        `dnsConfig.subdomain in ${configFile}.`,
+    );
   }
 }
 

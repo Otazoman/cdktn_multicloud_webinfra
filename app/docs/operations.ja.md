@@ -6,7 +6,7 @@ deploy / destroy の手順と既知の問題です。コマンドはすべて、
 
 ## 環境
 
-各コンテナは 1 つの環境（コンテナの起動時に指定した `DEPLOY_ENV`）を扱います。その環境の認証情報（`.env.<環境名>`）、設定（`config/` の `byEnv`）、state（`state/<環境名>/terraform.tfstate`）を使います。
+各コンテナは 1 つの環境（コンテナの起動時に指定した `DEPLOY_ENV`）を扱います。その環境の認証情報（`.env.<環境名>`）、設定（`config/` の `byEnv`）、state（`state/<環境名>/base.tfstate` と `backend.tfstate`。「スタック」を参照）を使います。
 
 ```bash
 # ホストで
@@ -18,6 +18,27 @@ echo "$DEPLOY_ENV"   # diff / deploy / destroy の前に環境を確認する
 
 同時に操作する環境は 1 つだけにしてください。コンテナは `app/` とその `cdktf.out/` を共有しています。
 
+## スタック
+
+アプリのスタックは 2 つです（`app.ts`）。この順に deploy します：
+
+| スタック | 内容 | state |
+|---|---|---|
+| `base` | クラウドの公開ゾーン（`config/publiczones.ts`、features.dns）と、親ゾーンへの NS レコード | `state/<環境名>/base.tfstate` |
+| `backend` | それ以外すべて：ネットワーク、データベース、基盤、ロードバランサー、DNS の A レコード、プライベート DNS | `state/<環境名>/backend.tfstate` |
+
+backend はゾーンを名前で探すため、`base` を先に deploy し、最後に destroy します。この手順書のコマンドは両方のスタックを指定します：
+
+```bash
+cdktn diff base backend      # 両方のスタックの plan を確認する
+cdktn deploy base backend
+cdktn destroy backend base   # backend を先に、次に base
+```
+
+本文の `cdktn deploy`・`cdktn diff`・`cdktn destroy` は、スタック名を付けない場合も上のコマンドを指します。1 つのスタックだけを実行するには `--ignore-missing-stack-dependencies` を付けます。例：`cdktn deploy backend --ignore-missing-stack-dependencies`。
+
+**既存の deploy：** このスタック分割の前に deploy した環境の公開ゾーンは、古い state にあります。`base` へ移す（state の移行）手順は用意しません。そのような環境は、先に前の版で destroy してから、この構成を deploy してください（`cdktn deploy base backend`）。
+
 ### 既存の deploy の state を移す
 
 環境の仕組みを入れる前の deploy は、state を `terraform.app.tfstate` に保存しています。その deploy をどの環境として引き継ぐかを決め、その環境の設定で変更が出ないことを確認してから、ファイルを移します（コンテナの中で、何も実行していないときに行います）。
@@ -25,9 +46,9 @@ echo "$DEPLOY_ENV"   # diff / deploy / destroy の前に環境を確認する
 ```bash
 ENV=dev
 mkdir -p "state/$ENV"
-mv terraform.app.tfstate "state/$ENV/terraform.tfstate"
-[ -f terraform.app.tfstate.backup ] && mv terraform.app.tfstate.backup "state/$ENV/terraform.tfstate.backup"
-cdktn diff   # その環境のコンテナで: 変更がないことを確認する
+mv terraform.app.tfstate "state/$ENV/backend.tfstate"
+[ -f terraform.app.tfstate.backup ] && mv terraform.app.tfstate.backup "state/$ENV/backend.tfstate.backup"
+cdktn diff backend   # その環境のコンテナで: 変更がないことを確認する
 ```
 
 あわせて、認証情報（リポジトリ直下の `.env`）と秘密の値（`config/.env`）を `.env.<環境名>`（テンプレート: `.env.ENV.sample`）に移し、`.env` にはツールのバージョンだけを残します。
@@ -57,12 +78,12 @@ CI/CD が API のイメージに切り替えます。ただ、API のデプロ�
 |---|---|---|
 | 1 | 事前準備（一度だけ）：`.env.<環境名>`（Key Vault 用の自分のオブジェクト ID `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` を含む）、クラウドの権限と API、親ゾーンからの委任（親ゾーンのアカウントの IAM ロールと `state/<環境名>/parent-dns.json`。ファイルがなければ deploy 中に NS レコードを手動で登録） | [getting-started.ja.md](getting-started.ja.md) の「公開 DNS のサブドメインの委任」 |
 | 2 | `npm run build-stage` で段階 1 であることを確認（`npm run before-destroy` が 1 に戻す。そうでなければ `npm run build-stage -- 1`）。destroy の後は、まだ再利用できない名前も変える（下の「destroy の後にもう一度 deploy する」） | cdktn のコンテナ、設定ファイル |
-| 3 | `cdktn diff` の後、`cdktn deploy`（下の「deploy」） | cdktn のコンテナ |
+| 3 | `cdktn diff base backend` の後、`cdktn deploy base backend`（下の「deploy」） | cdktn のコンテナ |
 | 4 | すべてのクラウドにパスワードを入れる：`scripts/secrets-set.sh <cloud>`（アプリのリポジトリ。下の「シークレット」） | AWS と Google Cloud は Cloud Shell か VM、Azure は VM |
-| 5 | `npm run build-stage -- 2` の後、`cdktn deploy`。プライベート DNS の無いクラスタ（`hostZones` が無効）は `npm run build-stage -- 2 --azure-db-ip <IP>`（下記） | cdktn のコンテナ |
+| 5 | `npm run build-stage -- 2` の後、`cdktn deploy base backend`。プライベート DNS の無いクラスタ（`hostZones` が無効）は `npm run build-stage -- 2 --azure-db-ip <IP>`（下記） | cdktn のコンテナ |
 | 6 | データベースのセットアップ（アプリのリポジトリの getting-started）：クラスタはどれか1台の VM で `scripts/cluster-setup.sh <cloud>`、クラウド単体は各クラウドの VM で `scripts/node-setup.sh <cloud>`。プライベート DNS が無いときは、deploy が表示した 1 行（出力 `cluster-setup-hosts`）をコマンドの前に付ける | VM |
 | 7 | API のデプロイ：インフラを構築した直後はマージする新しいコミットがなく、レジストリも空なので、各クラウドのパイプラインを 1 回実行する（アプリのリポジトリの getting-started の「デプロイ」）。パイプライン：`api-service-cicd`（`config/aws/cicd/cicdsettings.ts`）、`github-push-trigger`（`config/google/cicdsettings.ts`）、`multicloud-api-deploy`（`config/azure/cicd.ts`）。ビルドの結果はメールで届く（Azure DevOps は実行した人に、AWS と Google Cloud は `ALERT_EMAILS` に。下の「アラート」） | Cloud Shell、Azure DevOps |
-| 8 | `npm run build-stage -- 3` の後、`cdktn deploy`：ロードバランサーとコンテナ基盤が `/readyz`・`/healthz` を使い、変更履歴の削除ジョブが作られる。deploy のたびに、各ロードバランサーの API のヘルスチェック用の URL が表示される（出力 `api-health-urls`。`cdktn output` でも表示できる） | cdktn のコンテナ |
+| 8 | `npm run build-stage -- 3` の後、`cdktn deploy base backend`：ロードバランサーとコンテナ基盤が `/readyz`・`/healthz` を使い、変更履歴の削除ジョブが作られる。deploy のたびに、各ロードバランサーの API のヘルスチェック用の URL が表示される（出力 `api-health-urls`。`cdktn output` でも表示できる） | cdktn のコンテナ |
 
 構築の後の API のリリースでは `cdktn deploy` は不要です（環境のブランチへのマージだけ）。段階は 3 のままです。
 
@@ -80,7 +101,7 @@ az network private-dns record-set a list -g rg_multicloud \
   --query '[].aRecords[0].ipv4Address' -o tsv
 # 手順 5、cdktn のコンテナで（段階 3 でも引き継がれる）
 npm run build-stage -- 2 --azure-db-ip <IP>
-cdktn deploy
+cdktn deploy base backend
 ```
 
 deploy の最後に、DB のスクリプト用の接続先が表示されます（出力 `cluster-setup-hosts`。例：`NODE_AWS_HOST=... NODE_GOOGLE_HOST=...
@@ -94,15 +115,15 @@ API のログに接続のエラーが出ます）は、新しい IP を記録し
 ## deploy
 
 ```bash
-cdktn diff     # 必ず先に plan を確認する
-cdktn deploy
+cdktn diff base backend     # 必ず先に plan を確認する
+cdktn deploy base backend
 ```
 
 ## destroy
 
 ```bash
 npm run before-destroy   # 親と一緒に削除されるものを state から外す
-cdktn destroy
+cdktn destroy backend base
 ```
 
 `before-destroy`（`scripts/before-destroy.sh`）は、Azure の PostgreSQL のサーバーのパラメータを Terraform の state から外します。パラメータの destroy はサーバーの値を戻す操作で、データベースに論理レプリケーションのスロットがあると失敗します（下の「Azure — PostgreSQL: サーバーのパラメータを戻せない」）。パラメータはサーバーと一緒に削除されます。クラウドには何も変更しません。
@@ -112,7 +133,7 @@ cdktn destroy
 1 つのクラウドで待ちが必要なとき（下の Google Cloud のサブネットなど。1〜2 時間）、Terraform は最初のエラーで止まり、他のクラウドのリソースも残ります。他のクラウドを先に削除し、待つクラウドは後で `cdktn destroy` で削除します：
 
 ```bash
-cd /app/cdktf.out/stacks/app
+cd /app/cdktf.out/stacks/backend
 # Azure（AWS は aws_）。削除するものが計画に表示されるので、確認して yes
 terraform destroy $(terraform state list | grep -E '^(azurerm_|azuredevops_)' | sed 's/^/-target=/')
 ```
@@ -382,7 +403,7 @@ gcloud compute networks peerings list --network=$VPC
 gcloud compute networks peerings delete servicenetworking-googleapis-com --network=$VPC
 ```
 
-その後、もう無い接続の削除で destroy が失敗した場合は、state から外します（`cdktf.out/stacks/app` で `google_service_networking_connection` を `terraform state rm`）。手で削除するのは接続とピアリングだけにし、残りは destroy に任せます。
+その後、もう無い接続の削除で destroy が失敗した場合は、state から外します（`cdktf.out/stacks/backend` で `google_service_networking_connection` を `terraform state rm`）。手で削除するのは接続とピアリングだけにし、残りは destroy に任せます。
 
 ### Azure — Application Insights: アクション グループ「Application Insights Smart Detection」が残る
 
@@ -415,7 +436,7 @@ CI/CD は ECR のリポジトリにイメージを push します。イメージ
 
 ```bash
 aws ecr delete-repository --repository-name <name> --force --region ap-northeast-1
-cdktn destroy
+cdktn destroy backend base
 ```
 
 ### AWS — Aurora / RDS: CloudWatch のロググループが残る

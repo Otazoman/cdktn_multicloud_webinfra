@@ -21,7 +21,7 @@
  */
 
 import { Providers } from "../../providers/providers";
-import { Route53Zone } from "@cdktn/provider-aws/lib/route53-zone";
+import { DataAwsRoute53Zone } from "@cdktn/provider-aws/lib/data-aws-route53-zone";
 import { Token } from "cdktn";
 import { Construct } from "constructs";
 
@@ -38,7 +38,7 @@ import { createAwsVpcResources } from "../../constructs/vpcnetwork/awsvpc";
 import { AwsResourcesOutput, AwsVpcResources } from "./types";
 
 import { AwsBuildContext } from "./context";
-import { createAwsPublicDns } from "./dns";
+import { lookupAwsPublicZones } from "./dns";
 import { createAwsStorage } from "./storage";
 import { createAwsDatabases } from "./database";
 import { createAwsSecretResources } from "./secrets";
@@ -172,8 +172,8 @@ export const createAwsResources = (
     return logGroup;
   };
 
-  // Populated by createAwsPublicDns, used by createAwsContainers
-  const publicZones: Record<string, Route53Zone> = {};
+  // Populated by lookupAwsPublicZones (zones of the base stack), used by createAwsContainers
+  const publicZones: Record<string, DataAwsRoute53Zone> = {};
   output.publicZones = publicZones;
 
   const ctx: AwsBuildContext = {
@@ -190,7 +190,7 @@ export const createAwsResources = (
     getLogGroup,
   };
 
-  createAwsPublicDns(ctx);
+  lookupAwsPublicZones(ctx);
   createAwsStorage(ctx);
   createAwsDatabases(ctx);
   createAwsSecretResources(ctx);

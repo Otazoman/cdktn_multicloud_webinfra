@@ -3,7 +3,7 @@ import { SecretManagerSecret } from "@cdktn/provider-google/lib/secret-manager-s
 import { CloudRunV2Service } from "@cdktn/provider-google/lib/cloud-run-v2-service";
 import { ComputeSubnetwork } from "@cdktn/provider-google/lib/compute-subnetwork";
 import { ITerraformDependable } from "cdktn";
-import { DnsManagedZone } from "@cdktn/provider-google/lib/dns-managed-zone";
+import { DataGoogleDnsManagedZone } from "@cdktn/provider-google/lib/data-google-dns-managed-zone";
 import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
 import { Construct } from "constructs";
 import { Providers } from "../../providers/providers";
@@ -17,7 +17,7 @@ export interface GoogleBuildContext {
   output: GoogleResourcesOutput;
   subnetsByName: Record<string, ComputeSubnetwork>;
   googleVpcResources: GoogleVpcResources;
-  publicZones: Record<string, DnsManagedZone>;
+  publicZones: Record<string, DataGoogleDnsManagedZone>;
   psaDependencies: ITerraformDependable[] | undefined;
   /** Cloud Run services by name, set by the containers feature */
   cloudRunServices: Record<string, CloudRunV2Service>;

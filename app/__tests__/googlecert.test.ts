@@ -55,7 +55,8 @@ test("CERTIFICATE_MANAGER: regional certificate with a DNS authorization and its
   );
   expect(record).toBeDefined();
   expect(record.rrdatas).toHaveLength(1);
-  expect(record.managed_zone).toContain("google_dns_managed_zone.");
+  // The zone is created by the base stack: the backend looks it up by name
+  expect(record.managed_zone).toContain("data.google_dns_managed_zone.");
 
   // The proxy uses the Certificate Manager certificate only
   const [proxy] = resourcesOf(synth, "google_compute_region_target_https_proxy");

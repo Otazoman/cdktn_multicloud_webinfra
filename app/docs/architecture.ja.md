@@ -8,7 +8,8 @@
 
 ```text
 app.ts
- └ stacks/MultiCloudBackendStack.ts      唯一のスタック。クラウドの名前を知らない
+ └ stacks/BaseStack.ts                   公開ゾーンと NS の委任（最初に deploy）
+ └ stacks/MultiCloudBackendStack.ts      それ以外。クラウドの名前を知らない
     ├ providers/providers.ts              provider を作る唯一の場所
     ├ clouds/registry.ts                  登録されたクラウドのモジュールをすべて実行する
     │   └ clouds/<cloud>/index.ts         基盤（ネットワークなど）+ 機能のモジュール
@@ -54,7 +55,7 @@ app.ts
 | 一意な名前 | `envScopedName()` が、`dev` 以外で環境名を付ける（Key Vault、ACR、Azure DB のサーバー、ストレージアカウント） |
 | 認証情報と秘密の値 | リポジトリ直下の `.env.<環境名>`。`compose.yaml` がその環境のコンテナに読み込む |
 | アカウント | `config/commonsettings.ts` の `accounts` と、`config/google/common.ts` の `PROJECT_NAME`。provider はほかのアカウントでの実行を拒否する |
-| state | `state/<環境名>/terraform.tfstate`（`stacks/MultiCloudBackendStack.ts` の `LocalBackend`） |
+| state | `state/<環境名>/base.tfstate`（`BaseStack`）と `state/<環境名>/backend.tfstate`（`MultiCloudBackendStack`）。各スタックの `LocalBackend` |
 | VPN の方式 | 環境ごとの `vpnMode` |
 
 [configuration/common.ja.md](configuration/common.ja.md) を参照してください。

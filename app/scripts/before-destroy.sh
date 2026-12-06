@@ -15,7 +15,7 @@
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STACK_DIR="$APP_DIR/cdktf.out/stacks/app"
+STACK_DIR="$APP_DIR/cdktf.out/stacks/backend"
 
 if [[ ! -f "$STACK_DIR/cdk.tf.json" ]]; then
   (cd "$APP_DIR" && cdktn synth)

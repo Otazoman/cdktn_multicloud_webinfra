@@ -1,51 +1,78 @@
 import { DnsManagedZone } from "@cdktn/provider-google/lib/dns-managed-zone";
+import { DataGoogleDnsManagedZone } from "@cdktn/provider-google/lib/data-google-dns-managed-zone";
+import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
 import { resourceName } from "../../utils/naming";
 import { TerraformOutput } from "cdktn";
+import { Construct } from "constructs";
 
 import { isFeatureEnabled } from "../../config/features";
-import {
-  gcpLbConfigs,
-  gcpPublicZoneNames,
-} from "../../config/google/googlesettings";
+import { gcpLbConfigs } from "../../config/google/googlesettings";
+import { PROJECT_NAME } from "../../config/google/common";
+import { gcpPublicZoneNames } from "../../config/publiczones";
+import { assertPublicZonesForLoadBalancers, publicZoneDomains } from "../hostnames";
 import { GoogleBuildContext } from "./context";
 
-/** 2. Public DNS zones (feature: dns) */
-export function createGooglePublicDns(ctx: GoogleBuildContext): void {
-  const { scope, googleProvider, output, publicZones } = ctx;
+/**
+ * Resource name of the public zone of a domain. Shared by the base stack
+ * (creates the zone) and the backend stack (looks it up).
+ */
+export function googlePublicZoneName(domain: string): string {
+  return resourceName(
+    gcpPublicZoneNames[domain],
+    "google",
+    "public-zone",
+    domain.replace(/\./g, "-"),
+  );
+}
 
-  // ──────────────────────────────────────────────
-  // 2. Public DNS Zone
-  // ──────────────────────────────────────────────
+/**
+ * Public DNS zones (feature: dns). Called from the base stack only
+ * (stacks/BaseStack.ts); the zones are listed in config/publiczones.ts.
+ */
+export function createGooglePublicZones(
+  scope: Construct,
+  googleProvider: GoogleProvider,
+): Record<string, DnsManagedZone> {
+  const zones: Record<string, DnsManagedZone> = {};
+  if (!isFeatureEnabled("google", "dns")) return zones;
 
-  if (isFeatureEnabled("google", "dns") && gcpLbConfigs) {
-    const unique = (arr: (string | undefined)[]) =>
-      Array.from(new Set(arr.filter(Boolean))) as string[];
-
-    const googleSubdomains = unique(
-      gcpLbConfigs.filter((c) => c.build).map((c) => c.dnsConfig?.subdomain),
-    );
-
-    googleSubdomains.forEach((subdomain) => {
-      const zoneSafeName = subdomain.replace(/\./g, "-");
-      const zone = new DnsManagedZone(scope, `p-zone-gcp-${zoneSafeName}`, {
-        provider: googleProvider,
-        project: gcpLbConfigs[0].project,
-        name: resourceName(
-          gcpPublicZoneNames[subdomain],
-          "google",
-          "public-zone",
-          zoneSafeName,
-        ),
-        dnsName: subdomain.endsWith(".") ? subdomain : `${subdomain}.`,
-        visibility: "public",
-      });
-      publicZones[subdomain] = zone;
-      new TerraformOutput(scope, `gcp-ns-${zoneSafeName}`, {
-        value: zone.nameServers,
-      });
+  publicZoneDomains("google").forEach((domain) => {
+    const zoneSafeName = domain.replace(/\./g, "-");
+    const zone = new DnsManagedZone(scope, `p-zone-gcp-${zoneSafeName}`, {
+      provider: googleProvider,
+      project: PROJECT_NAME,
+      name: googlePublicZoneName(domain),
+      dnsName: domain.endsWith(".") ? domain : `${domain}.`,
+      visibility: "public",
     });
+    zones[domain] = zone;
+    new TerraformOutput(scope, `gcp-ns-${zoneSafeName}`, {
+      value: zone.nameServers,
+    });
+  });
+  return zones;
+}
 
-    output.publicZones = publicZones;
-  }
+/**
+ * Public DNS zones (feature: dns) of the backend stack: data sources that
+ * look up the zones created by the base stack by name.
+ */
+export function lookupGooglePublicZones(ctx: GoogleBuildContext): void {
+  const { scope, googleProvider, publicZones } = ctx;
+  if (!isFeatureEnabled("google", "dns")) return;
 
+  assertPublicZonesForLoadBalancers(
+    "google",
+    "config/google/cloudloadbalancing.ts",
+    gcpLbConfigs.filter((c) => c.build),
+    publicZoneDomains("google"),
+  );
+  publicZoneDomains("google").forEach((domain) => {
+    const zoneSafeName = domain.replace(/\./g, "-");
+    publicZones[domain] = new DataGoogleDnsManagedZone(scope, `p-zone-data-gcp-${zoneSafeName}`, {
+      provider: googleProvider,
+      project: PROJECT_NAME,
+      name: googlePublicZoneName(domain),
+    });
+  });
 }
