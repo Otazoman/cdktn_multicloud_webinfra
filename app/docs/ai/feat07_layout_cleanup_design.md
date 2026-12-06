@@ -272,3 +272,139 @@ app/
   - jest: 25 スイート・397 テスト（PR-b の前と同じ）。
   - 合成（base・backend・frontend、各 32 ケース）: base と frontend はベースラインと一致。backend は 32 ケース中 8 ケースのエラー文の `config/` が `src/config/` に変わっただけ（コミット 4）。
 - 途中の注意: `scripts/build-stage.sh` の `commonsettings.ts` の参照は、コミット 1 で見落とし、コミット 4 で直した（コミット 1〜3 の間は、hostZones の注記が出ない状態だった）。
+
+## 11. ファイル名の統一（方針案、2026-12-06）
+
+状態: 方針決定（2026-12-06）。PR-c2 の「要決定」は PR-c2 の着手時に確認する。調査は main e677bd7 時点（対象 245 ファイル）。
+
+### 11.1 現状（調査結果の要約）
+
+| 書き方 | 件数 | 主な例 |
+|---|---|---|
+| 小文字の続け書き | 203 | `staticsites.ts`, `awsalb.ts`, `commonsettings.ts` |
+| kebab-case | 19 | `postgres-parameters.ts`（3）, `frontend-aws.test.ts` などのテスト 10, `scripts/*.sh` 4, `scripts/dev/synth-matrix.ts` |
+| camelCase | 17 | `addressPlan.ts`, `nsgRules.ts`, `firewallRules.ts`, `vpnResources.ts`, `privateZoneResources.ts`, `publicZoneResources.ts`, `publicDnsDelegation.ts`, `publicZoneNames.ts`, `awsAzureVpn.ts` など 3, `enabledSites.ts`, `publicName.ts`, `branchPattern.ts`, `terraformDependency.ts`, `scripts/dev/synthMatrix.ts`, `addressPlan.test.ts` |
+| PascalCase | 3 | `BaseStack.ts`, `FrontendStack.ts`, `MultiCloudBackendStack.ts` |
+| snake_case | 2 | `devops_acr_config.ts`, `scripts/vm_init.sh` |
+
+- フォルダ名は `__tests__` と `src/stacks/base/publicZones/`（camelCase）以外、すべて小文字。
+- 書き方以外のばらつき: 同じ概念がクラウドごとに別の名前（LB: `alb.ts` / `applicationgateway.ts` / `cloudloadbalancing.ts`、frontend の `appgateways.ts` / `loadbalancers.ts`、監視: `monitoring.ts` / `azuremonitor.ts`、ネットワークのフォルダ: `vpc/` / `vnet/`）、CI/CD 設定の置き場所と名前が 5 通り、`*Resources.ts` の置き方、単数と複数の混在、`scripts/azure/cert-renew.sh` と `scripts/azure-cert-job-wait.sh` の置き方。
+- `scripts/dev/synth-matrix.ts`（CLI）と `scripts/dev/synthMatrix.ts`（テストと CLI が使う関数群）は別物で、名前だけが紛らわしい。
+- どこからも参照されないファイル: `src/constructs/iam/googleiam.ts`, `src/config/backend/aws/aurorards/postgres-parameters.ts`。
+
+### 11.2 決まり（案）
+
+利用者の決定（2026-12-06）: 今の多数派（小文字の続け書き）に揃える。
+
+| 対象 | 決まり | 例 |
+|---|---|---|
+| TypeScript のファイル（src/, __tests__/, scripts/dev/, app.ts） | 小文字の続け書き。区切り記号なし | `addressplan.ts`, `publicdnsdelegation.ts`, `postgresparameters.ts` |
+| テスト | `<対象>.test.ts`。対象のモジュール名か、確かめる場面の名前を小文字の続け書きで | `addressplan.test.ts`, `frontendaws.test.ts` |
+| フォルダ | 小文字の続け書き | `publiczones/` |
+| シェルスクリプト | kebab-case（決定 2026-12-06。シェルの慣例と読みやすさ） | `build-stage.sh`, `vm-init.sh` |
+| スタックのファイル | `<stack>stack.ts`。クラス名 `MultiCloudBackendStack` は `BackendStack` にそろえる（決定 2026-12-06。construct ID は `app.ts` の `"backend"` で決まるため合成は変わらない見込み。合成の一致で確かめる） | `basestack.ts`, `backendstack.ts`, `frontendstack.ts` |
+| 中身の名前（関数・変数・型・定数） | 変えない。関数・変数は lowerCamelCase、型・クラスは UpperCamelCase、定数は UPPER_SNAKE_CASE（今の書き方のまま） | — |
+| construct ID・Terraform のリソース名 | 変えない | — |
+| リポジトリ外のファイル（`state/<env>/*.json`） | 変えない（既存の state と互換性がなくなるため） | — |
+
+補足:
+- `addressPlan.ts` → `addressplan.ts` のように大文字と小文字だけが変わる名前は、大文字と小文字を区別しないファイルシステム（macOS、Windows）でも壊れないように、`git mv` を 2 段階（一時的な名前を経由）で行う。
+- 外部の規約: Angular のスタイルガイドは kebab-case を推奨している。Google の TypeScript スタイルガイドのファイル名の節は未確認（§8）。今回は利用者の決定どおり、このリポジトリの多数派に合わせる。
+
+### 11.3 進め方
+
+量が多いので、機械的な変更と、名前の意味を変える変更を分ける。
+
+**PR-c1: 書き方の統一（機械的、動きは変えない）**
+- 対象: §11.7 の表（TypeScript 33 ファイル、シェルスクリプト 1、フォルダ 1）。参照の書き換えは約 300 か所の見込み（import、jest.mock、文字列のパス、資料、コメント、メッセージ。実装時に実測）。
+- `synthMatrix.ts` と `synth-matrix.ts` の衝突: 関数群を `scripts/dev/synthmatrix.ts`、CLI を `scripts/dev/synthmatrixcli.ts` にする（決定 2026-12-06）。
+- 文字列のパスで読むファイル（DB のパラメータ 3 件、`scripts/vm_init.sh`、`scripts/azure/cert-renew.sh`、`azure-cert-job-wait.sh`）は、パスの文字列も直す。DB のパラメータは実行時の `require` なので、`__tests__/config/parameterfiles.test.ts` で読めることを確かめる。
+- コミット: (1) src のファイル名とスタックのクラス名、(2) テストと scripts/dev、(3) `vm_init.sh`、(4) 資料と AGENTS.md。
+
+**PR-c2: 名前の意味の統一（要決定の項目ごとに確認しながら）**
+- 同じ概念はクラウドが違っても同じファイル名にする（案）。
+  - LB の設定: `config/shared/<cloud>/loadbalancer.ts`（今の `alb.ts`, `applicationgateway.ts`, `cloudloadbalancing.ts`）。
+  - フロントエンドの共有の入口: `config/frontend/<cloud>/loadbalancers.ts`（今の `azure/appgateways.ts`）。
+  - 監視: `config/backend/<cloud>/monitoring.ts`（今の `azure/azuremonitor.ts`）。ログも同様に `logging.ts`（今の `aws/cloudwatchlogs.ts`, `google/cloudlogging.ts`）。
+  - ネットワークのフォルダ（要決定）: `network/` に統一するか、クラウドの呼び名（`vpc/`, `vnet/`）を残すか。
+- 単数と複数: 一覧を持つ設定ファイルは複数形（`staticsites.ts`, `subnets.ts`）、1 種類のリソースを作る部品（constructs）は単数形。この決まりに外れるものだけ直す。
+- CI/CD の設定をクラウドごとに `config/backend/<cloud>/cicd.ts` にそろえる（`aws/cicd/cicdsettings.ts`, `google/cicdsettings.ts`, `azure/devops_acr_config.ts`）。Azure の `config/shared/azure/cicd.ts` は providers が読むため shared に残す。
+- `config/backend/crosscloud.ts` の扱い（§10 の保留）: ここで決める。
+- `*Resources.ts`（`vpnresources.ts` など）は、対応するフォルダの入口として置き場所と名前をそろえる（要決定: フォルダの中に入れるか、今の位置で名前だけ直すか）。
+- `scripts/azure-cert-job-wait.sh` を `scripts/azure/` に入れる。
+- 使われていないファイル（`googleiam.ts`, aurorards の `postgres-parameters.ts`）は削除するか確認する（削除は承認が要る）。
+
+### 11.4 検証
+
+- 各コミットで `tsc --noEmit`、jest 全件（件数が減らないこと）。
+- base・backend・frontend の合成が main と byte 一致。変わってよいのは、エラーや警告のメッセージ、コメントの中のパスだけ（変わった場合は理由を記録）。埋め込まれるスクリプトは中身で決まるので、ファイル名を変えても合成は変わらない見込み。
+- スタックのクラス名を変える場合は、合成が一致することで確かめる。
+- 資料に古い名前が残っていないことを grep で確かめる（設計メモの経緯の記述は残す）。
+
+### 11.5 利用者への影響
+
+- 手で編集する設定ファイルのうち、`addressPlan.ts`, `nsgRules.ts`, `firewallRules.ts`, `postgres-parameters.ts`（PR-c1）と、LB・監視・CI/CD の設定（PR-c2）の名前が変わる。`git pull` の前に手元の変更を退避して破棄し、最新のファイルを使う（利用者の方針）。
+- 資料の参照（約 750 か所）は PR の中で直す。
+
+### 11.6 要決定の一覧（PR-c2 の着手時に確認）
+
+1. ネットワークのフォルダ名（`network/` に統一するか、`vpc/` と `vnet/` を残すか）。
+2. `*Resources.ts` の置き方（フォルダの中に入れるか、今の位置で名前だけ直すか）。
+3. `config/backend/crosscloud.ts` の扱い。
+4. 使われていないファイル（`googleiam.ts`、aurorards の `postgres-parameters.ts`）を削除するか。
+
+決定済み（2026-12-06）: シェルスクリプトは kebab-case、スタックは `<stack>stack.ts` とクラス名 `BackendStack`、`synthmatrix.ts` と `synthmatrixcli.ts`。
+
+### 11.7 作業一覧
+
+#### PR-c1: 書き方の統一
+
+| # | 種類 | 今の名前 | 新しい名前 | 備考 |
+|---|---|---|---|---|
+| 1 | スタック | `src/stacks/base/BaseStack.ts` | `src/stacks/base/basestack.ts` | |
+| 2 | スタック | `src/stacks/backend/MultiCloudBackendStack.ts` | `src/stacks/backend/backendstack.ts` | クラス名も `BackendStack` に |
+| 3 | スタック | `src/stacks/frontend/FrontendStack.ts` | `src/stacks/frontend/frontendstack.ts` | |
+| 4 | フォルダ | `src/stacks/base/publicZones/` | `src/stacks/base/publiczones/` | 大文字と小文字だけの変更（2 段階の `git mv`） |
+| 5 | 組み立て | `src/stacks/base/publicZoneResources.ts` | `src/stacks/base/publiczoneresources.ts` | PR-c2 で置き方を再検討 |
+| 6 | 組み立て | `src/stacks/backend/vpnResources.ts` | `src/stacks/backend/vpnresources.ts` | 同上 |
+| 7 | 組み立て | `src/stacks/backend/privateZoneResources.ts` | `src/stacks/backend/privatezoneresources.ts` | 同上 |
+| 8〜10 | 組み立て | `src/stacks/backend/vpn/{awsAzureVpn,awsGoogleVpn,googleAzureVpn}.ts` | `awsazurevpn.ts`, `awsgooglevpn.ts`, `googleazurevpn.ts` | |
+| 11 | 組み立て | `src/stacks/frontend/enabledSites.ts` | `src/stacks/frontend/enabledsites.ts` | |
+| 12 | 組み立て | `src/stacks/frontend/publicName.ts` | `src/stacks/frontend/publicname.ts` | |
+| 13 | 共有 | `src/shared/publicDnsDelegation.ts` | `src/shared/publicdnsdelegation.ts` | |
+| 14 | 共有 | `src/shared/publicZoneNames.ts` | `src/shared/publiczonenames.ts` | |
+| 15 | 補助 | `src/utils/branchPattern.ts` | `src/utils/branchpattern.ts` | |
+| 16 | 補助 | `src/utils/terraformDependency.ts` | `src/utils/terraformdependency.ts` | |
+| 17 | 設定（利用者が編集） | `src/config/backend/vpn/addressPlan.ts` | `src/config/backend/vpn/addressplan.ts` | |
+| 18 | 設定（利用者が編集） | `src/config/backend/azure/vnet/nsgRules.ts` | `src/config/backend/azure/vnet/nsgrules.ts` | |
+| 19 | 設定（利用者が編集） | `src/config/backend/google/vpc/firewallRules.ts` | `src/config/backend/google/vpc/firewallrules.ts` | |
+| 20〜22 | DB のパラメータ（利用者が編集） | `src/config/backend/{aws/aurorards,azure/azuredatabase,google/cloudsql}/postgres-parameters.ts` | `postgresparameters.ts` | 文字列のパスも直す。aurorards の分は使われていない（PR-c2 で削除を確認） |
+| 23 | DB のパラメータ | `src/config/backend/aws/aurorards/aurora-postgres-cluster-parameters.ts` | `aurorapostgresclusterparameters.ts` | 文字列のパスも直す |
+| 24 | 開発用 | `scripts/dev/synthMatrix.ts` | `scripts/dev/synthmatrix.ts` | 関数群 |
+| 25 | 開発用 | `scripts/dev/synth-matrix.ts` | `scripts/dev/synthmatrixcli.ts` | CLI。README の実行手順も直す |
+| 26 | テスト | `__tests__/backend/addressPlan.test.ts` | `addressplan.test.ts` | |
+| 27 | テスト | `__tests__/backend/backend-access.test.ts` | `backendaccess.test.ts` | |
+| 28 | テスト | `__tests__/config/parameter-files.test.ts` | `parameterfiles.test.ts` | |
+| 29〜34 | テスト | `__tests__/frontend/frontend-{aws,azure,examples,google,publicname,switch}.test.ts` | `frontend{aws,azure,examples,google,publicname,switch}.test.ts` | |
+| 35 | テスト | `__tests__/regression/synth-matrix.test.ts` | `synthmatrix.test.ts` | |
+| 36 | テスト | `__tests__/shared/construct-ids.test.ts` | `constructids.test.ts` | |
+| 37 | シェル | `scripts/vm_init.sh` | `scripts/vm-init.sh` | 3 クラウドの VM の設定の文字列のパスも直す |
+| 38 | 資料 | AGENTS.md、README、docs/**（日本語版も） | — | 古い名前が残っていないことを grep で確認 |
+
+変えないもの: 小文字の続け書きのファイル（203）、kebab-case のシェルスクリプト（`build-stage.sh`, `before-destroy.sh`, `azure-cert-job-wait.sh`, `azure/cert-renew.sh`）、`app.ts`, `setup.js`, `jest.config.js`、`state/` の JSON。
+
+#### PR-c2: 名前の意味の統一
+
+| # | 項目 | 今 | 案 | 決定 |
+|---|---|---|---|---|
+| 1 | LB の設定 | `config/shared/aws/alb.ts`, `azure/applicationgateway.ts`, `google/cloudloadbalancing.ts` | `config/shared/<cloud>/loadbalancer.ts` | 着手時 |
+| 2 | フロントエンドの共有の入口 | `config/frontend/azure/appgateways.ts`, `google/loadbalancers.ts` | `config/frontend/<cloud>/loadbalancers.ts` | 着手時 |
+| 3 | 監視 | `config/backend/azure/azuremonitor.ts`（他は `monitoring.ts`） | `monitoring.ts` | 着手時 |
+| 4 | ログ | `config/backend/aws/cloudwatchlogs.ts`, `google/cloudlogging.ts` | `logging.ts` | 着手時 |
+| 5 | ネットワークのフォルダ | `vpc/`（AWS, Google）, `vnet/`（Azure） | `network/` か今のまま | 要決定 |
+| 6 | CI/CD の設定 | `aws/cicd/cicdsettings.ts`, `google/cicdsettings.ts`, `azure/devops_acr_config.ts` | `config/backend/<cloud>/cicd.ts`（`config/shared/azure/cicd.ts` は残す） | 着手時 |
+| 7 | 単数と複数 | 混在 | 一覧を持つ設定は複数形、部品は単数形。外れるものだけ直す | 着手時 |
+| 8 | `*resources.ts` | `stacks/base/publiczoneresources.ts` など 3 | フォルダの中に入れるか、名前だけ直すか | 要決定 |
+| 9 | `crosscloud.ts` | 再エクスポートだけ | 入口として中身を持たせるか、なくすか | 要決定 |
+| 10 | スクリプトの置き場所 | `scripts/azure-cert-job-wait.sh` | `scripts/azure/cert-job-wait.sh` | 着手時 |
+| 11 | 使われていないファイル | `constructs/iam/googleiam.ts`, aurorards の `postgresparameters.ts` | 削除 | 要決定（削除は承認が要る） |
