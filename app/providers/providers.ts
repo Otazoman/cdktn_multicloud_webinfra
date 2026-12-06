@@ -10,7 +10,7 @@ import { azureDevOpsConfig } from "../config/shared/azure/cicd";
 import { accounts } from "../config/commonsettings";
 import { currentEnv } from "../config/environment";
 import { isCloudEnabled } from "../config/features";
-import { parentDnsSettings } from "../config/base/parentdns";
+import { parentDnsSettings } from "../loaders/parentdns";
 import {
   LOCATION as GOOGLE_REGION,
   PROJECT_NAME as GOOGLE_PROJECT,

@@ -13,7 +13,7 @@
 //   monitoring.ts, config/backend/azure/azuremonitor.ts)
 // ---------------------------------------------------------------------------
 
-import { buildStage } from "../buildstage";
+import type { BuildStage } from "../buildstage";
 import type { CloudId } from "../commonsettings";
 
 const GIB = 1024 * 1024 * 1024;
@@ -41,7 +41,7 @@ export const replicationMonitoringConfig = {
      * Build stage 3 (after CI/CD has deployed the API), like the journal
      * pruning job (config/shared/apicontainer.ts journalPrune.enabled)
      */
-    enabled: buildStage() >= 3,
+    enabled: (stage: BuildStage): boolean => stage >= 3,
     /** Every 5 minutes, per cloud, each cloud's own syntax */
     schedules: {
       /** EventBridge Scheduler, in timeZone */

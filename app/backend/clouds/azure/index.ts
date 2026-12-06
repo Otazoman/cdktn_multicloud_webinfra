@@ -34,7 +34,7 @@ import {
   azureVpnparams,
 } from "../../../config/backend/azure/azuresettings";
 import * as commonSettings from "../../../config/commonsettings";
-import { buildStage } from "../../../config/buildstage";
+import { buildStage } from "../../../loaders/buildstage";
 import { isCloudConnected } from "../../../config/connections";
 import { isCloudEnabled, isFeatureEnabled } from "../../../config/features";
 import { AzureMonitorResources } from "../../../constructs/observability/azuremonitor";

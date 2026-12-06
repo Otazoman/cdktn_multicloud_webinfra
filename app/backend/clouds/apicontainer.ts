@@ -1,7 +1,7 @@
 import { Lazy, TerraformOutput, TerraformStack } from "cdktn";
 import { Construct } from "constructs";
 import { apiContainerConfig } from "../../config/shared/apicontainer";
-import { buildStage } from "../../config/buildstage";
+import { buildStage, recordedAzureDbPrivateIp } from "../../loaders/buildstage";
 import * as settings from "../../config/commonsettings";
 import { CloudId } from "../../config/commonsettings";
 import { isCloudConnected } from "../../config/connections";
@@ -24,6 +24,10 @@ const localDbHostsByStack = new WeakMap<TerraformStack, Partial<Record<CloudId, 
 
 const AZURE_IP_UNSET = "azure-db-ip-not-recorded";
 
+/** The Azure database's private IP: AZURE_DB_PRIVATE_IP, else the one recorded with the build stage */
+const azureDbPrivateIp = (): string | undefined =>
+  apiContainerConfig.database.azurePrivateIp ?? recordedAzureDbPrivateIp();
+
 /**
  * Address of a peer's database for the other clouds' APIs (DB_<NODE>_HOST)
  * and for the database scripts: its private DNS name (hostZones), or without
@@ -37,8 +41,9 @@ function peerDbHost(stack: TerraformStack, peer: CloudId): string {
     return database.privateDnsNames[peer];
   }
   if (peer === "azure") {
-    if (database.azurePrivateIp) {
-      return database.azurePrivateIp;
+    const azureIp = azureDbPrivateIp();
+    if (azureIp) {
+      return azureIp;
     }
     if (buildStage() >= 2) {
       throw new Error(
@@ -83,7 +88,7 @@ function clusterSetupHostsOutput(stack: TerraformStack, nodes: CloudId[]): void 
           .map((node) => {
             const host =
               node === "azure"
-                ? (apiContainerConfig.database.azurePrivateIp ?? AZURE_IP_UNSET)
+                ? (azureDbPrivateIp() ?? AZURE_IP_UNSET)
                 : (localDbHostsByStack.get(stack)?.[node] ?? "unknown");
             return `NODE_${node.toUpperCase()}_HOST=${host}`;
           })

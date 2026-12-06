@@ -10,23 +10,40 @@ const resourcesOf = (synth: any, type: string): Record<string, any> =>
 
 const allFeaturesOn = (FEATURE_SETS.allOn.clouds as any).aws;
 
+/**
+ * The build-stage settings of a test, as booleans. The config reads them as
+ * functions of the build stage; the tests set them directly.
+ */
+interface ApiFlags {
+  topology?: "cluster" | "independent";
+  azureSecretReady?: boolean;
+  readinessProbe?: boolean;
+  journalPrune?: { enabled?: boolean };
+}
+
+const stageFlag = (on: boolean) => (): boolean => on;
+
 /** Synthesizes every cloud and feature with the given API flags. */
 const synthWith = (
-  flags: Partial<typeof apiContainerConfig> = {},
+  flags: ApiFlags = {},
   overrides: Record<string, unknown> = FEATURE_SETS.allOn,
 ) => {
   const original = { ...apiContainerConfig };
+  const { azureSecretReady, readinessProbe, journalPrune, ...rest } = flags;
   // The tests start from a cluster before the first API deployment (the
   // flags of DEPLOY_ENV may differ) unless they set the values
   Object.assign(
     apiContainerConfig,
     {
       topology: "cluster",
-      azureSecretReady: false,
-      readinessProbe: false,
-      journalPrune: { ...apiContainerConfig.journalPrune, enabled: false },
+      azureSecretReady: stageFlag(azureSecretReady ?? false),
+      readinessProbe: stageFlag(readinessProbe ?? false),
+      journalPrune: {
+        ...apiContainerConfig.journalPrune,
+        enabled: stageFlag(journalPrune?.enabled ?? false),
+      },
     },
-    flags,
+    rest,
   );
   // Services that are not CI/CD deploy targets, to check that only the API
   // changes (the configuration has only the API services)
@@ -228,9 +245,7 @@ describe("API container (config/shared/apicontainer.ts)", () => {
   });
 
   describe("journalPrune", () => {
-    const enabled = () => ({
-      journalPrune: { ...apiContainerConfig.journalPrune, enabled: true },
-    });
+    const enabled = () => ({ journalPrune: { enabled: true } });
 
     test("Azure needs azureSecretReady", () => {
       expect(() => synthWith(enabled())).toThrow("azureSecretReady");
@@ -313,12 +328,12 @@ describe("API container (config/shared/apicontainer.ts)", () => {
     });
 
     test("Azure needs azureSecretReady", () => {
-      replicationMonitoringConfig.job.enabled = true;
+      replicationMonitoringConfig.job.enabled = () => true;
       expect(() => synthWith({ azureSecretReady: false })).toThrow("replication check job");
     });
 
     test("not created while the job is disabled (build stage 1 and 2)", () => {
-      replicationMonitoringConfig.job.enabled = false;
+      replicationMonitoringConfig.job.enabled = () => false;
       const synth = synthWith({ azureSecretReady: true });
       const jobs = JSON.stringify([
         resourcesOf(synth, "azurerm_container_app_job"),
@@ -331,7 +346,7 @@ describe("API container (config/shared/apicontainer.ts)", () => {
     describe("enabled", () => {
       let synth: any;
       beforeAll(() => {
-        replicationMonitoringConfig.job.enabled = true;
+        replicationMonitoringConfig.job.enabled = () => true;
         synth = synthWith({ azureSecretReady: true });
       });
       afterAll(() => {

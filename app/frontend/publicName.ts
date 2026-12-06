@@ -24,7 +24,8 @@ import {
   FrontendSiteSettings,
   frontendSiteConfigs,
 } from "../config/frontend/sites";
-import { PARENT_NS_TTL, parentDnsFile, parentDnsSettings } from "../config/base/parentdns";
+import { PARENT_NS_TTL } from "../config/base/parentdns";
+import { parentDnsFile, parentDnsSettings } from "../loaders/parentdns";
 import { createAwsRoute53HealthCheck } from "../constructs/observability/awshealthcheck";
 import { createAwsNsDelegation } from "../constructs/dns/delegation/awsnsdelegation";
 import { Providers } from "../providers/providers";

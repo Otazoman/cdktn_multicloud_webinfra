@@ -7,6 +7,7 @@ import { ServiceAccount } from "@cdktn/provider-google/lib/service-account";
 import { DnsRecordSet } from "@cdktn/provider-google/lib/dns-record-set";
 import { SecretManagerSecretIamMember } from "@cdktn/provider-google/lib/secret-manager-secret-iam-member";
 import { apiContainerConfig } from "../../../config/shared/apicontainer";
+import { buildStage } from "../../../loaders/buildstage";
 import {
   API_LIVENESS_PATH,
   API_READINESS_PATH,
@@ -167,7 +168,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
               secret: secret.secretId,
             }));
           }
-          const probes = api && apiContainerConfig.readinessProbe;
+          const probes = api && apiContainerConfig.readinessProbe(buildStage());
 
           const res = createGoogleCloudRunResources(scope, googleProvider, {
             ...config,
@@ -201,7 +202,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
           // Journal pruning job (config/shared/apicontainer.ts journalPrune): the
           // API's image (read from the deployed service; CI/CD updates the
           // job afterwards), settings and network, started by Cloud Scheduler.
-          if (api && apiContainerConfig.journalPrune.enabled) {
+          if (api && apiContainerConfig.journalPrune.enabled(buildStage())) {
             const prune = apiContainerConfig.journalPrune;
             const jobName = resourceName(prune.names.google, "google", "journal-prune");
             const deployed = new DataGoogleCloudRunV2Service(
@@ -304,7 +305,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
           // Replication check job (config/backend/replicationmonitoring.ts): the same
           // shape as the journal pruning job, with its own command, schedule
           // and invoker service account.
-          if (api && replicationMonitoringConfig.job.enabled) {
+          if (api && replicationMonitoringConfig.job.enabled(buildStage())) {
             const check = replicationMonitoringConfig.job;
             const jobName = resourceName(check.names.google, "google", "replication-check");
             const deployed = new DataGoogleCloudRunV2Service(

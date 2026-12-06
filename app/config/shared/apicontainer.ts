@@ -8,12 +8,12 @@
 // (application repository: README "Environment variables").
 // ---------------------------------------------------------------------------
 
-import { buildStage, recordedAzureDbPrivateIp } from "../buildstage";
+import type { BuildStage } from "../buildstage";
 import type { CloudId } from "../commonsettings";
 import { byEnv } from "../environment";
 
-// The three settings that follow the first deployment (config/buildstage.ts)
-const stage = buildStage();
+// The settings that follow the first deployment are functions of the build
+// stage (config/buildstage.ts), called with buildStage() at the use site
 
 export const apiContainerConfig = {
   /**
@@ -59,9 +59,10 @@ export const apiContainerConfig = {
      * --azure-db-ip <ip>; docs/operations.md, "Build an environment").
      * Required from build stage 2. Record it again if the address changes
      * (e.g. after a high availability failover). AZURE_DB_PRIVATE_IP in the
-     * environment overrides it.
+     * environment overrides it. Only the environment value is set here: the
+     * recorded one is read at the use site (backend/clouds/apicontainer.ts).
      */
-    azurePrivateIp: process.env.AZURE_DB_PRIVATE_IP?.trim() || recordedAzureDbPrivateIp(),
+    azurePrivateIp: process.env.AZURE_DB_PRIVATE_IP?.trim() || undefined,
   },
   /**
    * Secret holding the app_api password (key in config/backend/<cloud>/secrets.ts).
@@ -75,14 +76,14 @@ export const apiContainerConfig = {
    * the secret is created from the Azure VM after the vault (FEAT-01 §7):
    * build stage 2 and later (npm run build-stage -- 2 after the secrets).
    */
-  azureSecretReady: stage >= 2,
+  azureSecretReady: (stage: BuildStage): boolean => stage >= 2,
   /**
    * Use /readyz as the readiness check (ALB target groups, Cloud Run startup
    * probe, Container Apps readiness probe) and /healthz as liveness. The
    * placeholder images answer only "/": build stage 3 (npm run build-stage
    * -- 3 after the API image has been deployed by CI/CD).
    */
-  readinessProbe: stage >= 3,
+  readinessProbe: (stage: BuildStage): boolean => stage >= 3,
   /**
    * Scheduled job that deletes old write-journal rows (application
    * src/prune.ts: `node dist/prune.js`). Created on every cloud with a
@@ -96,7 +97,7 @@ export const apiContainerConfig = {
      * image (CI/CD updates it afterwards); AWS runs the latest revision of
      * the API's task definition. Azure also needs azureSecretReady.
      */
-    enabled: stage >= 3,
+    enabled: (stage: BuildStage): boolean => stage >= 3,
     /** JOURNAL_RETENTION_DAYS: how long writes and idempotency keys are kept */
     retentionDays: 30,
     /** Daily, at different times per cloud (each cloud's own syntax) */

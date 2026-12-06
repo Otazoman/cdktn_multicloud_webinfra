@@ -5,7 +5,7 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { buildStage, recordedAzureDbPrivateIp } from "../config/buildstage";
+import { buildStage, recordedAzureDbPrivateIp } from "../loaders/buildstage";
 
 const originalStage = process.env.BUILD_STAGE;
 const originalCwd = process.cwd();
@@ -63,11 +63,12 @@ test.each([
   jest.isolateModules(() => {
     const { apiContainerConfig } = require("../config/shared/apicontainer");
     const { replicationMonitoringConfig } = require("../config/backend/replicationmonitoring");
+    const stage = buildStage();
     expect({
-      azureSecretReady: apiContainerConfig.azureSecretReady,
-      readinessProbe: apiContainerConfig.readinessProbe,
-      journalPrune: apiContainerConfig.journalPrune.enabled,
-      replicationCheck: replicationMonitoringConfig.job.enabled,
+      azureSecretReady: apiContainerConfig.azureSecretReady(stage),
+      readinessProbe: apiContainerConfig.readinessProbe(stage),
+      journalPrune: apiContainerConfig.journalPrune.enabled(stage),
+      replicationCheck: replicationMonitoringConfig.job.enabled(stage),
     }).toEqual(expected);
   });
 });

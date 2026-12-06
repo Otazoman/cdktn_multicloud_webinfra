@@ -12,6 +12,7 @@ import {
   azureAppGwConfigs,
 } from "../../../config/backend/azure/azuresettings";
 import { apiContainerConfig } from "../../../config/shared/apicontainer";
+import { buildStage } from "../../../loaders/buildstage";
 import { AzureAppGwSettings } from "../../../config/shared/azure/applicationgateway";
 import { azureCertRenewalConfig } from "../../../config/shared/azure/certrenewal";
 import { subnets as azureSubnetConfigs } from "../../../config/backend/azure/vnet/subnets";
@@ -131,7 +132,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             | undefined;
           let secretEnv: { name: string; secretName: string }[] | undefined;
           let secretRoles: RoleAssignment[] = [];
-          if (api && apiContainerConfig.azureSecretReady) {
+          if (api && apiContainerConfig.azureSecretReady(buildStage())) {
             if (!ctx.keyVault) {
               throw new Error(
                 `Container App "${config.name}" (API): the Key Vault (dbs feature) is required ` +
@@ -161,7 +162,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             secretEnv = api.passwordVariables.map((name) => ({ name, secretName }));
             secretRoles = reader.roleAssignments;
           }
-          const probes = api && apiContainerConfig.readinessProbe;
+          const probes = api && apiContainerConfig.readinessProbe(buildStage());
 
           const aca = createAzureContainerAppResources(
             scope,
@@ -218,7 +219,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
           // API's image (read from the deployed app; CI/CD updates the job
           // afterwards), settings, registry and secret, in the same
           // environment (VNet).
-          if (api && apiContainerConfig.journalPrune.enabled) {
+          if (api && apiContainerConfig.journalPrune.enabled(buildStage())) {
             if (!keyVaultSecrets || !secretEnv) {
               throw new Error(
                 `Container App "${config.name}": the journal pruning job needs the database password ` +
@@ -291,7 +292,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
 
           // Replication check job (config/backend/replicationmonitoring.ts): the same
           // shape as the journal pruning job, with its own command and schedule
-          if (api && replicationMonitoringConfig.job.enabled) {
+          if (api && replicationMonitoringConfig.job.enabled(buildStage())) {
             if (!keyVaultSecrets || !secretEnv) {
               throw new Error(
                 `Container App "${config.name}": the replication check job needs the database password ` +
