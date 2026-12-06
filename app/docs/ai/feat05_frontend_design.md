@@ -326,6 +326,11 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 | スタック間の値の受け渡し（2026-12-05） | 直接受け渡さず、各クラウドの `PUBLIC_DOMAIN` のゾーンを名前で検索する（データソース）。スタック同士がつながらず、フロントエンドだけでも作れる（§8） |
 | 証明書の自動更新と監視（2026-12-05） | AWS（ACM）・Google はクラウドが自動更新。Azure はバックエンドの更新ジョブを使い回し、フロントエンド専用の軽量な Container Apps 環境（従量課金、VNet なし）で動かす。監視は AWS の `DaysToExpiry`（30 日を切ったらアラーム）、Google は外形監視の残り日数、Azure は更新ジョブの失敗ログ（§6・§7） |
 | フロントエンドのリポジトリ名（保留） | フロントエンドの CI/CD の形が見えてから決める（§12） |
+| Azure の Application Gateway の配置（2026-12-06） | 同じ App Gateway 用サブネットに複数の Application Gateway を置ける（v2 系のみ。Basic と Standard_v2 は混在可、v1 は不可）。ゲートウェイごとのリソース名の衝突は synth で止める。Basic を同一サブネットに複数置けることは dev で確認する（§12） |
+| Azure の HTTP(80) リスナー（2026-12-06） | リダイレクト用のリスナーはサイトごとに 1 つ（現状維持）。理由: App Gateway のリダイレクトは転送先のリスナーが転送元の全ホスト名を持つ必要があり、サイトごとの HTTPS リスナー（ホスト名ごとの証明書）と両立しない。Basic 1 台に証明書付きで 2 サイトまで。増える場合は Gateway を追加するか、設定で Standard_v2 にする（§12） |
+| Azure の権限（2026-12-06） | Gateway の ID に Key Vault Secrets User、更新ジョブの ID に DNS Zone Contributor と Key Vault Certificates Officer、cdktn の ID に Key Vault Secrets Officer（承認済み） |
+| Azure の CI/CD（2026-12-06） | フロントエンドは GitHub Actions に決定（PR6。設計は保留中。§12） |
+| バックエンドの ACM 証明書の検証名（PR5 方針、2026-12-06） | バックエンド ALB の ACM 証明書で、2 つ目以降の名前（SAN）の検証レコードが作られない既存の不具合を PR5 で直す。全名前の検証レコードを作る（バックエンドの synth も変わる）（§15.4） |
 
 ## 12. 未決・相談事項
 
@@ -341,6 +346,8 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 - 本番の親ゾーンへの書き込み権限（§5.4）。本番は構成が変わる可能性があるため、今は検討しない。
 - 既存ゾーンを使う形（本番のルートドメインなど）（§5.3）。本番の構成を決めるときに検討する。
 - フロントエンドのリポジトリの名前。フロントエンドの CI/CD の形が見えてから決める。
+- Blob 静的 Web サイトのエンドポイントは匿名で読める（PR4 の制限。2026-12-06）。閉じる案（App Gateway のサブネットにサービスエンドポイントを置き、ストレージのファイアウォールを既定拒否にする）は、cdktn の実行元が固定 IP でないため今は採用しない。PR6（GitHub Actions。アップロード時だけ実行環境の IP を一時許可）で実行場所が決まった後に、設定で切り替えられる形で再検討する。cdktn がデータプレーンを通る必要があるかを dev で確認する。
+- Basic を同一サブネットに複数置けることは dev で確認する（§11）。
 
 ## 13. 構築で確かめること
 

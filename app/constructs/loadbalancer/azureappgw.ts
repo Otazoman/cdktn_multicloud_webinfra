@@ -33,6 +33,11 @@ export interface AzureAppGwListenerConfig {
   defaultBackendName?: string;
   sslCertificateName?: string;
   redirectToListener?: string;
+  /**
+   * Host names the listener accepts (multi-site listeners, Host header).
+   * Default: every host name
+   */
+  hostNames?: string[];
 }
 
 /**
@@ -40,14 +45,24 @@ export interface AzureAppGwListenerConfig {
  */
 export interface AzureAppGwBackendConfig {
   name: string;
-  /** Sub-resource names. Default: <project>-azure-appgw-<pool|setting>-<backend> */
-  names?: { pool?: string; setting?: string };
+  /** Sub-resource names. Default: <project>-azure-appgw-<pool|setting|probe>-<backend> */
+  names?: { pool?: string; setting?: string; probe?: string };
   port: number;
   protocol: "Http" | "Https";
   requestTimeout: number;
   hostName?: string;
   targetFqdns?: string[];
   pickHostNameFromBackendAddress?: boolean;
+  /**
+   * Health probe of the backend (default: none). Its host is `hostName`
+   * (pickHostNameFromBackendHttpSettings is false), so `hostName` is required.
+   */
+  probe?: {
+    path: string;
+    interval: number;
+    timeout: number;
+    unhealthyThreshold: number;
+  };
 }
 
 /**
@@ -99,8 +114,9 @@ export interface AzureAppGwConfig {
   build: boolean;
   useAutoscale: boolean;
   sku: {
-    name: "Standard_v2" | "WAF_v2";
-    tier: "Standard_v2" | "WAF_v2";
+    /** Basic: v2-based preview SKU with a fixed capacity (no autoscale, no WAF) */
+    name: "Standard_v2" | "WAF_v2" | "Basic";
+    tier: "Standard_v2" | "WAF_v2" | "Basic";
     capacity?: number;
     minCapacity?: number;
     maxCapacity?: number;
@@ -226,9 +242,9 @@ export function createAzureAppGwResources(
       },
     ],
 
-    frontendPort: config.listeners.map((l) => ({
-      name: names.frontendPort(l.port),
-      port: l.port,
+    frontendPort: uniqueListenerPorts(config.listeners).map((port) => ({
+      name: names.frontendPort(port),
+      port,
     })),
 
     frontendIpConfiguration: [
@@ -252,9 +268,32 @@ export function createAzureAppGwResources(
       hostName: be.pickHostNameFromBackendAddress
         ? undefined
         : be.hostName ?? publicIp.ipAddress,
+      probeName: be.probe ? names.probe(be.name) : undefined,
       pickHostNameFromBackendAddress:
         be.pickHostNameFromBackendAddress ?? false,
     })),
+
+    probe: config.backends.some((be) => be.probe)
+      ? config.backends
+          .filter((be) => be.probe)
+          .map((be) => {
+            if (!be.hostName) {
+              throw new Error(
+                `Application Gateway "${config.name}": backend "${be.name}" has a probe, which needs hostName`,
+              );
+            }
+            return {
+              name: names.probe(be.name),
+              protocol: be.protocol,
+              host: be.hostName,
+              path: be.probe!.path,
+              interval: be.probe!.interval,
+              timeout: be.probe!.timeout,
+              unhealthyThreshold: be.probe!.unhealthyThreshold,
+              pickHostNameFromBackendHttpSettings: false,
+            };
+          })
+      : undefined,
 
     //  SSL Certificates
     sslCertificate: config.sslCertificates?.map((cert) => {
@@ -286,6 +325,7 @@ export function createAzureAppGwResources(
       protocol: l.protocol,
       sslCertificateName:
         l.protocol === "Https" ? l.sslCertificateName : undefined,
+      hostNames: l.hostNames,
     })),
 
     // Redirect Configurations
@@ -387,5 +427,11 @@ function appGwNames(config: AzureAppGwConfig) {
     pool: (key: string) => name(backendOf(key)?.names?.pool, "pool", key),
     setting: (key: string) =>
       name(backendOf(key)?.names?.setting, "setting", key),
+    probe: (key: string) => name(backendOf(key)?.names?.probe, "probe", key),
   };
+}
+
+/** Port numbers of the listeners, once each (listeners on one port share a frontend port) */
+function uniqueListenerPorts(listeners: AzureAppGwListenerConfig[]): number[] {
+  return [...new Set(listeners.map((l) => l.port))];
 }

@@ -60,6 +60,22 @@ Notes on the Google static sites (`config/frontend/google/`):
   can finish before the certificate is active, and HTTPS then fails until it is.
   The issuance time has not been measured yet.
 
+Notes on the Azure static sites (`config/frontend/azure/`):
+
+- The resource group of the frontend must exist before the first deploy. cdktn does not
+  create it: `az group create --name rg_multicloud --location "Japan East"` (the name is
+  `frontendAzureNetworkConfig.resourceGroupName` in `config/frontend/azure/network.ts`).
+- The Basic SKU is a preview: register the feature once per subscription and wait until
+  it shows `Registered`, then register the provider:
+  `az feature register --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku`,
+  `az feature show --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku --query properties.state`,
+  `az provider register --namespace Microsoft.Network`.
+- A storage account is deleted with its content. Keep a copy of the site elsewhere before
+  `cdktn destroy` if the content must be kept.
+- The Key Vault of the frontend (Let's Encrypt only) is reachable from the internet with RBAC
+  only. Its certificates are renewed by the renewal job of the frontend's Container Apps
+  environment; a failed job is visible in the job's execution list (`az containerapp job execution list`).
+
 In the text, `cdktn deploy`, `cdktn diff` and `cdktn destroy` without stack
 names mean the commands above. To run one stack alone, add
 `--ignore-missing-stack-dependencies`, e.g.
