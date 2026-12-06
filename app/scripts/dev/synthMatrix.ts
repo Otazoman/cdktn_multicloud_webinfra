@@ -78,10 +78,11 @@ export function buildMatrixCases(
 }
 
 /**
- * The stacks of the app: `base` (public DNS zones, stacks/BaseStack.ts) and
- * `backend` (everything else, stacks/MultiCloudBackendStack.ts).
+ * The stacks of the app: `base` (public DNS zones, stacks/BaseStack.ts),
+ * `backend` (everything else, stacks/MultiCloudBackendStack.ts) and
+ * `frontend` (static sites, stacks/FrontendStack.ts).
  */
-export type StackName = "base" | "backend";
+export type StackName = "base" | "backend" | "frontend";
 
 /**
  * Synthesizes one stack of the app for one case and returns the parsed JSON.
@@ -97,6 +98,7 @@ export function synthCase(
   const { MultiCloudBackendStack } = require(
     path.join(APP_DIR, "stacks/MultiCloudBackendStack"),
   );
+  const { FrontendStack } = require(path.join(APP_DIR, "stacks/FrontendStack"));
 
   const original = { ...settings };
   const { log, warn } = console;
@@ -109,7 +111,9 @@ export function synthCase(
     const target =
       stack === "base"
         ? new BaseStack(app, "base")
-        : new MultiCloudBackendStack(app, "backend");
+        : stack === "frontend"
+          ? new FrontendStack(app, "frontend")
+          : new MultiCloudBackendStack(app, "backend");
     return JSON.parse(Testing.synth(target));
   } finally {
     console.log = log;

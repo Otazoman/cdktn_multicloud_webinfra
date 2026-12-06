@@ -7,6 +7,7 @@
 | ドキュメント | 対象 |
 |---|---|
 | [common.ja.md](common.ja.md) | 環境、アカウント、機能の切り替え、VPN の接続、命名、アドレスの割り当て、認証情報と秘密の値（`.env.<環境名>`） |
+| [frontend.ja.md](frontend.ja.md) | `config/frontend/`（フロントエンドのサイト、AWS の静的サイト） |
 | [aws.ja.md](aws.ja.md) | `config/aws/` |
 | [google.ja.md](google.ja.md) | `config/google/` |
 | [azure.ja.md](azure.ja.md) | `config/azure/` |
