@@ -6,7 +6,7 @@ import { DataGoogleProject } from "@cdktn/provider-google/lib/data-google-projec
 import { ServiceAccount } from "@cdktn/provider-google/lib/service-account";
 import { DnsRecordSet } from "@cdktn/provider-google/lib/dns-record-set";
 import { SecretManagerSecretIamMember } from "@cdktn/provider-google/lib/secret-manager-secret-iam-member";
-import { apiContainerConfig } from "../../../config/shared/apicontainer";
+import { apiContainerConfig, replicationMonitoringConfig } from "../../../config/backend/crosscloud";
 import { buildStage } from "../../../loaders/buildstage";
 import {
   API_LIVENESS_PATH,
@@ -18,7 +18,6 @@ import {
   REPLICATION_CHECK_COMMAND,
   replicationCheckEnvironment,
 } from "../apicontainer";
-import { replicationMonitoringConfig } from "../../../config/backend/replicationmonitoring";
 import { resourceName, idPart } from "../../../utils/naming";
 import { Resource as NullResource } from "@cdktn/provider-null/lib/resource";
 

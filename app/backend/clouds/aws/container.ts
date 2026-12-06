@@ -6,11 +6,10 @@ import * as fs from "fs";
 
 import {
   albConfigs,
-  awsCicdConfigs,
   awsEcsClusterSettings,
   awsEcsConfigs,
 } from "../../../config/backend/aws/awssettings";
-import { apiContainerConfig } from "../../../config/shared/apicontainer";
+import { apiContainerConfig, awsCicdConfigs, replicationMonitoringConfig } from "../../../config/backend/crosscloud";
 import { buildStage } from "../../../loaders/buildstage";
 import {
   API_READINESS_PATH,
@@ -21,7 +20,6 @@ import {
   REPLICATION_CHECK_COMMAND,
   replicationCheckEnvironment,
 } from "../apicontainer";
-import { replicationMonitoringConfig } from "../../../config/backend/replicationmonitoring";
 import { isFeatureEnabled } from "../../../config/features";
 import { createAwsCertificate } from "../../../constructs/certificates/awsacm";
 import {

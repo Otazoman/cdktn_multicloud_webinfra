@@ -11,7 +11,7 @@ import {
 import { createAwsCustomerGateway } from "../../constructs/vpnnetwork/awscgw";
 import { createAzureLocalGateways } from "../../constructs/vpnnetwork/azurelocalgwcon";
 import { CloudContext } from "../clouds/types";
-import { vpnAddressPlan } from "../../config/backend/vpn/addressPlan";
+import { vpnAddressPlan } from "../../config/backend/crosscloud";
 import { VpnConnectionResources, VpnResources } from "./types";
 import {
   AWS_TUNNEL_INDEXES,

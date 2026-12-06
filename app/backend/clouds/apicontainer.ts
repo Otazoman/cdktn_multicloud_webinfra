@@ -1,12 +1,11 @@
 import { Lazy, TerraformOutput, TerraformStack } from "cdktn";
 import { Construct } from "constructs";
-import { apiContainerConfig } from "../../config/shared/apicontainer";
+import { apiContainerConfig, replicationMonitoringConfig } from "../../config/backend/crosscloud";
 import { buildStage, recordedAzureDbPrivateIp } from "../../loaders/buildstage";
 import * as settings from "../../config/commonsettings";
 import { CloudId } from "../../config/commonsettings";
 import { isCloudConnected } from "../../config/connections";
 import { isFeatureEnabled } from "../../config/features";
-import { replicationMonitoringConfig } from "../../config/backend/replicationmonitoring";
 
 const CLOUDS: CloudId[] = ["aws", "google", "azure"];
 

@@ -11,7 +11,7 @@ import {
   azureAcaEnvironmentSettings,
   azureAppGwConfigs,
 } from "../../../config/backend/azure/azuresettings";
-import { apiContainerConfig } from "../../../config/shared/apicontainer";
+import { apiContainerConfig, replicationMonitoringConfig } from "../../../config/backend/crosscloud";
 import { buildStage } from "../../../loaders/buildstage";
 import { AzureAppGwSettings } from "../../../config/shared/azure/applicationgateway";
 import { azureCertRenewalConfig } from "../../../config/shared/azure/certrenewal";
@@ -27,7 +27,6 @@ import {
   REPLICATION_CHECK_COMMAND,
   replicationCheckEnvironment,
 } from "../apicontainer";
-import { replicationMonitoringConfig } from "../../../config/backend/replicationmonitoring";
 import { createAzureContainerAppResources } from "../../../constructs/container/azureaca";
 import { createAzureCertRenewalJob } from "../../../constructs/container/azurecertjob";
 import {

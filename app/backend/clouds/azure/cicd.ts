@@ -5,9 +5,8 @@ import { VirtualNetwork } from "@cdktn/provider-azurerm/lib/virtual-network";
 import {
   azureAcaConfigs,
   azureDevOpsAcrConfigs,
-  azureDevOpsConfig,
 } from "../../../config/backend/azure/azuresettings";
-import { appRepository, cicdTrigger } from "../../../config/backend/cicd";
+import { appRepository, azureDevOpsConfig, cicdTrigger } from "../../../config/backend/crosscloud";
 import { isFeatureEnabled } from "../../../config/features";
 import { createAzureDevOpsAcrResources } from "../../../constructs/cicd/azuredevopsacr";
 import { createAzureDevOpsPipeline } from "../../../constructs/cicd/azuredevopspipeline";
