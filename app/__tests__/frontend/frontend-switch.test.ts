@@ -4,12 +4,12 @@
  * enabled and the frontend feature is on. Otherwise it is skipped with a
  * warning, not an error. The settings are changed in memory for each test.
  */
-import { clouds } from "../src/config/commonsettings";
-import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../src/config/frontend/aws/staticsites";
-import { FrontendSiteSettings, frontendSiteConfigs } from "../src/config/frontend/sites";
-import { enabledBuiltSites } from "../src/stacks/frontend/enabledSites";
-import { frontendPublicNameSpecs } from "../src/stacks/frontend/publicName";
-import { synthCase } from "../scripts/dev/synthMatrix";
+import { clouds } from "../../src/config/commonsettings";
+import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../../src/config/frontend/aws/staticsites";
+import { FrontendSiteSettings, frontendSiteConfigs } from "../../src/config/frontend/sites";
+import { enabledBuiltSites } from "../../src/stacks/frontend/enabledSites";
+import { frontendPublicNameSpecs } from "../../src/stacks/frontend/publicName";
+import { synthCase } from "../../scripts/dev/synthMatrix";
 
 const savedSites = [...awsStaticSiteConfigs];
 const savedFrontends = [...frontendSiteConfigs];

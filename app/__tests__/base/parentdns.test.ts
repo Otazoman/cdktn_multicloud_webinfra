@@ -6,15 +6,15 @@
  * zones. The settings are mocked so that the test does not depend on (or
  * write) the real state directory.
  */
-import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
 
 const mockSettings = {
   current: undefined as
     | { roleArn: string; hostedZoneId: string; accountId: string }
     | undefined,
 };
-jest.mock("../src/loaders/parentdns", () => ({
-  ...jest.requireActual("../src/loaders/parentdns"),
+jest.mock("../../src/loaders/parentdns", () => ({
+  ...jest.requireActual("../../src/loaders/parentdns"),
   parentDnsSettings: () => mockSettings.current,
 }));
 

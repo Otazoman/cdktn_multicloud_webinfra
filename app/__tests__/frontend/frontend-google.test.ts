@@ -10,18 +10,18 @@ jest.mock("fs", () => {
   const actual = jest.requireActual("fs");
   return { ...actual, readFileSync: jest.fn((...args: any[]) => (actual.readFileSync as any)(...args)) };
 });
-import { PUBLIC_DOMAIN, PROJECT_NAME } from "../src/config/shared/google/common";
-import { clouds } from "../src/config/commonsettings";
+import { PUBLIC_DOMAIN, PROJECT_NAME } from "../../src/config/shared/google/common";
+import { clouds } from "../../src/config/commonsettings";
 import {
   GoogleFrontendLbSettings,
   googleFrontendLbConfigs,
-} from "../src/config/frontend/google/loadbalancers";
+} from "../../src/config/frontend/google/loadbalancers";
 import {
   GoogleStaticSiteSettings,
   googleStaticSiteConfigs,
-} from "../src/config/frontend/google/staticsites";
-import { FrontendSiteSettings, frontendSiteConfigs } from "../src/config/frontend/sites";
-import { synthCase } from "../scripts/dev/synthMatrix";
+} from "../../src/config/frontend/google/staticsites";
+import { FrontendSiteSettings, frontendSiteConfigs } from "../../src/config/frontend/sites";
+import { synthCase } from "../../scripts/dev/synthMatrix";
 import { Testing } from "cdktn";
 
 const savedSites = [...googleStaticSiteConfigs];
@@ -448,8 +448,8 @@ test("two built sites with the same host name stop the synthesis", () => {
 });
 
 test("the frontend stack depends on base only (app.ts)", () => {
-  const { BaseStack } = require("../src/stacks/base/BaseStack");
-  const { FrontendStack } = require("../src/stacks/frontend/FrontendStack");
+  const { BaseStack } = require("../../src/stacks/base/BaseStack");
+  const { FrontendStack } = require("../../src/stacks/frontend/FrontendStack");
   const app = Testing.app();
   const base = new BaseStack(app, "base");
   const frontend = new FrontendStack(app, "frontend");

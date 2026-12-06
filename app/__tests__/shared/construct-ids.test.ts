@@ -6,21 +6,21 @@
  * The config lists below are reversed in memory; every resource must keep
  * its address.
  */
-import { cloudwatchLogGroupsConfig } from "../src/config/backend/aws/cloudwatchlogs";
-import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../src/config/frontend/aws/staticsites";
-import { GoogleStaticSiteSettings, googleStaticSiteConfigs } from "../src/config/frontend/google/staticsites";
-import { googleFrontendLbConfigs } from "../src/config/frontend/google/loadbalancers";
-import { AzureStaticSiteSettings, azureStaticSiteConfigs } from "../src/config/frontend/azure/staticsites";
-import { azureFrontendAppGwConfigs } from "../src/config/frontend/azure/appgateways";
-import { frontendSiteConfigs } from "../src/config/frontend/sites";
-import { clouds } from "../src/config/commonsettings";
-import { securityGroups as awsSecurityGroups } from "../src/config/backend/aws/vpc/securitygroups";
-import { subnets as awsSubnets } from "../src/config/backend/aws/vpc/subnets";
-import { subnets as azureSubnets } from "../src/config/backend/azure/vnet/subnets";
-import { azureVmsConfigparams } from "../src/config/backend/azure/vm";
-import { gceInstancesParams } from "../src/config/backend/google/gce";
-import { googlePsaConfig } from "../src/config/backend/google/psa";
-import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
+import { cloudwatchLogGroupsConfig } from "../../src/config/backend/aws/cloudwatchlogs";
+import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../../src/config/frontend/aws/staticsites";
+import { GoogleStaticSiteSettings, googleStaticSiteConfigs } from "../../src/config/frontend/google/staticsites";
+import { googleFrontendLbConfigs } from "../../src/config/frontend/google/loadbalancers";
+import { AzureStaticSiteSettings, azureStaticSiteConfigs } from "../../src/config/frontend/azure/staticsites";
+import { azureFrontendAppGwConfigs } from "../../src/config/frontend/azure/appgateways";
+import { frontendSiteConfigs } from "../../src/config/frontend/sites";
+import { clouds } from "../../src/config/commonsettings";
+import { securityGroups as awsSecurityGroups } from "../../src/config/backend/aws/vpc/securitygroups";
+import { subnets as awsSubnets } from "../../src/config/backend/aws/vpc/subnets";
+import { subnets as azureSubnets } from "../../src/config/backend/azure/vnet/subnets";
+import { azureVmsConfigparams } from "../../src/config/backend/azure/vm";
+import { gceInstancesParams } from "../../src/config/backend/google/gce";
+import { googlePsaConfig } from "../../src/config/backend/google/psa";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
 
 // The committed public name (config/frontend/sites.ts) refers to the committed
 // examples: each test declares its own static sites, so the name is cleared too

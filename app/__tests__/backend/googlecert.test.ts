@@ -3,9 +3,9 @@
  * (Google issues and renews the certificate, DNS authorization) or uploaded
  * files (IMPORT).
  */
-import { gcpLbConfigs } from "../src/config/shared/google/cloudloadbalancing";
-import { PUBLIC_DOMAIN } from "../src/config/shared/google/common";
-import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
+import { gcpLbConfigs } from "../../src/config/shared/google/cloudloadbalancing";
+import { PUBLIC_DOMAIN } from "../../src/config/shared/google/common";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
 
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});

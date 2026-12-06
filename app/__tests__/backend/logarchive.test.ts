@@ -3,17 +3,17 @@
  * sink) and Azure Storage (diagnostic settings), switched by
  * `features.logArchive`.
  */
-import { awsLogArchiveConfig } from "../src/config/backend/aws/monitoring";
-import { azureLogArchiveConfig } from "../src/config/backend/azure/azuremonitor";
-import { azureAcaEnvironmentSettings } from "../src/config/backend/azure/containerapps";
-import { gcpRunConfigs } from "../src/config/backend/google/cloudrun";
-import { googleLogArchiveConfig } from "../src/config/backend/google/monitoring";
+import { awsLogArchiveConfig } from "../../src/config/backend/aws/monitoring";
+import { azureLogArchiveConfig } from "../../src/config/backend/azure/azuremonitor";
+import { azureAcaEnvironmentSettings } from "../../src/config/backend/azure/containerapps";
+import { gcpRunConfigs } from "../../src/config/backend/google/cloudrun";
+import { googleLogArchiveConfig } from "../../src/config/backend/google/monitoring";
 import {
   FEATURE_SETS,
   buildDependencyGraph,
   findDependencyCycle,
   synthCase,
-} from "../scripts/dev/synthMatrix";
+} from "../../scripts/dev/synthMatrix";
 
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});

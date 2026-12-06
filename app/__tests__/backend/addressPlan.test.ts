@@ -1,7 +1,7 @@
 /**
  * Validates config/backend/vpn/addressPlan.ts (BGP inside addresses per cloud pair).
  */
-import { vpnAddressPlan } from "../src/config/backend/vpn/addressPlan";
+import { vpnAddressPlan } from "../../src/config/backend/vpn/addressPlan";
 
 const toInt = (ip: string): number =>
   ip.split(".").reduce((acc, octet) => acc * 256 + Number(octet), 0);

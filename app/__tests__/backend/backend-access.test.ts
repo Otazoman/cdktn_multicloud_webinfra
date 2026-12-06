@@ -4,10 +4,10 @@
  * (Cloud Run: ingress limited to the load balancer, constructs/container/
  * googlecloudrun.ts).
  */
-import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
-import { azureAppGwConfigs } from "../src/config/shared/azure/applicationgateway";
-import { albConfigs } from "../src/config/shared/aws/alb";
-import { gcpLbConfigs } from "../src/config/shared/google/cloudloadbalancing";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateway";
+import { albConfigs } from "../../src/config/shared/aws/alb";
+import { gcpLbConfigs } from "../../src/config/shared/google/cloudloadbalancing";
 
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});

@@ -2,7 +2,7 @@
  * utils/env.ts: comma-separated environment variables (ALERT_EMAILS,
  * AZURE_KEYVAULT_SECRETS_OFFICER_IDS, ...)
  */
-import { envList } from "../src/utils/env";
+import { envList } from "../../src/utils/env";
 
 const NAME = "TEST_ENV_LIST";
 const original = process.env[NAME];

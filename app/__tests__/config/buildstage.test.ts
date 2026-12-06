@@ -5,7 +5,7 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { buildStage, recordedAzureDbPrivateIp } from "../src/loaders/buildstage";
+import { buildStage, recordedAzureDbPrivateIp } from "../../src/loaders/buildstage";
 
 const originalStage = process.env.BUILD_STAGE;
 const originalCwd = process.cwd();
@@ -61,8 +61,8 @@ test.each([
 ])("stage %i sets the API container settings", (stage, expected) => {
   process.env.BUILD_STAGE = String(stage);
   jest.isolateModules(() => {
-    const { apiContainerConfig } = require("../src/config/shared/apicontainer");
-    const { replicationMonitoringConfig } = require("../src/config/backend/replicationmonitoring");
+    const { apiContainerConfig } = require("../../src/config/shared/apicontainer");
+    const { replicationMonitoringConfig } = require("../../src/config/backend/replicationmonitoring");
     const stage = buildStage();
     expect({
       azureSecretReady: apiContainerConfig.azureSecretReady(stage),

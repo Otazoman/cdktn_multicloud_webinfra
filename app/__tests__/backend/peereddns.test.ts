@@ -3,8 +3,8 @@
  * names of the other clouds (aws.inner, azure.inner) through the VPC, for
  * the logical replication subscriptions (config/backend/google/privatezone.ts).
  */
-import { apiContainerConfig } from "../src/config/shared/apicontainer";
-import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
+import { apiContainerConfig } from "../../src/config/shared/apicontainer";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
 
 // Partial connections are rejected by a cluster of APIs: synthesize with the
 // clouds alone, whatever the environment's topology is

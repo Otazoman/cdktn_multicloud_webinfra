@@ -5,7 +5,7 @@
  * so the Azure example and the public name zone are created and the AWS and
  * Google parts are skipped (with a synthesis-time warning, see frontend-switch).
  */
-import { synthCase } from "../scripts/dev/synthMatrix";
+import { synthCase } from "../../scripts/dev/synthMatrix";
 
 const resourcesOf = (synth: any, type: string): [string, any][] =>
   Object.entries(synth.resource?.[type] ?? {});
