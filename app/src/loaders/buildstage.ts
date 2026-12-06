@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
-// Build stage loader (config/buildstage.ts describes the stages and the file)
+// Build stage loader (src/config/buildstage.ts describes the stages and the file)
 //
 // The stage is read when it is needed (synthesis), never at import time:
-// config/ holds values only (AGENTS.md section 8).
+// src/config/ holds values only (AGENTS.md section 8).
 // ---------------------------------------------------------------------------
 
 import * as fs from "fs";

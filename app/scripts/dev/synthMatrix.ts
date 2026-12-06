@@ -1,11 +1,11 @@
 /**
  * Synthesis matrix helpers shared by the regression test
- * (__tests__/synth-matrix.test.ts) and the before/after comparison script
+ * (__tests__/regression/synth-matrix.test.ts) and the before/after comparison script
  * (scripts/dev/synth-matrix.ts).
  *
  * The full stack is synthesized for every combination of `vpnMode` and the
  * VPN connection flags, for several feature sets, by overriding the exports
- * of config/commonsettings.ts in memory (the file itself is never modified).
+ * of src/config/commonsettings.ts in memory (the file itself is never modified).
  * DEPLOY_ENV selects the environment (default: dev).
  *
  * NOTE: synthesized output contains the secrets of the environment variables
@@ -33,7 +33,7 @@ const allFeaturesOn = {
 
 /** Setting overrides combined with every vpnMode x connection pattern. */
 export const FEATURE_SETS: Record<string, Record<string, unknown>> = {
-  // Values currently written in config/commonsettings.ts
+  // Values currently written in src/config/commonsettings.ts
   current: {},
   // Every cloud and feature enabled (covers code paths disabled in the
   // current config)
@@ -81,9 +81,9 @@ export function buildMatrixCases(
 }
 
 /**
- * The stacks of the app: `base` (public DNS zones, stacks/BaseStack.ts),
- * `backend` (everything else, stacks/MultiCloudBackendStack.ts) and
- * `frontend` (static sites, stacks/FrontendStack.ts).
+ * The stacks of the app: `base` (public DNS zones, src/stacks/base/BaseStack.ts),
+ * `backend` (everything else, src/stacks/backend/MultiCloudBackendStack.ts) and
+ * `frontend` (static sites, src/stacks/frontend/FrontendStack.ts).
  */
 export type StackName = "base" | "backend" | "frontend";
 

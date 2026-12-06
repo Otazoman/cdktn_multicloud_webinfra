@@ -1,7 +1,7 @@
 /**
- * AWS static sites (FEAT-05, feature: config/frontend/aws/staticsites.ts).
- * Called from stacks/FrontendStack.ts. Each built site gets a private S3
- * bucket behind a CloudFront distribution (constructs/frontend/awsstaticsite.ts),
+ * AWS static sites (FEAT-05, feature: src/config/frontend/aws/staticsites.ts).
+ * Called from src/stacks/frontend/FrontendStack.ts. Each built site gets a private S3
+ * bucket behind a CloudFront distribution (src/constructs/frontend/awsstaticsite.ts),
  * an ACM certificate in us-east-1 (optional) and the alias records of its
  * host name in the AWS public zone that contains it.
  */
@@ -24,7 +24,7 @@ import { defaultResourceName, idPart, resourceName } from "../../../utils/naming
 /** S3 bucket_prefix limit (AWS provider): 37 characters, including the trailing "-" */
 const BUCKET_PREFIX_MAX_LENGTH = 37;
 
-const CONFIG_FILE = "config/frontend/aws/staticsites.ts";
+const CONFIG_FILE = "src/config/frontend/aws/staticsites.ts";
 
 /** Host name of a site: hostName, or `${name}.${PUBLIC_DOMAIN}` */
 const hostNameOf = (site: AwsStaticSiteSettings): string =>
@@ -33,7 +33,7 @@ const hostNameOf = (site: AwsStaticSiteSettings): string =>
 /** Construct ID part of a site: key ?? name (never a list position) */
 const idOf = (site: AwsStaticSiteSettings): string => idPart(site.key ?? site.name);
 
-/** The AWS public zone (built, config/publiczones.ts) that contains the host name */
+/** The AWS public zone (built, src/config/publiczones.ts) that contains the host name */
 function publicZoneOf(site: AwsStaticSiteSettings, hostName: string): string {
   const zone = publicZoneDomains("aws")
     .filter((domain) => hostName === domain || hostName.endsWith(`.${domain}`))
@@ -41,7 +41,7 @@ function publicZoneOf(site: AwsStaticSiteSettings, hostName: string): string {
   if (!zone) {
     throw new Error(
       `AWS static site "${site.name}" (${CONFIG_FILE}): the host name "${hostName}" is not in a ` +
-        `built AWS public zone (config/publiczones.ts, build: true, cloud: "aws"). Add the zone ` +
+        `built AWS public zone (src/config/publiczones.ts, build: true, cloud: "aws"). Add the zone ` +
         `there, or change hostName in ${CONFIG_FILE}.`,
     );
   }
@@ -50,7 +50,7 @@ function publicZoneOf(site: AwsStaticSiteSettings, hostName: string): string {
 
 /**
  * Stops the synthesis on references and duplicates among the built sites:
- * a frontend site (config/frontend/sites.ts) must refer to a built AWS static
+ * a frontend site (src/config/frontend/sites.ts) must refer to a built AWS static
  * site, and site names, keys and host names must be unique.
  */
 function assertAwsStaticSites(): void {
@@ -83,7 +83,7 @@ function assertAwsStaticSites(): void {
     const ref = site.clouds.aws?.staticSite;
     if (ref !== undefined && !names.has(ref)) {
       throw new Error(
-        `Frontend site "${site.name}" (config/frontend/sites.ts): clouds.aws.staticSite "${ref}" ` +
+        `Frontend site "${site.name}" (src/config/frontend/sites.ts): clouds.aws.staticSite "${ref}" ` +
           `is not a built AWS static site (build: true in ${CONFIG_FILE}).`,
       );
     }
@@ -104,7 +104,7 @@ export function createAwsStaticSites(
   const built = enabledBuiltSites("aws", CONFIG_FILE, awsStaticSiteConfigs);
   if (!isCloudEnabled("aws")) return endpoints;
 
-  // Declared whenever AWS is built (same as backend/clouds/aws/index.ts), so that
+  // Declared whenever AWS is built (same as src/stacks/backend/clouds/aws/index.ts), so that
   // the certificates' provider exists for the destroy as well
   const usEast1 = providers.awsUsEast1();
 
@@ -113,7 +113,7 @@ export function createAwsStaticSites(
     const hostName = hostNameOf(site);
     const cert = site.certificateConfig;
     const cloudfront = site.cloudfront;
-    // The public name of this site (config/frontend/sites.ts), if any
+    // The public name of this site (src/config/frontend/sites.ts), if any
     const publicName = publicNames[site.name];
 
     // With the certificate the site is served under hostName: the zone of
@@ -132,7 +132,7 @@ export function createAwsStaticSites(
         throw new Error(
           `AWS static site "${site.name}" (${CONFIG_FILE}) has a certificate, which needs the AWS ` +
             `public zone of hostName "${hostName}". The base stack creates that zone only when ` +
-            `clouds.aws.features.dns is enabled (config/commonsettings.ts). Enable features.dns for aws, ` +
+            `clouds.aws.features.dns is enabled (src/config/commonsettings.ts). Enable features.dns for aws, ` +
             `or set certificateConfig.enabled to false in ${CONFIG_FILE}.`,
         );
       }

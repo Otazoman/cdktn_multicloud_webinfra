@@ -22,7 +22,7 @@ import { gceInstancesParams } from "../../src/config/backend/google/gce";
 import { googlePsaConfig } from "../../src/config/backend/google/psa";
 import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
 
-// The committed public name (config/frontend/sites.ts) refers to the committed
+// The committed public name (src/config/frontend/sites.ts) refers to the committed
 // examples: each test declares its own static sites, so the name is cleared too
 let savedPublicNames: typeof frontendSiteConfigs;
 beforeEach(() => {

@@ -16,7 +16,7 @@ export function lookupAwsPublicZones(ctx: AwsBuildContext): void {
 
   assertPublicZonesForLoadBalancers(
     "aws",
-    "config/shared/aws/alb.ts",
+    "src/config/shared/aws/alb.ts",
     albConfigs.filter((c) => c.build),
     publicZoneDomains("aws"),
   );

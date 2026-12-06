@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
-// Parent zone settings loader (config/base/parentdns.ts describes the file)
+// Parent zone settings loader (src/config/base/parentdns.ts describes the file)
 //
 // The file is read when it is needed (synthesis), never at import time:
-// config/ holds values only (AGENTS.md section 8).
+// src/config/ holds values only (AGENTS.md section 8).
 // ---------------------------------------------------------------------------
 
 import * as fs from "fs";

@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Shared Application Gateways of the frontend (FEAT-05). One entry = one
-// Application Gateway that several static sites (config/frontend/azure/
+// Application Gateway that several static sites (src/config/frontend/azure/
 // staticsites.ts) share with `entry: { type: "shared", lbName }`. Each site
 // gets an HTTPS listener (and an HTTP listener that redirects to it) for its
 // host name. A site with its own gateway uses `entry: { type: "dedicated" }`
@@ -44,7 +44,7 @@ export interface AzureFrontendCertificateSettings {
 export interface AzureFrontendAppGwSettings {
   /** false: the gateway is not synthesized and not checked */
   build: boolean;
-  /** Logical name; referenced from config/frontend/azure/staticsites.ts (lbName) */
+  /** Logical name; referenced from src/config/frontend/azure/staticsites.ts (lbName) */
   name: string;
   /** Terraform address key (default: name). Keeps addresses when renaming */
   key?: string;

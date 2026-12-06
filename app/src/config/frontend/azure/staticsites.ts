@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
 // Azure static sites (FEAT-05). One entry = one storage account with the
 // static website ($web) behind an Application Gateway. Referenced by name
-// from config/frontend/sites.ts (clouds.azure.staticSite).
+// from src/config/frontend/sites.ts (clouds.azure.staticSite).
 //
 // Deleting the storage account deletes its content (Azure needs no
 // forceDestroy flag, unlike S3 and GCS). The gateway is dedicated (its own
-// Application Gateway, entry.sku) or shared (config/frontend/azure/
+// Application Gateway, entry.sku) or shared (src/config/frontend/azure/
 // appgateways.ts, entry.lbName).
 // ---------------------------------------------------------------------------
 
@@ -14,7 +14,7 @@ import { AzureFrontendCertificateSettings } from "./appgateways";
 export interface AzureStaticSiteSettings {
   /** false: the site is not synthesized and not checked */
   build: boolean;
-  /** Logical name; referenced from config/frontend/sites.ts */
+  /** Logical name; referenced from src/config/frontend/sites.ts */
   name: string;
   /** Terraform address key (default: name). Keeps addresses when renaming */
   key?: string;
@@ -29,12 +29,12 @@ export interface AzureStaticSiteSettings {
     /** Application Gateway of a dedicated site */
     appGateway?: string;
   };
-  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of config/shared/azure/common.ts) */
+  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of src/config/shared/azure/common.ts) */
   hostName?: string;
   /**
    * dedicated: the site has its own Application Gateway (sku, capacity and
    * certificateConfig apply to hostName). shared: the site is served by the
-   * shared gateway lbName (config/frontend/azure/appgateways.ts).
+   * shared gateway lbName (src/config/frontend/azure/appgateways.ts).
    */
   entry:
     | {
@@ -61,7 +61,7 @@ export interface AzureStaticSiteSettings {
 export const azureStaticSiteConfigs: AzureStaticSiteSettings[] = [
   {
     // Example: built. Requires a built Azure public zone that contains the
-    // host name (config/publiczones.ts), clouds.azure enabled and features.dns
+    // host name (src/config/publiczones.ts), clouds.azure enabled and features.dns
     // (the Let's Encrypt certificate). See docs/configuration/frontend.md.
     build: true,
     name: "feweb",

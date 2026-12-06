@@ -121,7 +121,7 @@ export interface GoogleStaticLbParams {
  *    HTTP proxy on 80 whose URL map redirects to HTTPS;
  *  - without: HTTP proxy on 80 only.
  * Backend buckets need the EXTERNAL_MANAGED scheme (global, Application LB).
- * Does not change constructs/loadbalancer/googlelb.ts (backend services only).
+ * Does not change src/constructs/loadbalancer/googlelb.ts (backend services only).
  */
 export function createGoogleStaticLb(
   scope: Construct,

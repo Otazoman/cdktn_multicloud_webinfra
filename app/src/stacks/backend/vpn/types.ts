@@ -5,7 +5,7 @@ import { createAzureVpnGateway } from "../../../constructs/vpnnetwork/azurevpngw
 import { createGooglePeerTunnel } from "../../../constructs/vpnnetwork/googletunnels";
 import { createGoogleVpnGateway } from "../../../constructs/vpnnetwork/googlevpngw";
 
-// Types of the cross-cloud VPN module (backend/vpnResources.ts, backend/vpn/).
+// Types of the cross-cloud VPN module (src/stacks/backend/vpnResources.ts, src/stacks/backend/vpn/).
 
 /** Resources of one VPN pair (only the kinds that pair uses are set). */
 export interface VpnConnectionResources {

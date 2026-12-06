@@ -1,9 +1,9 @@
 /**
- * Azure static sites (FEAT-05, feature: config/frontend/azure/staticsites.ts).
- * Called from stacks/FrontendStack.ts. Each built site gets a storage account
- * with a static website (constructs/frontend/azurestaticsite.ts) behind an
+ * Azure static sites (FEAT-05, feature: src/config/frontend/azure/staticsites.ts).
+ * Called from src/stacks/frontend/FrontendStack.ts. Each built site gets a storage account
+ * with a static website (src/constructs/frontend/azurestaticsite.ts) behind an
  * Application Gateway in the frontend VNet: a dedicated gateway per site, or a
- * shared gateway (config/frontend/azure/appgateways.ts) with an HTTPS listener
+ * shared gateway (src/config/frontend/azure/appgateways.ts) with an HTTPS listener
  * per host name. Let's Encrypt certificates are renewed by a Container Apps
  * job (scripts/azure/cert-renew.sh) into the frontend Key Vault and read by
  * the gateway with a user-assigned identity; the deploy waits for the first
@@ -58,8 +58,8 @@ import { Providers } from "../../../providers/providers";
 import { idPart, NAME_RULES, resourceName } from "../../../utils/naming";
 import { addTerraformDependency } from "../../../utils/terraformDependency";
 
-const CONFIG_FILE = "config/frontend/azure/staticsites.ts";
-const APPGW_CONFIG_FILE = "config/frontend/azure/appgateways.ts";
+const CONFIG_FILE = "src/config/frontend/azure/staticsites.ts";
+const APPGW_CONFIG_FILE = "src/config/frontend/azure/appgateways.ts";
 
 /** Basic SKU limits per gateway: listeners, routing rules and backend pools (5 each) */
 const BASIC_LIMIT = 5;
@@ -92,7 +92,7 @@ const idOf = (site: AzureStaticSiteSettings): string => idPart(keyOf(site));
 const defaultStorageAccountName = (key: string): string =>
   `${PROJECT_NAME}azurefe${key}`.replace(/[^a-z0-9]/gi, "").toLowerCase();
 
-/** Azure public zone (built, config/publiczones.ts) that contains the host name */
+/** Azure public zone (built, src/config/publiczones.ts) that contains the host name */
 function publicZoneOf(
   label: string,
   hostName: string,
@@ -104,7 +104,7 @@ function publicZoneOf(
   if (!zone) {
     throw new Error(
       `${label} (${configFile}): the host name "${hostName}" is not in a built Azure public zone ` +
-        `(config/publiczones.ts, build: true, cloud: "azure"). Add the zone there, or change hostName ` +
+        `(src/config/publiczones.ts, build: true, cloud: "azure"). Add the zone there, or change hostName ` +
         `in ${configFile}.`
     );
   }
@@ -388,7 +388,7 @@ function assertAzureStaticSites(): void {
     const ref = site.clouds.azure?.staticSite;
     if (ref !== undefined && !siteNames.has(ref)) {
       throw new Error(
-        `Frontend site "${site.name}" (config/frontend/sites.ts): clouds.azure.staticSite "${ref}" ` +
+        `Frontend site "${site.name}" (src/config/frontend/sites.ts): clouds.azure.staticSite "${ref}" ` +
           `is not a built Azure static site (build: true in ${CONFIG_FILE}).`
       );
     }
@@ -582,7 +582,7 @@ export function createAzureStaticSites(
       throw new Error(
         `${plan.label} (${plan.configFile}) has a Let's Encrypt certificate, which needs the Azure public zone ` +
           `of its host name. The base stack creates that zone only when clouds.azure.features.dns is enabled ` +
-          `(config/commonsettings.ts). Enable features.dns for azure, or set certificateConfig.enabled to false ` +
+          `(src/config/commonsettings.ts). Enable features.dns for azure, or set certificateConfig.enabled to false ` +
           `in ${plan.configFile}.`
       );
     }

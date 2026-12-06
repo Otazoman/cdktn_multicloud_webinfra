@@ -1,6 +1,6 @@
 /**
- * AWS static sites (FEAT-05 PR2): config/frontend/aws/staticsites.ts, built
- * by frontend/aws/staticsites.ts into the frontend stack. The config arrays
+ * AWS static sites (FEAT-05 PR2): src/config/frontend/aws/staticsites.ts, built
+ * by src/stacks/frontend/aws/staticsites.ts into the frontend stack. The config arrays
  * are changed in memory for each test and restored afterwards.
  */
 import * as fs from "fs";
@@ -23,7 +23,7 @@ import { Testing } from "cdktn";
 const savedSites = [...awsStaticSiteConfigs];
 const savedFrontends = [...frontendSiteConfigs];
 
-// The committed examples are built (config/frontend/**): each test declares its own sites
+// The committed examples are built (src/config/frontend/**): each test declares its own sites
 beforeEach(() => {
   awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length);
   frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
@@ -328,7 +328,7 @@ test("a frontend site that refers to an unknown AWS static site stops the synthe
   awsStaticSiteConfigs.push(site({ name: "other" }));
   frontendSiteConfigs.push(frontendFor("missing"));
   expect(() => synthFrontend()).toThrow(
-    /Frontend site "feweb" \(config\/frontend\/sites\.ts\).*clouds\.aws\.staticSite "missing"/,
+    /Frontend site "feweb" \(src\/config\/frontend\/sites\.ts\).*clouds\.aws\.staticSite "missing"/,
   );
 });
 

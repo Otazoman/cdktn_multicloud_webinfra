@@ -13,7 +13,7 @@ import { createVpnResources } from "./vpnResources";
  * MultiCloudBackendStack
  *
  * Orchestrates resource creation across all registered clouds
- * (backend/clouds/registry.ts).
+ * (src/stacks/backend/clouds/registry.ts).
  *
  * Each cloud's resources (VPC → PublicDNS → Storage → DB → VM → Containers → DNS A-records)
  * are fully self-contained within their own orchestrator. This ensures that Construct
@@ -37,7 +37,7 @@ export class MultiCloudBackendStack extends TerraformStack {
       path: path.join(process.cwd(), "state", currentEnv(), "backend.tfstate"),
     });
 
-    // ── Providers (declared only in providers/providers.ts) ────────────────
+    // ── Providers (declared only in src/providers/providers.ts) ────────────────
     const providers = createProviders(this);
 
     // ── Per-cloud orchestrators ─────────────────────────────────────────────
@@ -45,7 +45,7 @@ export class MultiCloudBackendStack extends TerraformStack {
     //   VPC → Public DNS Zone → Storage → DB → VM → Containers → DNS A-records
     //
     // Per-cloud switches (`clouds` in commonsettings.ts) are evaluated inside
-    // each orchestrator via config/features.ts. They do not depend on VPN
+    // each orchestrator via src/config/features.ts. They do not depend on VPN
     // connections.
     const outputs = createCloudResources(this, providers);
 

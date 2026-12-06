@@ -15,11 +15,11 @@
 // the private DNS (npm run build-stage -- 2 --azure-db-ip <ip>): read at
 // every synthesis, unlike .env.<env>, which the container reads at start.
 //
-// The file is read by loaders/buildstage.ts when a stage is needed; this file
+// The file is read by src/loaders/buildstage.ts when a stage is needed; this file
 // holds the values only.
 // ---------------------------------------------------------------------------
 
 export type BuildStage = 1 | 2 | 3;
 
-/** File name of the build stage, in state/<env>/ (loaders/buildstage.ts) */
+/** File name of the build stage, in state/<env>/ (src/loaders/buildstage.ts) */
 export const BUILD_STAGE_FILE_NAME = "build-stage.json";

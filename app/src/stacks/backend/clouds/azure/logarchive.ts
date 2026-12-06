@@ -28,14 +28,14 @@ export function createAzureLogArchiveResources(ctx: AzureBuildContext): void {
     if (!builtEnvs.includes(env)) {
       throw new Error(
         `Container Apps environment "${env}" in azureLogArchiveConfig.acaEnvironments was not found. ` +
-          `Make sure an app of config/backend/azure/containerapps.ts (build: true) uses it and ` +
+          `Make sure an app of src/config/backend/azure/containerapps.ts (build: true) uses it and ` +
           `clouds.azure.features.containers is enabled.`,
       );
     }
     if (!logsEnabled(env)) {
       throw new Error(
         `Container Apps environment "${env}" in azureLogArchiveConfig.acaEnvironments has logs: false ` +
-          `(azureAcaEnvironmentSettings in config/backend/azure/containerapps.ts).`,
+          `(azureAcaEnvironmentSettings in src/config/backend/azure/containerapps.ts).`,
       );
     }
   });
@@ -45,7 +45,7 @@ export function createAzureLogArchiveResources(ctx: AzureBuildContext): void {
 
   if (!config.storageAccount.name) {
     throw new Error(
-      "azureLogArchiveConfig.storageAccount.name (config/backend/azure/azuremonitor.ts) is required when " +
+      "azureLogArchiveConfig.storageAccount.name (src/config/backend/azure/azuremonitor.ts) is required when " +
         "clouds.azure.features.logArchive is enabled (storage account names are globally unique).",
     );
   }

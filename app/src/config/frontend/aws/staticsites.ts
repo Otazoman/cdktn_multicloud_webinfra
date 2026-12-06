@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // AWS static sites (FEAT-05): one entry per site = one private S3 bucket
 // served by one CloudFront distribution (OAC). Referenced by name from
-// config/frontend/sites.ts (clouds.aws.staticSite).
+// src/config/frontend/sites.ts (clouds.aws.staticSite).
 // ---------------------------------------------------------------------------
 
 import { byEnv } from "../../environment";
@@ -9,7 +9,7 @@ import { byEnv } from "../../environment";
 export interface AwsStaticSiteSettings {
   /** false: the site is not synthesized and not checked */
   build: boolean;
-  /** Logical name; referenced from config/frontend/sites.ts */
+  /** Logical name; referenced from src/config/frontend/sites.ts */
   name: string;
   /** Terraform address key (default: name). Keeps addresses when renaming */
   key?: string;
@@ -19,7 +19,7 @@ export interface AwsStaticSiteSettings {
     distribution?: string;
     originAccessControl?: string;
   };
-  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of config/shared/aws/common.ts) */
+  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of src/config/shared/aws/common.ts) */
   hostName?: string;
   /** Certificate for hostName (us-east-1, the CloudFront certificate region) */
   certificateConfig: {
@@ -47,7 +47,7 @@ export interface AwsStaticSiteSettings {
 export const awsStaticSiteConfigs: AwsStaticSiteSettings[] = [
   {
     // Example: built. Requires a built AWS public zone that contains the host
-    // name (config/publiczones.ts), clouds.aws enabled and features.dns (the
+    // name (src/config/publiczones.ts), clouds.aws enabled and features.dns (the
     // certificate). See docs/configuration/frontend.md.
     build: true,
     name: "feweb",

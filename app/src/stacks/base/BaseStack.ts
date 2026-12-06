@@ -9,8 +9,8 @@ import { createPublicZoneResources } from "./publicZoneResources";
 /**
  * BaseStack
  *
- * Public DNS zones (features.dns, config/publiczones.ts) and their NS
- * delegation from the parent zone (config/base/parentdns.ts). Deployed before
+ * Public DNS zones (features.dns, src/config/publiczones.ts) and their NS
+ * delegation from the parent zone (src/config/base/parentdns.ts). Deployed before
  * MultiCloudBackendStack, which looks the zones up by name.
  */
 export class BaseStack extends TerraformStack {
@@ -22,14 +22,14 @@ export class BaseStack extends TerraformStack {
       path: path.join(process.cwd(), "state", currentEnv(), "base.tfstate"),
     });
 
-    // ── Providers (declared only in providers/providers.ts) ────────────────
+    // ── Providers (declared only in src/providers/providers.ts) ────────────────
     const providers = createProviders(this);
 
     // ── Public DNS zones of every cloud ─────────────────────────────────────
     const publicZones = createPublicZoneResources(this, providers);
 
     // ── NS records of the public zones in the parent zone ───────────────────
-    // Only with state/<env>/parent-dns.json (config/base/parentdns.ts).
+    // Only with state/<env>/parent-dns.json (src/config/base/parentdns.ts).
     createPublicDnsDelegation(this, providers, publicZones);
   }
 }

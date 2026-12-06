@@ -66,7 +66,7 @@ export const createCustomerGatewayParams = (
   IpAddresses: string[],
   isSingleTunnel: boolean,
   // ARN of the CloudWatch Log Group created up-front for this Customer
-  // Gateway's tunnel logs (see cloudwatchlogs.ts / backend/clouds/aws/index.ts).
+  // Gateway's tunnel logs (see cloudwatchlogs.ts / src/stacks/backend/clouds/aws/index.ts).
   // Undefined when tunnel logs are disabled (customerGateways.<dest>.logs).
   logGroupArn: string | undefined,
   tags?: { [key: string]: string },

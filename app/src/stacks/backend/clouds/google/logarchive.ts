@@ -25,7 +25,7 @@ export function createGoogleLogArchiveResources(ctx: GoogleBuildContext): void {
       if (!built.includes(service)) {
         throw new Error(
           `Cloud Run service "${service}" in googleLogArchiveConfig.cloudRunServices was not found. ` +
-            `Make sure it is defined in config/backend/google/cloudrun.ts (build: true) and ` +
+            `Make sure it is defined in src/config/backend/google/cloudrun.ts (build: true) and ` +
             `clouds.google.features.containers is enabled.`,
         );
       }
@@ -44,7 +44,7 @@ export function createGoogleLogArchiveResources(ctx: GoogleBuildContext): void {
 
   if (!config.bucket.name) {
     throw new Error(
-      "googleLogArchiveConfig.bucket.name (config/backend/google/monitoring.ts) is required when " +
+      "googleLogArchiveConfig.bucket.name (src/config/backend/google/monitoring.ts) is required when " +
         "clouds.google.features.logArchive is enabled (bucket names are globally unique).",
     );
   }

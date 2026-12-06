@@ -1,7 +1,7 @@
 import { LOCATION, PROJECT_NAME } from "../../../shared/google/common";
 
 // CloudSQL Instance Configurations (PostgreSQL only)
-// PSA settings (IP range, prefix length) have been moved to config/backend/google/psa.ts (googlePsaConfig)
+// PSA settings (IP range, prefix length) have been moved to src/config/backend/google/psa.ts (googlePsaConfig)
 export const cloudSqlConfig = {
   project: PROJECT_NAME,
   instances: [

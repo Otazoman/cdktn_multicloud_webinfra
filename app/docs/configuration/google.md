@@ -2,13 +2,13 @@
 
 [日本語](google.ja.md)
 
-Directory: `config/backend/google/` (re-exported by `googlesettings.ts`). `common.ts` and `cloudloadbalancing.ts` are in `config/shared/google/`, because more than one stack uses them. Feature switches are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
+Directory: `src/config/backend/google/`. `common.ts` and `cloudloadbalancing.ts` are in `src/config/shared/google/`, because more than one stack uses them. Feature switches are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
 
 ## Common (`common.ts`)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `PROJECT_NAME` | Google Cloud project ID of the environment. Used by every resource's `project` and by the provider | project ID string, `byEnv` | `dev`: `multicloud-sitevpn-project`; `stg`, `prod`: empty | **Required** per environment. Empty stops synth when Google Cloud is enabled. Not the naming prefix `PROJECT_NAME` of `config/naming.ts` |
+| `PROJECT_NAME` | Google Cloud project ID of the environment. Used by every resource's `project` and by the provider | project ID string, `byEnv` | `dev`: `multicloud-sitevpn-project`; `stg`, `prod`: empty | **Required** per environment. Empty stops synth when Google Cloud is enabled. Not the naming prefix `PROJECT_NAME` of `src/config/naming.ts` |
 | `LOCATION` | Region | region code | `asia-northeast1` | |
 | `PUBLIC_DOMAIN` | Public DNS domain. LB host names (`api.<domain>`), managed certificate domains and the public zone are built from it | domain string, `byEnv` | `googletest.tohonokai.com` for all environments | Used only with `features.dns` or HTTPS patterns |
 
@@ -158,11 +158,11 @@ One peering connection with several non-overlapping reserved ranges.
 | `githubTrigger.build` | Create the trigger | `boolean` | — | |
 | `githubTrigger.name`, `key` | Trigger name; address key | string | **Required**; key = `name` | |
 | `githubTrigger.connectionName` | Cloud Build GitHub connection (2nd gen) | name | **Required** | Created and approved with gcloud before the deploy, in the region of `cloudbuildPrivatePool.location` ([getting-started.md](../getting-started.md)) |
-| `githubTrigger.repositoryName`, `remoteUri` | Repository linked to the connection | name; HTTPS URL | `appRepository` (`config/backend/cicd.ts`) | |
+| `githubTrigger.repositoryName`, `remoteUri` | Repository linked to the connection | name; HTTPS URL | `appRepository` (`src/config/backend/cicd.ts`) | |
 | `githubTrigger.filename` | Build definition in the repository | path | `cloudbuild.yaml` | |
 | `githubTrigger.serviceAccountId` | Service account the build runs as (created) | 6–30 characters | `cloudbuild-deployer` | Gets `logging.logWriter`, `cloudbuild.workerPoolUser` (project), `artifactregistry.writer` (repository) |
 | `githubTrigger.deployTarget.cloudRunServiceName` | Cloud Run service the build deploys to | service `name` in `cloudrun.ts` (`build: true`) | — | Passed as `_SERVICE`; the service account gets `run.developer` on the service and `iam.serviceAccountUser` on the default compute service account. Terraform ignores the service's image. Without it, `cloudbuild.yaml` fails at its deploy step |
-| Trigger branches | Pushes to these branches start the build | `cicdTrigger.branches` in `config/backend/cicd.ts` | dev `dev`, stg `staging`, prod `prod` | `_REGION`, `_AR_REPOSITORY`, `_WORKER_POOL` are always passed |
+| Trigger branches | Pushes to these branches start the build | `cicdTrigger.branches` in `src/config/backend/cicd.ts` | dev `dev`, stg `staging`, prod `prod` | `_REGION`, `_AR_REPOSITORY`, `_WORKER_POOL` are always passed |
 | `tags` | Labels | map | — | |
 
 ## Logging (`cloudlogging.ts`)
@@ -184,7 +184,7 @@ One peering connection with several non-overlapping reserved ranges.
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
 | `notificationTargets[]` | E-mail channels | `{ key, name?, emails[] }` | `ops` with `ALERT_EMAILS` | `name` default `<PROJECT_NAME>-google-alerts-<key>` |
-| `logMetrics[]` | Log-based metrics | `GcpLogMetricDefinition` (see `constructs/observability/googlecloudmonitoring.ts`) | `[]` | Metric type `logging.googleapis.com/user/<name>` |
+| `logMetrics[]` | Log-based metrics | `GcpLogMetricDefinition` (see `src/constructs/observability/googlecloudmonitoring.ts`) | `[]` | Metric type `logging.googleapis.com/user/<name>` |
 | `alertPolicies[]` | Alert policies | `GcpAlertPolicyDefinition` without `notificationChannels`, plus `notify?: string[]`, `loadBalancer?: string`, `cicd?: boolean`, `dbs?: boolean`, `fromStage?`, `enabled?: boolean` | Cloud SQL disk utilization above 80 % (`dbs`), replication check job failures, API errors, journal job failures, 5xx and latency (p95 of `total_latencies` above 1 s) of each regional load balancer, Cloud Build results (`cloud-build-succeeded`, `cloud-build-failed`) | `notify`: keys of `notificationTargets`. `loadBalancer`: name in `cloudloadbalancing.ts`; the policy is created only when that load balancer is built. `cicd`: only with the `cicd` feature. `logMatchFilter`: a log-match condition (one email per matching entry, at most once per 5 minutes) instead of the threshold fields. `enabled: false`: not created |
 | `uptimeCheck` | Uptime check of `/readyz` per built load balancer and its alert policy (from build stage 3) | `{ enabled, period, timeout, selectedRegions?, failedRegionsAbove, duration, notify[] }` | `true`, `60s`, `10s`, all regions, `1`, `120s`, `ops` | Fires when more than `failedRegionsAbove` checker regions fail for `duration` (Google's recommended condition). `period`: `60s`, `300s`, `600s` or `900s` |
 

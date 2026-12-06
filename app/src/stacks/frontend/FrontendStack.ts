@@ -23,7 +23,7 @@ import {
 /**
  * FrontendStack
  *
- * Frontend sites (config/frontend/): the static sites of each cloud. Deployed
+ * Frontend sites (src/config/frontend/): the static sites of each cloud. Deployed
  * after BaseStack (the public zones are looked up by name); it does not
  * depend on MultiCloudBackendStack (app.ts).
  */
@@ -37,7 +37,7 @@ export class FrontendStack extends TerraformStack {
       path: path.join(process.cwd(), "state", currentEnv(), "frontend.tfstate"),
     });
 
-    // ── Providers (declared only in providers/providers.ts) ────────────────
+    // ── Providers (declared only in src/providers/providers.ts) ────────────────
     const providers = createProviders(this);
 
     // ── Public names (FEAT-05 PR5): the zone first, the certificates validate in it
@@ -60,7 +60,7 @@ export class FrontendStack extends TerraformStack {
     const endpoints = frontendCloudEndpoints({ aws, google, azure });
     publicZones.forEach((zone) => createFrontendPublicRecords(this, providers, zone, endpoints));
 
-    // ── Certificate expiry and renewal monitoring (config/frontend/notifications.ts)
+    // ── Certificate expiry and renewal monitoring (src/config/frontend/notifications.ts)
     createFrontendAwsCertAlarms(
       this,
       providers,

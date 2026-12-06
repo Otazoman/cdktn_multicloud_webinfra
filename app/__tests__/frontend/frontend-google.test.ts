@@ -1,6 +1,6 @@
 /**
- * Google static sites (FEAT-05 PR3): config/frontend/google/*.ts, built by
- * frontend/google/staticsites.ts into the frontend stack. The config arrays
+ * Google static sites (FEAT-05 PR3): src/config/frontend/google/*.ts, built by
+ * src/stacks/frontend/google/staticsites.ts into the frontend stack. The config arrays
  * are changed in memory for each test and restored afterwards.
  */
 import * as fs from "fs";
@@ -28,7 +28,7 @@ const savedSites = [...googleStaticSiteConfigs];
 const savedLbs = [...googleFrontendLbConfigs];
 const savedFrontends = [...frontendSiteConfigs];
 
-// The committed examples are built (config/frontend/**): each test declares its own sites
+// The committed examples are built (src/config/frontend/**): each test declares its own sites
 beforeEach(() => {
   googleStaticSiteConfigs.splice(0, googleStaticSiteConfigs.length);
   googleFrontendLbConfigs.splice(0, googleFrontendLbConfigs.length);
@@ -388,7 +388,7 @@ test("a frontend site that refers to an unknown Google static site stops the syn
   googleStaticSiteConfigs.push(site({ name: "other" }));
   frontendSiteConfigs.push(frontendFor("missing"));
   expect(() => synthFrontend()).toThrow(
-    /Frontend site "feweb" \(config\/frontend\/sites\.ts\).*clouds\.google\.staticSite "missing"/,
+    /Frontend site "feweb" \(src\/config\/frontend\/sites\.ts\).*clouds\.google\.staticSite "missing"/,
   );
 });
 

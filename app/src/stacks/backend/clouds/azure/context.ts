@@ -26,7 +26,7 @@ export interface AzureBuildContext {
   azureMonitor?: AzureMonitorResources;
   /** Log archive storage account and archived environments (features.logArchive) */
   logArchive?: { storageAccount: StorageAccount; environments: string[] };
-  /** Key Vault (config/backend/azure/secrets.ts) of the database secrets (dbs feature) and the Let's Encrypt certificates (containers feature) */
+  /** Key Vault (src/config/backend/azure/secrets.ts) of the database secrets (dbs feature) and the Let's Encrypt certificates (containers feature) */
   keyVault?: KeyVault;
   /** Private endpoint and DNS link of the Key Vault: needed to reach it from the VNet */
   keyVaultPrivateAccess?: TerraformResource[];
@@ -34,6 +34,6 @@ export interface AzureBuildContext {
   journalPruneJobs: Map<string, ContainerAppJob>;
   /** Replication check jobs by the Container App whose image they run, set by the containers feature */
   replicationCheckJobs: Map<string, ContainerAppJob>;
-  /** Application Gateways by name (config/shared/azure/applicationgateway.ts), set by the containers feature */
+  /** Application Gateways by name (src/config/shared/azure/applicationgateway.ts), set by the containers feature */
   appGwsByName?: Record<string, AzureAppGwResourcesWithDns>;
 }

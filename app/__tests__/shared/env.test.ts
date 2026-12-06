@@ -1,5 +1,5 @@
 /**
- * utils/env.ts: comma-separated environment variables (ALERT_EMAILS,
+ * src/utils/env.ts: comma-separated environment variables (ALERT_EMAILS,
  * AZURE_KEYVAULT_SECRETS_OFFICER_IDS, ...)
  */
 import { envList } from "../../src/utils/env";

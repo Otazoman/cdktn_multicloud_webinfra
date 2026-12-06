@@ -2,14 +2,14 @@ import type { AlbConfig } from "../../../constructs/loadbalancer/awsalb";
 import { PUBLIC_DOMAIN } from "./common";
 
 // Health check path of the API target groups before build stage 3
-// (config/shared/apicontainer.ts readinessProbe). From stage 3 the AWS
-// container module (backend/clouds/aws/container.ts) sets /readyz, because
+// (src/config/shared/apicontainer.ts readinessProbe). From stage 3 the AWS
+// container module (src/stacks/backend/clouds/aws/container.ts) sets /readyz, because
 // the stage is read at synthesis, not at import.
 const apiHealthCheckPath = "/";
 
 /**
  * ALB settings: the construct's AlbConfig with security group / subnet
- * *names* (resolved to IDs by backend/clouds/aws/container.ts), plus DNS and
+ * *names* (resolved to IDs by src/stacks/backend/clouds/aws/container.ts), plus DNS and
  * certificate settings.
  */
 export interface AwsAlbSettings

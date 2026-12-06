@@ -1,5 +1,5 @@
 /**
- * Google Cloud module (registered in backend/clouds/registry.ts).
+ * Google Cloud module (registered in src/stacks/backend/clouds/registry.ts).
  *
  * Resource creation order:
  *

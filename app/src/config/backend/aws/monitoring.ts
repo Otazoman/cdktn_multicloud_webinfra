@@ -19,7 +19,7 @@ export interface AwsNotificationTargetConfig {
 
 /** Metric filter. `fromStage`: see AwsAlarmConfig. */
 export type AwsMetricFilterConfig = AwsMetricFilterDefinition & {
-  /** Created only when the build stage is at least this (config/buildstage.ts). Default: 1 */
+  /** Created only when the build stage is at least this (src/config/buildstage.ts). Default: 1 */
   fromStage?: number;
 };
 
@@ -29,7 +29,7 @@ export type AwsAlarmConfig = Omit<
   "alarmActions" | "okActions"
 > & {
   notify?: string[];
-  /** Created only when the build stage is at least this (config/buildstage.ts). Default: 1 */
+  /** Created only when the build stage is at least this (src/config/buildstage.ts). Default: 1 */
   fromStage?: number;
   /**
    * ALB name in alb.ts: the alarm is created only when that ALB is built,
@@ -50,7 +50,7 @@ export type AwsAlarmConfig = Omit<
  * and an alarm on its HealthCheckStatus. Route 53 health check metrics exist
  * only in us-east-1, so the alarms and their SNS topics (the `notify`
  * targets, with their own email subscriptions to confirm) are created there.
- * Created from build stage 3 (config/buildstage.ts): before, the placeholder
+ * Created from build stage 3 (src/config/buildstage.ts): before, the placeholder
  * image does not answer /readyz.
  */
 export interface AwsUptimeCheckConfig {
@@ -116,7 +116,7 @@ export const awsAlertingConfig: {
       metricName: "JournalPruneFailed",
       metricNamespace: "Custom/API",
     },
-    // The replication check job (config/backend/replicationmonitoring.ts): same task
+    // The replication check job (src/config/backend/replicationmonitoring.ts): same task
     // definition and log group
     {
       name: "replication-check-failed",
@@ -162,7 +162,7 @@ export const awsAlertingConfig: {
       })),
     ),
     // Retained WAL of the Aurora cluster's replication slots (bytes; the
-    // threshold of config/backend/replicationmonitoring.ts, FEAT-06 §3). Aurora
+    // threshold of src/config/backend/replicationmonitoring.ts, FEAT-06 §3). Aurora
     // storage grows by itself: this alarm warns about the cost, not a stop.
     {
       alarmName: "aurora-transaction-logs-disk-usage",

@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Key Vault of the frontend (FEAT-05, Let's Encrypt certificates of the
-// Application Gateways). Unlike the backend's vault (config/backend/azure/secrets.ts),
+// Application Gateways). Unlike the backend's vault (src/config/backend/azure/secrets.ts),
 // it is reachable from the internet and protected by RBAC only (no private
 // endpoint, decided in docs/ai/feat05_frontend_design.md §15.2 item 1).
 // Created only when a built certificate uses LETS_ENCRYPT.

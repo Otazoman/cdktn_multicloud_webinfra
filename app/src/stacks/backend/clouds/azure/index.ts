@@ -1,5 +1,5 @@
 /**
- * Azure cloud module (registered in backend/clouds/registry.ts).
+ * Azure cloud module (registered in src/stacks/backend/clouds/registry.ts).
  *
  * Resource creation order:
  *
@@ -101,7 +101,7 @@ export const createAzureResources = (
       {
         ...azureMonitorConfig,
         // AzureDiagnostics exists only after the VPN gateway's first log
-        // (deferredTableRetention in config/backend/azure/azuremonitor.ts)
+        // (deferredTableRetention in src/config/backend/azure/azuremonitor.ts)
         tableRetention: {
           ...azureMonitorConfig.tableRetention,
           ...(commonSettings.useVpn &&

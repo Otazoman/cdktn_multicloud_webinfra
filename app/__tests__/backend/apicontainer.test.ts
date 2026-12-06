@@ -80,7 +80,7 @@ const envOf = (env: { name: string; value?: string }[] | undefined) =>
   Object.fromEntries((env ?? []).filter((e) => e.value !== undefined).map((e) => [e.name, e.value]));
 
 // These tests expect the plain HTTP Application Gateway, whatever the dev
-// config builds (config/shared/azure/applicationgateway.ts)
+// config builds (src/config/shared/azure/applicationgateway.ts)
 const appGwBuild = azureAppGwConfigs.map((c) => c.build);
 beforeAll(() => {
   azureAppGwConfigs.forEach((c) => (c.build = c.name === "plain-http-appgw"));
@@ -89,7 +89,7 @@ afterAll(() => {
   azureAppGwConfigs.forEach((c, i) => (c.build = appGwBuild[i]));
 });
 
-describe("API container (config/shared/apicontainer.ts)", () => {
+describe("API container (src/config/shared/apicontainer.ts)", () => {
   describe("defaults", () => {
     let synth: any;
     beforeAll(() => {
@@ -321,7 +321,7 @@ describe("API container (config/shared/apicontainer.ts)", () => {
     });
   });
 
-  describe("replicationCheck (config/backend/replicationmonitoring.ts)", () => {
+  describe("replicationCheck (src/config/backend/replicationmonitoring.ts)", () => {
     const originalJob = { ...replicationMonitoringConfig.job };
     afterEach(() => {
       Object.assign(replicationMonitoringConfig.job, originalJob);

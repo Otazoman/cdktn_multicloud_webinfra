@@ -16,7 +16,7 @@ export function lookupAzurePublicZones(ctx: AzureBuildContext): void {
 
   assertPublicZonesForLoadBalancers(
     "azure",
-    "config/shared/azure/applicationgateway.ts",
+    "src/config/shared/azure/applicationgateway.ts",
     azureAppGwConfigs.filter((c) => c.build),
     publicZoneDomains("azure"),
   );

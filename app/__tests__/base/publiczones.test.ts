@@ -1,6 +1,6 @@
 /**
  * Public DNS zones and the stack split: the zones and the parent zone NS
- * records are in the base stack (stacks/BaseStack.ts), the backend stack
+ * records are in the base stack (src/stacks/base/BaseStack.ts), the backend stack
  * looks the zones up by name (data sources), and the backend depends on the
  * base stack (app.ts). The settings are mocked so that the test does not
  * depend on (or write) the real state directory.
@@ -82,7 +82,7 @@ describe("base stack", () => {
     });
   });
 
-  test("the zones follow config/publiczones.ts, not the load balancers", () => {
+  test("the zones follow src/config/publiczones.ts, not the load balancers", () => {
     publicZoneConfigs.find((z) => z.cloud === "azure")!.build = false;
     const synth = synthCase({ name: "publiczones-azure-off", overrides: allOn }, "base");
 
@@ -159,7 +159,7 @@ describe("backend stack", () => {
 });
 
 describe("load balancer subdomains without a public zone", () => {
-  test("AWS: the ALB subdomain has no built zone in config/publiczones.ts", () => {
+  test("AWS: the ALB subdomain has no built zone in src/config/publiczones.ts", () => {
     publicZoneConfigs.find((z) => z.cloud === "aws")!.build = false;
     expect(() => synthCase({ name: "publiczones-missing-aws", overrides: allOn })).toThrow(
       /aws: load balancer "[^"]+" uses the public zone "awstest\.tohonokai\.com".*config\/publiczones\.ts.*cloud: "aws"/,

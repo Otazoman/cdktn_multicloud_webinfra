@@ -134,7 +134,7 @@ const synthWith = (alerting: boolean) =>
   });
 
 // These tests expect the plain HTTP Application Gateway, whatever the dev
-// config builds (config/shared/azure/applicationgateway.ts)
+// config builds (src/config/shared/azure/applicationgateway.ts)
 // The AWS and Google tests likewise expect their HTTP load balancers
 const appGwBuild = azureAppGwConfigs.map((c) => c.build);
 const albBuild = albConfigs.map((c) => c.build);
@@ -325,7 +325,7 @@ describe("alerting", () => {
   }, 120000);
 });
 
-describe("configured alerts (config/backend/<cloud>/monitoring.ts)", () => {
+describe("configured alerts (src/config/backend/<cloud>/monitoring.ts)", () => {
   let synth: any;
   beforeAll(() => {
     synth = synthWith(true);
@@ -433,7 +433,7 @@ describe("configured alerts (config/backend/<cloud>/monitoring.ts)", () => {
   });
 });
 
-describe("uptime checks of /readyz (config/backend/<cloud>/monitoring.ts uptimeCheck)", () => {
+describe("uptime checks of /readyz (src/config/backend/<cloud>/monitoring.ts uptimeCheck)", () => {
   const stageOriginal = process.env.BUILD_STAGE;
   afterEach(() => {
     process.env.BUILD_STAGE = stageOriginal;
@@ -671,7 +671,7 @@ describe("api-errors alerts are created from build stage 3 (fromStage)", () => {
   }, 120000);
 });
 
-describe("replication monitoring (FEAT-06, config/backend/replicationmonitoring.ts)", () => {
+describe("replication monitoring (FEAT-06, src/config/backend/replicationmonitoring.ts)", () => {
   let synth: any;
   beforeAll(() => {
     synth = synthWith(true);

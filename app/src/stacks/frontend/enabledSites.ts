@@ -1,12 +1,12 @@
 // ---------------------------------------------------------------------------
-// Frontend sites that are built (config/commonsettings.ts, features.frontend)
+// Frontend sites that are built (src/config/commonsettings.ts, features.frontend)
 //
 // A cloud's static sites, and the gateways and load balancers of its sites,
 // are created only when the cloud is enabled and its frontend feature is on
 // (isFeatureEnabled(cloud, "frontend")) and the site has build: true. A built
 // site of a cloud whose frontend is off is reported at synthesis and skipped:
 // it is not an error. The references and duplicates are checked in every case
-// by the orchestrators (frontend/<cloud>/staticsites.ts).
+// by the orchestrators (src/stacks/frontend/<cloud>/staticsites.ts).
 // ---------------------------------------------------------------------------
 
 import { CloudId } from "../../config/commonsettings";
@@ -28,7 +28,7 @@ export function enabledBuiltSites<T extends { name: string; build: boolean }>(
   for (const site of built) {
     console.warn(
       `⚠️  Warning: ${cloud} frontend site "${site.name}" (${configFile}) has build: true, but ` +
-        `clouds.${cloud} or its features.frontend is off (config/commonsettings.ts): it is not built.`,
+        `clouds.${cloud} or its features.frontend is off (src/config/commonsettings.ts): it is not built.`,
     );
   }
   return [];

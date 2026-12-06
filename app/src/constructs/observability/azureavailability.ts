@@ -7,7 +7,7 @@ import { Construct } from "constructs";
  * Availability (uptime) tests of HTTP(S) endpoints from Azure's test
  * locations on the internet: an Application Insights resource (workspace
  * based) and one standard web test per endpoint. Alert on them with a
- * metric alert's webTestAvailability (constructs/observability/azuremonitor.ts).
+ * metric alert's webTestAvailability (src/constructs/observability/azuremonitor.ts).
  */
 export interface AzureAvailabilityTestsParams {
   resourceGroupName: string;

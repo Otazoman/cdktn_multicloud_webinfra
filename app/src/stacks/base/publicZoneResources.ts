@@ -7,7 +7,7 @@ import { Providers } from "../../providers/providers";
 
 /**
  * Cross-cloud: the public DNS zones of every cloud (features.dns, listed in
- * config/publiczones.ts). Created by the base stack only; the backend stack
+ * src/config/publiczones.ts). Created by the base stack only; the backend stack
  * looks them up by name.
  */
 export const createPublicZoneResources = (

@@ -99,7 +99,7 @@ export function createAzureFrontendNetwork(
 /**
  * Container Apps environment of the certificate renewal job. Without a VNet
  * (consumption): the job reaches the frontend Key Vault over its public
- * endpoint (config/frontend/azure/keyvault.ts).
+ * endpoint (src/config/frontend/azure/keyvault.ts).
  */
 export function createAzureCertEnvironment(
   scope: Construct,

@@ -44,7 +44,7 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
       if (!group) {
         throw new Error(
           `Notification target "${key}" referenced by alert "${alertName}" was not found. ` +
-            `Make sure it is defined in config/backend/azure/azuremonitor.ts (azureMonitorConfig.actionGroups) ` +
+            `Make sure it is defined in src/config/backend/azure/azuremonitor.ts (azureMonitorConfig.actionGroups) ` +
             `and azureMonitorConfig.isEnabled is true.`,
         );
       }
@@ -52,7 +52,7 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
     });
 
   // The PostgreSQL Flexible Server of a built database (config name), from
-  // the same order as backend/clouds/azure/database.ts
+  // the same order as src/stacks/backend/clouds/azure/database.ts
   const postgresServerId = (name: string): string | undefined => {
     const index = azureDatabaseConfig.databases
       .filter((config) => config.build)
@@ -72,7 +72,7 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
       if (!id) {
         throw new Error(
           `Database "${target.name}" referenced by alert "${alertName}" was not found. ` +
-            `Make sure it is built in config/backend/azure/azuredatabase/databases.ts (build: true) ` +
+            `Make sure it is built in src/config/backend/azure/azuredatabase/databases.ts (build: true) ` +
             `and clouds.azure.features.dbs is enabled.`,
         );
       }
@@ -82,7 +82,7 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
     if (!app) {
       throw new Error(
         `Container App "${target.name}" referenced by alert "${alertName}" was not found. ` +
-          `Make sure it is defined in config/backend/azure/containerapps.ts (build: true) ` +
+          `Make sure it is defined in src/config/backend/azure/containerapps.ts (build: true) ` +
           `and clouds.azure.features.containers is enabled.`,
       );
     }
@@ -188,7 +188,7 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
 
 /** Stops the synthesis on values Azure would reject or that never alert. */
 function checkAzureUptimeConfig(config: typeof azureAlertingConfig.uptimeCheck): void {
-  const where = "azureAlertingConfig.uptimeCheck (config/backend/azure/azuremonitor.ts)";
+  const where = "azureAlertingConfig.uptimeCheck (src/config/backend/azure/azuremonitor.ts)";
   if (![300, 600, 900].includes(config.frequency)) {
     throw new Error(`${where}: frequency must be 300, 600 or 900 (got ${config.frequency})`);
   }

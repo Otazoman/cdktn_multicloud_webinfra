@@ -4,14 +4,14 @@
 // BGP inside addresses (APIPA, 169.254.0.0/16) for each cloud pair, in one
 // place. Each tunnel uses one /30 with one address per side.
 //
-// Rules (checked by __tests__/addressPlan.test.ts):
+// Rules (checked by __tests__/backend/addressPlan.test.ts):
 //   - Both addresses of a tunnel are host addresses of its /30.
 //   - /30 ranges do not overlap across all pairs.
 //   - Azure-side addresses are within 169.254.21.0 - 169.254.22.255
 //     (Azure custom APIPA range).
 //
 // AWS <-> Google uses the inside addresses assigned by AWS, so it has no
-// entry here. ASNs are set per cloud in config/backend/<cloud>/vpn.ts.
+// entry here. ASNs are set per cloud in src/config/backend/<cloud>/vpn.ts.
 // ---------------------------------------------------------------------------
 
 export interface AwsAzureTunnelAddress {

@@ -1,11 +1,11 @@
 /**
- * Google static sites (FEAT-05, feature: config/frontend/google/staticsites.ts).
- * Called from stacks/FrontendStack.ts. Each built site gets a private Cloud
- * Storage bucket behind a backend bucket (constructs/frontend/googlestaticsite.ts).
+ * Google static sites (FEAT-05, feature: src/config/frontend/google/staticsites.ts).
+ * Called from src/stacks/frontend/FrontendStack.ts. Each built site gets a private Cloud
+ * Storage bucket behind a backend bucket (src/constructs/frontend/googlestaticsite.ts).
  * A dedicated site has its own global load balancer; a shared site is served by
- * a shared load balancer (config/frontend/google/loadbalancers.ts) with the
+ * a shared load balancer (src/config/frontend/google/loadbalancers.ts) with the
  * other sites of that LB. Certificates are Certificate Manager global
- * certificates in a certificate map (constructs/certificates/googlemanagedssl.ts).
+ * certificates in a certificate map (src/constructs/certificates/googlemanagedssl.ts).
  * The A records of each host name point to the LB's static IP in the Google
  * public zone that contains it.
  */
@@ -43,8 +43,8 @@ import { defaultResourceName, idPart, resourceName } from "../../../utils/naming
 /** Cloud Storage bucket names: at most 63 characters, and no "google" */
 const BUCKET_NAME_MAX_LENGTH = 63;
 
-const CONFIG_FILE = "config/frontend/google/staticsites.ts";
-const LB_CONFIG_FILE = "config/frontend/google/loadbalancers.ts";
+const CONFIG_FILE = "src/config/frontend/google/staticsites.ts";
+const LB_CONFIG_FILE = "src/config/frontend/google/loadbalancers.ts";
 
 /** Host name of a site: hostName, or `${name}.${PUBLIC_DOMAIN}` */
 const hostNameOf = (site: GoogleStaticSiteSettings): string =>
@@ -60,7 +60,7 @@ const slugOf = (value: string): string => value.toLowerCase().replace(/[^a-z0-9-
 const defaultBucketName = (key: string): string =>
   `${PROJECT_NAME}-frontend-${slugOf(key)}`.slice(0, BUCKET_NAME_MAX_LENGTH).replace(/-+$/, "");
 
-/** The Google public zone (built, config/publiczones.ts) that contains the host name */
+/** The Google public zone (built, src/config/publiczones.ts) that contains the host name */
 function publicZoneOf(siteName: string, hostName: string, configFile: string): string {
   const zone = publicZoneDomains("google")
     .filter((domain) => hostName === domain || hostName.endsWith(`.${domain}`))
@@ -68,7 +68,7 @@ function publicZoneOf(siteName: string, hostName: string, configFile: string): s
   if (!zone) {
     throw new Error(
       `Google static site "${siteName}" (${configFile}): the host name "${hostName}" is not in a ` +
-        `built Google public zone (config/publiczones.ts, build: true, cloud: "google"). Add the zone ` +
+        `built Google public zone (src/config/publiczones.ts, build: true, cloud: "google"). Add the zone ` +
         `there, or change hostName in ${configFile}.`,
     );
   }
@@ -77,7 +77,7 @@ function publicZoneOf(siteName: string, hostName: string, configFile: string): s
 
 /**
  * Stops the synthesis on references and duplicates among the built sites and
- * load balancers: a frontend site (config/frontend/sites.ts) must refer to a
+ * load balancers: a frontend site (src/config/frontend/sites.ts) must refer to a
  * built Google static site, a dedicated or shared site must refer to a built
  * load balancer, and names, keys and host names must be unique.
  */
@@ -154,7 +154,7 @@ function assertGoogleStaticSites(): void {
     const ref = site.clouds.google?.staticSite;
     if (ref !== undefined && !names.has(ref)) {
       throw new Error(
-        `Frontend site "${site.name}" (config/frontend/sites.ts): clouds.google.staticSite "${ref}" ` +
+        `Frontend site "${site.name}" (src/config/frontend/sites.ts): clouds.google.staticSite "${ref}" ` +
           `is not a built Google static site (build: true in ${CONFIG_FILE}).`,
       );
     }
@@ -346,7 +346,7 @@ export function createGoogleStaticSites(
       throw new Error(
         `Google static site "${site.name}" (${CONFIG_FILE}) has a certificate, which needs the Google ` +
           `public zone of hostName "${p.hostName}". The base stack creates that zone only when ` +
-          `clouds.google.features.dns is enabled (config/commonsettings.ts). Enable features.dns for google, ` +
+          `clouds.google.features.dns is enabled (src/config/commonsettings.ts). Enable features.dns for google, ` +
           `or set certificateConfig.enabled to false in ${CONFIG_FILE}.`,
       );
     }
@@ -392,7 +392,7 @@ export function createGoogleStaticSites(
     if (certificate.enabled && !dnsEnabled) {
       throw new Error(
         `Google frontend load balancer "${lbSettings.name}" (${LB_CONFIG_FILE}) has a certificate, which needs ` +
-          `the Google public zones (clouds.google.features.dns in config/commonsettings.ts). Enable features.dns ` +
+          `the Google public zones (clouds.google.features.dns in src/config/commonsettings.ts). Enable features.dns ` +
           `for google, or set certificateConfig.enabled to false in ${LB_CONFIG_FILE}.`,
       );
     }

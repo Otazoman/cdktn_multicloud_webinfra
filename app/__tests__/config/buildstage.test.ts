@@ -1,5 +1,5 @@
 /**
- * Build stage (config/buildstage.ts): the three API container settings that
+ * Build stage (src/config/buildstage.ts): the three API container settings that
  * follow the first deployment, from state/<env>/build-stage.json.
  */
 import * as fs from "fs";

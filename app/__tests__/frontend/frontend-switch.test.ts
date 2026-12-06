@@ -1,5 +1,5 @@
 /**
- * Frontend switch (config/commonsettings.ts, clouds.<cloud>.features.frontend):
+ * Frontend switch (src/config/commonsettings.ts, clouds.<cloud>.features.frontend):
  * a built frontend site (build: true) is created only when its cloud is
  * enabled and the frontend feature is on. Otherwise it is skipped with a
  * warning, not an error. The settings are changed in memory for each test.
@@ -15,7 +15,7 @@ const savedSites = [...awsStaticSiteConfigs];
 const savedFrontends = [...frontendSiteConfigs];
 const savedAws = clouds.aws;
 
-// The committed examples are built (config/frontend/**): each test declares its own sites
+// The committed examples are built (src/config/frontend/**): each test declares its own sites
 beforeEach(() => {
   awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length);
   frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
@@ -45,7 +45,7 @@ const site = (over: Partial<AwsStaticSiteSettings> = {}): AwsStaticSiteSettings 
 const resourcesOf = (synth: any, type: string): string[] =>
   Object.keys(synth.resource?.[type] ?? {});
 
-const CONFIG_FILE = "config/frontend/aws/staticsites.ts";
+const CONFIG_FILE = "src/config/frontend/aws/staticsites.ts";
 
 describe("enabledBuiltSites", () => {
   test("cloud on, frontend off, build true: a warning and no site", () => {

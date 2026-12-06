@@ -9,7 +9,7 @@ import { createAwsNsDelegation } from "../constructs/dns/delegation/awsnsdelegat
 
 // ---------------------------------------------------------------------------
 // Cross-cloud: delegation of every cloud's public DNS zone from the parent
-// zone (Route 53 of another AWS account, config/base/parentdns.ts). Without
+// zone (Route 53 of another AWS account, src/config/base/parentdns.ts). Without
 // state/<env>/parent-dns.json nothing is created and the NS records are
 // registered by hand, as before. Called from the base stack only.
 // ---------------------------------------------------------------------------

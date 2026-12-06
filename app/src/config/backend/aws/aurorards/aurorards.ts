@@ -2,7 +2,7 @@ import type { AwsRelationalDatabaseConfig } from "../../../../constructs/relatio
 
 /**
  * RDS instances (PostgreSQL only). None is built: the API and the
- * replication use the Aurora cluster below (config/shared/apicontainer.ts). The
+ * replication use the Aurora cluster below (src/config/shared/apicontainer.ts). The
  * fields are those of an Aurora entry, with `identifier` and `username`
  * (docs/configuration/aws.md).
  */
@@ -55,7 +55,7 @@ export const auroraConfigs = [
     // Enhanced Monitoring
     enableEnhancedMonitoring: false,
     // Logs. Each entry here must have a matching CloudWatch Log Group
-    // defined in config/backend/aws/cloudwatchlogs.ts
+    // defined in src/config/backend/aws/cloudwatchlogs.ts
     // (name: /aws/rds/cluster/aurora-postgres-cluster/<export-type>).
     enabledCloudwatchLogsExports: ["postgresql"],
     // Auto upgrade

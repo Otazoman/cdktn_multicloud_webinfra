@@ -121,9 +121,9 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
               ]
             : undefined;
 
-          // The API (config/shared/apicontainer.ts): the service CI/CD deploys to,
+          // The API (src/config/shared/apicontainer.ts): the service CI/CD deploys to,
           // when Google Cloud has a database. It runs as the default compute
-          // service account (CI/CD acts as it: constructs/cicd/googlecicd.ts),
+          // service account (CI/CD acts as it: src/constructs/cicd/googlecicd.ts),
           // which may read only the password secret.
           const api = cicdTargets.has(config.name)
             ? apiContainerSettings(scope, "google", () =>
@@ -142,7 +142,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
             if (!secret) {
               throw new Error(
                 `Cloud Run service "${config.name}" (API): secret "${apiContainerConfig.passwordSecretKey}" ` +
-                  `not found in config/backend/google/secrets.ts`,
+                  `not found in src/config/backend/google/secrets.ts`,
               );
             }
             const project = new DataGoogleProject(
@@ -196,7 +196,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
 
           cloudRunServices[config.name] = res.service;
 
-          // Journal pruning job (config/shared/apicontainer.ts journalPrune): the
+          // Journal pruning job (src/config/shared/apicontainer.ts journalPrune): the
           // API's image (read from the deployed service; CI/CD updates the
           // job afterwards), settings and network, started by Cloud Scheduler.
           if (api && apiContainerConfig.journalPrune.enabled(buildStage())) {
@@ -299,7 +299,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
             ctx.journalPruneJobs[config.name] = job;
           }
 
-          // Replication check job (config/backend/replicationmonitoring.ts): the same
+          // Replication check job (src/config/backend/replicationmonitoring.ts): the same
           // shape as the journal pruning job, with its own command, schedule
           // and invoker service account.
           if (api && replicationMonitoringConfig.job.enabled(buildStage())) {
@@ -407,7 +407,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
     // 6b. Load Balancers
     assertUniqueLoadBalancerHostNames(
       "google",
-      "config/shared/google/cloudloadbalancing.ts",
+      "src/config/shared/google/cloudloadbalancing.ts",
       gcpLbConfigs.filter((config) => config.build),
     );
     gcpLbConfigs

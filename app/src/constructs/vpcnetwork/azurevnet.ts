@@ -183,7 +183,7 @@ export function createAzureVnetResources(
         // Enable/disable network policies for Private Endpoints on this subnet.
         // Must be "Disabled" for subnets hosting Private Endpoints so that NSG
         // and route table policies do not interfere with Private Endpoint traffic.
-        // config/backend/azure/vnet/subnets.ts sets privateEndpointNetworkPoliciesEnabled: false
+        // src/config/backend/azure/vnet/subnets.ts sets privateEndpointNetworkPoliciesEnabled: false
         // for storage-subnet; this maps to privateEndpointNetworkPolicies: "Disabled".
         privateEndpointNetworkPolicies:
           subnetConfig.privateEndpointNetworkPoliciesEnabled !== undefined

@@ -5,7 +5,7 @@ import { LOCATION, PROJECT_NAME } from "../../shared/google/common";
  * Artifact Registry, Cloud Build private pool and GitHub trigger.
  *
  * The build definition is cloudbuild.yaml of the application repository
- * (config/backend/cicd.ts). Pushes to the branches of cicdTrigger start the build.
+ * (src/config/backend/cicd.ts). Pushes to the branches of cicdTrigger start the build.
  */
 export const googleCicdConfigs = [
   {

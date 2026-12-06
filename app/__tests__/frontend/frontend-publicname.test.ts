@@ -30,7 +30,7 @@ const synthOf = (fn: (scope: any) => void): any => JSON.parse(Testing.synthScope
 
 const savedAzureSites = [...azureStaticSiteConfigs];
 
-// The committed examples are built (config/frontend/**): each test declares its own sites
+// The committed examples are built (src/config/frontend/**): each test declares its own sites
 beforeEach(() => {
   awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length);
   frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
@@ -121,7 +121,7 @@ describe("publicName configuration", () => {
     expect(() => specsWithAwsOn()).toThrow(/weight must be an integer/);
   });
 
-  test("defaults: weight 1 and the health check of config/frontend/sites.ts", () => {
+  test("defaults: weight 1 and the health check of src/config/frontend/sites.ts", () => {
     awsStaticSiteConfigs.push(awsSite());
     frontendSiteConfigs.splice(0, frontendSiteConfigs.length, publicSite());
     const [spec] = specsWithAwsOn();

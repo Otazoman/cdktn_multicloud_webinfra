@@ -1,10 +1,10 @@
 // ---------------------------------------------------------------------------
 // Cross-cloud: the public name of a frontend site (FEAT-05 PR5,
-// config/frontend/sites.ts). One name is served by every enabled cloud of a
+// src/config/frontend/sites.ts). One name is served by every enabled cloud of a
 // site through weighted records in one Route 53 public zone (the child AWS
 // account of the frontend), with one Route 53 health check per cloud.
 //
-// Called from stacks/FrontendStack.ts: the zone is created first (the
+// Called from src/stacks/frontend/FrontendStack.ts: the zone is created first (the
 // certificates validate in it), the clouds' static sites are created with the
 // zone, and the weighted records come last (they need the clouds' endpoints).
 // ---------------------------------------------------------------------------
@@ -32,7 +32,7 @@ import { createAwsNsDelegation } from "../../constructs/dns/delegation/awsnsdele
 import { Providers } from "../../providers/providers";
 import { idPart } from "../../utils/naming";
 
-const CONFIG_FILE = "config/frontend/sites.ts";
+const CONFIG_FILE = "src/config/frontend/sites.ts";
 /** Route 53 record TTL of the weighted records (seconds) */
 const PUBLIC_NAME_TTL = 60;
 
@@ -105,11 +105,11 @@ export function frontendPublicNameSpecs(): FrontendPublicNameSpec[] {
       const part = site.clouds[cloud];
       if (!part) return [];
       // A cloud that is disabled, or whose frontend feature is off, serves no
-      // part of the name: a warning, not an error (config/commonsettings.ts)
+      // part of the name: a warning, not an error (src/config/commonsettings.ts)
       if (!isFeatureEnabled(cloud, "frontend")) {
         console.warn(
           `⚠️  Warning: ${label}: clouds.${cloud} is off or its features.frontend is off ` +
-            `(config/commonsettings.ts), so publicName "${name}" is not served by ${cloud}.`,
+            `(src/config/commonsettings.ts), so publicName "${name}" is not served by ${cloud}.`,
         );
         return [];
       }
@@ -125,7 +125,7 @@ export function frontendPublicNameSpecs(): FrontendPublicNameSpec[] {
       // like a frontend site of a cloud whose frontend feature is off
       console.warn(
         `⚠️  Warning: ${label}: no enabled cloud serves publicName "${name}" (enable a cloud and its ` +
-          `features.frontend in config/commonsettings.ts). The name is not created.`,
+          `features.frontend in src/config/commonsettings.ts). The name is not created.`,
       );
       continue;
     }
@@ -263,7 +263,7 @@ export function createFrontendPublicRecords(
   endpoints: FrontendCloudEndpoint[],
 ): void {
   const { spec } = zone;
-  // A cloud without an endpoint is disabled (config/commonsettings.ts): it is
+  // A cloud without an endpoint is disabled (src/config/commonsettings.ts): it is
   // not in the weighted set. The built static sites were checked at synthesis.
   const served = spec.clouds.filter(({ cloud }) =>
     endpoints.some((e) => e.cloud === cloud && e.site === spec.site.clouds[cloud]?.staticSite),

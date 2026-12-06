@@ -1,6 +1,6 @@
 /**
- * Azure static sites (FEAT-05 PR4): config/frontend/azure/*.ts, built by
- * frontend/azure/staticsites.ts into the frontend stack. The config arrays
+ * Azure static sites (FEAT-05 PR4): src/config/frontend/azure/*.ts, built by
+ * src/stacks/frontend/azure/staticsites.ts into the frontend stack. The config arrays
  * are changed in memory for each test and restored afterwards.
  */
 import { PUBLIC_DOMAIN } from "../../src/config/shared/azure/common";
@@ -25,7 +25,7 @@ const savedSites = [...azureStaticSiteConfigs];
 const savedGateways = [...azureFrontendAppGwConfigs];
 const savedFrontends = [...frontendSiteConfigs];
 
-// The committed examples are built (config/frontend/**): each test declares its own sites
+// The committed examples are built (src/config/frontend/**): each test declares its own sites
 beforeEach(() => {
   azureStaticSiteConfigs.splice(0, azureStaticSiteConfigs.length);
   azureFrontendAppGwConfigs.splice(0, azureFrontendAppGwConfigs.length);

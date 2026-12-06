@@ -38,7 +38,7 @@ export function assertUniqueLoadBalancerHostNames(
   }
 }
 
-/** Domains of the public zones built for a cloud (config/publiczones.ts) */
+/** Domains of the public zones built for a cloud (src/config/publiczones.ts) */
 export function publicZoneDomains(cloud: CloudId): string[] {
   return publicZoneConfigs
     .filter((zone) => zone.build && zone.cloud === cloud)
@@ -47,7 +47,7 @@ export function publicZoneDomains(cloud: CloudId): string[] {
 
 /**
  * Stops the synthesis when a built load balancer uses a public DNS subdomain
- * that has no built public zone of its cloud (config/publiczones.ts): the
+ * that has no built public zone of its cloud (src/config/publiczones.ts): the
  * backend stack looks the zone up by name, and the zone is created only by
  * the base stack. Checked only with the cloud's public DNS (dns feature).
  */
@@ -64,7 +64,7 @@ export function assertPublicZonesForLoadBalancers(
     if (!subdomain || zones.has(normalize(subdomain))) continue;
     throw new Error(
       `${cloud}: load balancer "${lb.name}" uses the public zone "${normalize(subdomain)}", which is not ` +
-        `built in config/publiczones.ts (build: true, cloud: "${cloud}"). Add the zone there, or change ` +
+        `built in src/config/publiczones.ts (build: true, cloud: "${cloud}"). Add the zone there, or change ` +
         `dnsConfig.subdomain in ${configFile}.`,
     );
   }
@@ -84,7 +84,7 @@ export function assertUniquePublicZoneNames(
     if (owner) {
       throw new Error(
         `The public zone "${key}" is used by both ${owner} and ${cloud} (the same NS record in ` +
-          `the parent zone). Give each cloud its own PUBLIC_DOMAIN (config/shared/<cloud>/common.ts).`,
+          `the parent zone). Give each cloud its own PUBLIC_DOMAIN (src/config/shared/<cloud>/common.ts).`,
       );
     }
     owners.set(key, cloud);

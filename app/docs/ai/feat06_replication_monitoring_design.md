@@ -184,11 +184,11 @@
 
 **cdktn（`app/`）**
 
-- `config/backend/replicationmonitoring.ts`: 閾値、ジョブの有効化（段階 3）、スケジュール（5 分ごと）、ジョブ名。環境変数として渡す（`backend/clouds/apicontainer.ts` の `replicationCheckEnvironment`）。
-- §4: 3 クラウドのジョブ（`backend/clouds/aws/container.ts`、`backend/clouds/google/container.ts`、`backend/clouds/azure/container.ts`）。AWS は API のタスク定義を EventBridge Scheduler で、Google は Cloud Scheduler から Cloud Run のジョブを、Azure はスケジュール実行の Container Apps のジョブを起動する。
+- `src/config/backend/replicationmonitoring.ts`: 閾値、ジョブの有効化（段階 3）、スケジュール（5 分ごと）、ジョブ名。環境変数として渡す（`src/stacks/backend/clouds/apicontainer.ts` の `replicationCheckEnvironment`）。
+- §4: 3 クラウドのジョブ（`src/stacks/backend/clouds/aws/container.ts`、`src/stacks/backend/clouds/google/container.ts`、`src/stacks/backend/clouds/azure/container.ts`）。AWS は API のタスク定義を EventBridge Scheduler で、Google は Cloud Scheduler から Cloud Run のジョブを、Azure はスケジュール実行の Container Apps のジョブを起動する。
 - §4: ログのアラート `replication-check-failed`（3 クラウド、段階 3 から）。
 - §3: 標準メトリクスのアラーム: Azure（`logical_replication_delay_in_bytes` > 1 GiB、`storage_percent` > 80）、AWS（Aurora `TransactionLogsDiskUsage` > 1 GiB）、Google（Cloud SQL `disk/utilization` > 0.8）。
-- §3: Azure のストレージ自動拡張（`config/backend/azure/azuredatabase/databases.ts` の `autoGrowEnabled: true`。既存サーバーの in-place 更新）。
+- §3: Azure のストレージ自動拡張（`src/config/backend/azure/azuredatabase/databases.ts` の `autoGrowEnabled: true`。既存サーバーの in-place 更新）。
 
 **未実装・残り（逸脱と未確定）**
 

@@ -1,14 +1,14 @@
 // ---------------------------------------------------------------------------
 // Public DNS zones (features.dns)
 //
-// The public zones are created by the base stack (stacks/BaseStack.ts), not
+// The public zones are created by the base stack (src/stacks/base/BaseStack.ts), not
 // by the backend stack, so they are independent of the load balancers: a
 // zone exists whether or not a load balancer uses it. The backend stack
 // looks each zone up by name (data sources) and creates the A records.
 //
 // Every load balancer whose dnsConfig.subdomain is used (build: true, with
 // features.dns) needs a build: true zone of the same cloud here; the
-// synthesis stops otherwise (shared/hostnames.ts).
+// synthesis stops otherwise (src/shared/hostnames.ts).
 // ---------------------------------------------------------------------------
 
 import type { CloudId } from "./commonsettings";

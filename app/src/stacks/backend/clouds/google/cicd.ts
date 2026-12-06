@@ -57,7 +57,7 @@ export function createGoogleCicd(ctx: GoogleBuildContext): void {
             throw new Error(
               `Cloud Build trigger "${githubTrigger.name}" (deployTarget): Cloud Run service ` +
                 `"${target.cloudRunServiceName}" not found (or build: false, or containers disabled) ` +
-                `in config/backend/google/cloudrun.ts`,
+                `in src/config/backend/google/cloudrun.ts`,
             );
           }
         }

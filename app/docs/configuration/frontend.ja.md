@@ -2,7 +2,7 @@
 
 [English](frontend.md)
 
-ディレクトリ：`config/frontend/`。フロントエンドのサイトは `frontend` スタック（`stacks/FrontendStack.ts`）が作ります。このスタックは `base` だけに依存します。共通の決まり（`build`、`key`、`names`、名前による参照）は [README.ja.md](README.ja.md) にあります。AWS、Google、Azure の静的サイトを実装しています。
+ディレクトリ：`src/config/frontend/`。フロントエンドのサイトは `frontend` スタック（`src/stacks/frontend/FrontendStack.ts`）が作ります。このスタックは `base` だけに依存します。共通の決まり（`build`、`key`、`names`、名前による参照）は [README.ja.md](README.ja.md) にあります。AWS、Google、Azure の静的サイトを実装しています。
 
 ## サイト（`sites.ts`）
 
@@ -10,12 +10,12 @@
 
 | 項目 | 内容 | 指定できる値 | 既定値 | 備考 |
 |---|---|---|---|---|
-| `build` | サイトを作り、検証する | `boolean` | **必須** | `false`：検証も作成もしない。`true` でも、クラウドが有効で `clouds.<クラウド>.features.frontend` が `true`（`config/commonsettings.ts`）のときだけ作ります。そうでなければ警告を出して、サイトを飛ばします |
+| `build` | サイトを作り、検証する | `boolean` | **必須** | `false`：検証も作成もしない。`true` でも、クラウドが有効で `clouds.<クラウド>.features.frontend` が `true`（`src/config/commonsettings.ts`）のときだけ作ります。そうでなければ警告を出して、サイトを飛ばします |
 | `name` | サイトの論理名 | 文字列 | **必須** | |
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | 名前を変えるときも保つ |
-| `clouds.aws.staticSite` | サイトを配信する AWS の静的サイト（`config/frontend/aws/staticsites.ts`） | 作成対象の AWS 静的サイトの名前 | — | `aws/staticsites.ts` で `build: true` でなければ、synth がエラーで止まる |
-| `clouds.google.staticSite` | サイトを配信する Google の静的サイト（`config/frontend/google/staticsites.ts`） | 作成対象の Google 静的サイトの名前 | — | AWS の `clouds.aws.staticSite` と同じ決まり |
-| `clouds.azure.staticSite` | サイトを配信する Azure の静的サイト（`config/frontend/azure/staticsites.ts`） | 作成対象の Azure 静的サイトの名前 | — | AWS の `clouds.aws.staticSite` と同じ決まり |
+| `clouds.aws.staticSite` | サイトを配信する AWS の静的サイト（`src/config/frontend/aws/staticsites.ts`） | 作成対象の AWS 静的サイトの名前 | — | `aws/staticsites.ts` で `build: true` でなければ、synth がエラーで止まる |
+| `clouds.google.staticSite` | サイトを配信する Google の静的サイト（`src/config/frontend/google/staticsites.ts`） | 作成対象の Google 静的サイトの名前 | — | AWS の `clouds.aws.staticSite` と同じ決まり |
+| `clouds.azure.staticSite` | サイトを配信する Azure の静的サイト（`src/config/frontend/azure/staticsites.ts`） | 作成対象の Azure 静的サイトの名前 | — | AWS の `clouds.aws.staticSite` と同じ決まり |
 | `clouds.aws.weight` | 公開の名前での AWS の重み | 0〜255 の整数 | `1`（`FRONTEND_DEFAULT_WEIGHT`） | `publicName` と一緒に使う（クラウドごと） |
 | `clouds.google.weight`、`clouds.azure.weight` | Google、Azure も同じ | 0〜255 の整数 | `1` | 同上 |
 | `healthCheck.path` | ヘルスチェックのパス | 文字列 | `/`（`FRONTEND_DEFAULT_HEALTH_PATH`） | `publicName` と一緒に使う（各クラウド自身のホスト名を HTTPS で確認） |
@@ -25,11 +25,11 @@
 | `zone.createZone` | `publicName` の Route 53 公開ゾーンを作る（AWS の子アカウント） | `true` | なし | `true` が必要（既存のゾーンは未対応） |
 | `zone.delegateFromParent` | そのゾーンの NS レコードを親ゾーンに追加する | 真偽値 | なし | `state/<env>/parent-dns.json` が要る（[../getting-started.ja.md](../getting-started.ja.md)）。ない場合は NS を手で登録する（警告が出る） |
 
-`config/commonsettings.ts` で `enabled: false` のクラウドは、公開の名前の重み付けレコードに入りません。
+`src/config/commonsettings.ts` で `enabled: false` のクラウドは、公開の名前の重み付けレコードに入りません。
 
 ### 公開の名前（`publicName`）
 
-例（`config/frontend/sites.ts`、環境ごとの dev の名前）：
+例（`src/config/frontend/sites.ts`、環境ごとの dev の名前）：
 
 ```ts
 publicName: byEnv({ default: undefined, dev: "feweb.tohonokai.com" }),
@@ -73,7 +73,7 @@ zone: { createZone: true, delegateFromParent: true },
 
 ### 証明書の期限と更新の監視（`notifications.ts`）
 
-`config/frontend/notifications.ts`：宛先の既定は `ALERT_EMAILS`（`config/shared/notifications.ts`）。フロントエンドの通知だけ別の宛先にするには `.env.<env>` に `FRONTEND_ALERT_EMAILS`（カンマ区切り）を設定します。
+`src/config/frontend/notifications.ts`：宛先の既定は `ALERT_EMAILS`（`src/config/shared/notifications.ts`）。フロントエンドの通知だけ別の宛先にするには `.env.<env>` に `FRONTEND_ALERT_EMAILS`（カンマ区切り）を設定します。
 
 | クラウド | 内容 | 閾値の設定 |
 |---|---|---|
@@ -113,7 +113,7 @@ Azure の更新アラートは、スケジュールされたクエリのルー�
 | `names.bucket` | S3 バケット名 | 文字列 | 自動：`<PROJECT_NAME>-aws-frontend-bucket-<key>` の接頭辞（37 文字以内、末尾は `-`）。AWS が一意な接尾辞を付ける | S3 のバケット名は全世界で一意。正確な名前を使うなら指定する |
 | `names.distribution` | ディストリビューションの Name タグ | 文字列 | `<PROJECT_NAME>-aws-frontend-distribution-<key>` | CloudFront には名前がないため、`Name` タグに使う |
 | `names.originAccessControl` | オリジンアクセスコントロールの名前 | 文字列 | `<PROJECT_NAME>-aws-frontend-oac-<key>` | |
-| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`config/shared/aws/common.ts`） | 作成対象の AWS 公開ゾーン（`config/publiczones.ts`）に含まれること。なければ synth がエラーで止まる。作成対象のサイトの中で一意 |
+| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`src/config/shared/aws/common.ts`） | 作成対象の AWS 公開ゾーン（`src/config/publiczones.ts`）に含まれること。なければ synth がエラーで止まる。作成対象のサイトの中で一意 |
 | `certificateConfig.enabled` | `hostName` の証明書を作る | `boolean` | **必須** | `true` には `clouds.aws.features.dns` が必要（AWS の公開ゾーンは、その場合だけ base スタックが作る）。なければ synth がエラーで止まる。`false`：CloudFront の既定ドメイン（`xxxx.cloudfront.net`）で、CloudFront の既定の証明書を使って配信する。エイリアスも DNS レコードも作らない |
 | `certificateConfig.mode` | 証明書の取得方法 | `"AWS_MANAGED"` \| `"IMPORT"` | **必須** | `AWS_MANAGED`：ACM が `hostName` のゾーンで DNS 検証して発行する。`IMPORT`：下のファイルを ACM に取り込む |
 | `certificateConfig.certificatePath` | `IMPORT`：証明書ファイル | パス | — | synth のときに読む |
@@ -138,9 +138,9 @@ Azure の更新アラートは、スケジュールされたクエリのルー�
 | `build` | サイトを作り、検証する | `boolean` | **必須** | |
 | `name` | 論理名。`sites.ts` から参照する | 文字列 | **必須** | 作成対象の Google 静的サイトの中で一意 |
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | |
-| `names.bucket` | バケット名 | 文字列 | `<PROJECT_NAME>-frontend-<key>`（`config/shared/google/common.ts` の `PROJECT_NAME`。Google のプロジェクト ID） | Cloud Storage のバケット名は全世界で一意。最大 63 文字で、`google` を含めない。違えば synth がエラーで止まる。既定の名前が使われていれば指定する |
-| `names.backendBucket` | バックエンドバケットの名前 | 文字列 | `<PROJECT_NAME>-google-frontend-backend-bucket-<key>`（`config/naming.ts` の `PROJECT_NAME`） | |
-| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`config/shared/google/common.ts`） | 作成対象の Google 公開ゾーン（`config/publiczones.ts`）に含まれること。作成対象のサイトの中で一意 |
+| `names.bucket` | バケット名 | 文字列 | `<PROJECT_NAME>-frontend-<key>`（`src/config/shared/google/common.ts` の `PROJECT_NAME`。Google のプロジェクト ID） | Cloud Storage のバケット名は全世界で一意。最大 63 文字で、`google` を含めない。違えば synth がエラーで止まる。既定の名前が使われていれば指定する |
+| `names.backendBucket` | バックエンドバケットの名前 | 文字列 | `<PROJECT_NAME>-google-frontend-backend-bucket-<key>`（`src/config/naming.ts` の `PROJECT_NAME`） | |
+| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`src/config/shared/google/common.ts`） | 作成対象の Google 公開ゾーン（`src/config/publiczones.ts`）に含まれること。作成対象のサイトの中で一意 |
 | `location` | バケットのロケーション | 文字列（例：`ASIA-NORTHEAST1`） | **必須** | |
 | `entry` | サイトの LB | `{ type: "dedicated", certificateConfig }` \| `{ type: "shared", lbName }` | **必須** | `dedicated`：サイト専用の LB を作り、`hostName` の証明書を持つ。`shared`：`lbName` は `loadbalancers.ts` の作成対象のエントリーでなければ synth がエラーで止まる |
 | `website.mainPageSuffix` | バケットのメインページ | 文字列 | `index.html` | |
@@ -157,7 +157,7 @@ Azure の更新アラートは、スケジュールされたクエリのルー�
 | `build` | LB を作り、検証する | `boolean` | **必須** | 作成対象のサイトがどれも使わない構築済みの LB は、警告を出して飛ばす（何も作らない） |
 | `name` | 論理名。`entry.lbName` から参照する | 文字列 | **必須** | |
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | |
-| `names.staticIp` / `urlMap` / `httpsProxy` / `httpProxy` / `forwardingRule` / `certificateMap` | リソース名 | 文字列 | `<PROJECT_NAME>-google-frontend-<種類>-<key>`（`config/naming.ts` の `PROJECT_NAME`） | 専用のサイトも、自分の鍵で同じ既定値を使う |
+| `names.staticIp` / `urlMap` / `httpsProxy` / `httpProxy` / `forwardingRule` / `certificateMap` | リソース名 | 文字列 | `<PROJECT_NAME>-google-frontend-<種類>-<key>`（`src/config/naming.ts` の `PROJECT_NAME`） | 専用のサイトも、自分の鍵で同じ既定値を使う |
 | `certificateConfig.enabled` | サイトのホスト名すべてに証明書を付け、443 で HTTPS にする | `boolean` | **必須** | `true` には `clouds.google.features.dns` が必要。`false`：80 の HTTP だけ。証明書はない |
 | `certificateConfig.mode` | `"CERTIFICATE_MANAGER"` \| `"IMPORT"` | **必須** | `CERTIFICATE_MANAGER`：ホスト名すべてを含む Google 管理の証明書を 1 つ。`IMPORT`：ホスト名すべてを含む証明書ファイルの組を 1 つ |
 | `certificateConfig.certificatePath` / `privateKeyPath` | `IMPORT`：PEM ファイル | パス | — | synth のときに読む。鍵はコミットしない |
@@ -187,7 +187,7 @@ LB ごとに作るもの：グローバルの固定 IP、URL マップ（最初�
 
 複数の Gateway（専用サイトと共有 Gateway）は、フロントエンドの VNet の Gateway 用 subnet（`10.200.0.0/24`、v2 では `/24` を推奨）を共有します。Gateway ごとに、パブリック IP、ID、証明書、更新ジョブ、リスナーの上限（Basic は Gateway 1 つあたりリスナー 5、ルーティング規則 5）を持ちます。同じリソース名になる Gateway が 2 つ以上ある場合（例：専用サイトのキーが共有 Gateway のキーと同じ）は synth が止まります。
 
-**最初の deploy の前に、リソースグループを手で作ってください。** cdktn は作りません。名前は `frontendAzureNetworkConfig.resourceGroupName`（既定は `config/shared/azure/common.ts` の `RESOURCE_GROUP`）です。フロントエンドのリソースはこのグループに作られます。
+**最初の deploy の前に、リソースグループを手で作ってください。** cdktn は作りません。名前は `frontendAzureNetworkConfig.resourceGroupName`（既定は `src/config/shared/azure/common.ts` の `RESOURCE_GROUP`）です。フロントエンドのリソースはこのグループに作られます。
 
 | 項目 | 内容 | 指定できる値 | 既定値 | 備考 |
 |---|---|---|---|---|
@@ -196,7 +196,7 @@ LB ごとに作るもの：グローバルの固定 IP、URL マップ（最初�
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | |
 | `names.storageAccount` | ストレージアカウント名 | 3〜24 文字の小文字英数字 | `<PROJECT_NAME>azurefe<key>` | ストレージアカウント名は全世界で一意。既定の名前が無効なら synth が止まるので、名前を指定する |
 | `names.appGateway` | 専用サイトの Application Gateway | 文字列 | `<PROJECT_NAME>-azure-fe-appgw-<key>` | |
-| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`config/shared/azure/common.ts`） | 作成対象の Azure 公開ゾーン（`config/publiczones.ts`）に含まれること。作成対象のサイトの中で一意 |
+| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`src/config/shared/azure/common.ts`） | 作成対象の Azure 公開ゾーン（`src/config/publiczones.ts`）に含まれること。作成対象のサイトの中で一意 |
 | `entry` | サイトの Gateway | `{ type: "dedicated", sku, capacity?, certificateConfig }` \| `{ type: "shared", lbName }` | **必須** | `dedicated`：サイト専用の Gateway を作り、`hostName` の証明書を付ける。`shared`：`lbName` は `appgateways.ts` の作成対象の項目であること。でなければ synth が止まる |
 | `entry.sku`（dedicated） | Gateway の SKU | `"Basic"` \| `"Standard_v2"` | **必須** | 下の Basic の注意 |
 | `entry.capacity`（dedicated） | インスタンス数 | 数値 | `1` | `Basic` は 1 または 2 |
@@ -235,7 +235,7 @@ LB ごとに作るもの：グローバルの固定 IP、URL マップ（最初�
 - VNet `10.200.0.0/16`（`frontendAzureNetworkConfig.vnetAddressSpace`）と、Gateway だけを置く subnet `10.200.0.0/24`。バックエンドの VNet（`10.0.0.0/16`、`10.1.0.0/16`、`10.2.0.0/16`、`10.100.0.0/16`）と重ならない（フロントエンドのテストで確認）。
 - ストレージアカウント（StorageV2、LRS、TLS 1.2 以上、HTTPS のみ、匿名の BLOB コンテナーなし）と静的サイト。Gateway のバックエンドは、このアカウントの Web エンドポイント（`primary_web_host`）。HTTPS の 443 で、Host ヘッダーはそのホスト名に置き換え、ヘルスプローブも同じホスト名を使う。
 - Gateway：Standard の固定パブリック IP、ホスト名ごとの 443 の HTTPS リスナー（証明書付き）、ホスト名ごとの 80 の HTTP リスナー。証明書があれば HTTPS へ転送し、なければサイトを配信する。1 つの Gateway の複数のサイトは Host ヘッダーで振り分ける。
-- `LETS_ENCRYPT` のときだけ：Key Vault `multicloud-fe-kv-001`（`config/frontend/azure/keyvault.ts`。全世界で一意の名前、3〜24 文字）を **公開ネットワークアクセス有効・RBAC のみ** で作る（プライベートエンドポイントも Private DNS ゾーンもなし）。Gateway のユーザー割り当てマネージド ID に、この Key Vault の「Key Vault Secrets User」を付ける。VNet のない Container Apps 環境（`frontend-cert-env`）に、Gateway ごとの更新ジョブを置く（`constructs/container/azurecertjob.ts`。バックエンドのスクリプト `scripts/azure/cert-renew.sh` を使う）。ジョブのシステム ID には、Azure 公開ゾーンに「DNS Zone Contributor」、Key Vault に「Key Vault Certificates Officer」を付ける。deploy はジョブを 1 回起動して終わるまで待つ（`scripts/azure-cert-job-wait.sh`）。そのため、Gateway を作る前に証明書がある。Gateway はバージョンなしで証明書を参照するので、更新も拾う。
+- `LETS_ENCRYPT` のときだけ：Key Vault `multicloud-fe-kv-001`（`src/config/frontend/azure/keyvault.ts`。全世界で一意の名前、3〜24 文字）を **公開ネットワークアクセス有効・RBAC のみ** で作る（プライベートエンドポイントも Private DNS ゾーンもなし）。Gateway のユーザー割り当てマネージド ID に、この Key Vault の「Key Vault Secrets User」を付ける。VNet のない Container Apps 環境（`frontend-cert-env`）に、Gateway ごとの更新ジョブを置く（`src/constructs/container/azurecertjob.ts`。バックエンドのスクリプト `scripts/azure/cert-renew.sh` を使う）。ジョブのシステム ID には、Azure 公開ゾーンに「DNS Zone Contributor」、Key Vault に「Key Vault Certificates Officer」を付ける。deploy はジョブを 1 回起動して終わるまで待つ（`scripts/azure-cert-job-wait.sh`）。そのため、Gateway を作る前に証明書がある。Gateway はバージョンなしで証明書を参照するので、更新も拾う。
 - ホスト名ごとの A レコード（`features.dns`）。Azure 公開ゾーンに、Gateway の公開 IP を指す。
 
 出力：ストレージアカウント名、Web ホスト、Gateway の公開 IP（`azure-static-<key>-storage-account-name`、`azure-static-<key>-web-host`、`azure-static-gateway-<Gateway の key>-ip`）。
@@ -250,7 +250,7 @@ Basic SKU の注意（preview。サブスクリプションで機能 `AllowAppli
 
 ## 例
 
-`feweb` は、`build: true` と証明書の有効化で、`sites.ts`（公開の名前 `feweb.tohonokai.com`。名前は環境ごとに `byEnv` で設定）と、`aws/staticsites.ts`、`google/staticsites.ts`、`azure/staticsites.ts` に宣言されています。3 つの専用サイトが `feweb` を配信します。例そのものは何も切り替えません。各クラウドは、`config/commonsettings.ts` の `clouds.<クラウド>.enabled` と `features.frontend` が有効なときだけ作ります。無効なクラウドは、合成時に警告を出して飛ばします。
+`feweb` は、`build: true` と証明書の有効化で、`sites.ts`（公開の名前 `feweb.tohonokai.com`。名前は環境ごとに `byEnv` で設定）と、`aws/staticsites.ts`、`google/staticsites.ts`、`azure/staticsites.ts` に宣言されています。3 つの専用サイトが `feweb` を配信します。例そのものは何も切り替えません。各クラウドは、`src/config/commonsettings.ts` の `clouds.<クラウド>.enabled` と `features.frontend` が有効なときだけ作ります。無効なクラウドは、合成時に警告を出して飛ばします。
 
 共有の例（`google/loadbalancers.ts` の `frontend-shared`、`azure/appgateways.ts` の `frontend-appgw`）は `build: true` ですが、まだそれを使う構築済みのサイトがありません。そのため、それぞれ警告を出して飛ばし、何も作りません。使うには、その名前の `entry: { type: "shared", lbName }` を持つ構築済みのサイトを追加します。
 
@@ -258,11 +258,11 @@ Basic SKU の注意（preview。サブスクリプションで機能 `AllowAppli
 
 ### クラウドごとの前提
 
-| クラウド | 必要な設定（`config/commonsettings.ts`） | 備考 |
+| クラウド | 必要な設定（`src/config/commonsettings.ts`） | 備考 |
 |---|---|---|
 | AWS | `clouds.aws.enabled: true`、`features.frontend: true`、`features.dns: true`（`PUBLIC_DOMAIN` のゾーンは `dns` のときだけ作られる） | 公開の名前のゾーンは AWS の子アカウントに作られるため、AWS のクラウドが他で無効でも AWS の認証情報が要ります |
-| Google | `clouds.google.enabled: true`、`features.frontend: true`、`features.dns: true`。Google のプロジェクト `PROJECT_NAME`（`config/shared/google/common.ts`） | ホスト名の Google の公開ゾーンが `config/publiczones.ts` で構築されている必要があります |
+| Google | `clouds.google.enabled: true`、`features.frontend: true`、`features.dns: true`。Google のプロジェクト `PROJECT_NAME`（`src/config/shared/google/common.ts`） | ホスト名の Google の公開ゾーンが `src/config/publiczones.ts` で構築されている必要があります |
 | Azure | `clouds.azure.enabled: true`、`features.frontend: true`、`features.dns: true`。Application Gateway の Basic SKU。専用の証明書に Let's Encrypt | |
 | `feweb.tohonokai.com`（公開の名前） | 親ゾーンへの委任（`state/<環境名>/parent-dns.json`、または NS レコードを手で追加） | ファイルがなければ警告が出ます |
 
-各クラウドのホスト名 `feweb.<PUBLIC_DOMAIN>` には、そのクラウドの公開ゾーン（`config/publiczones.ts` で構築したもの）が要ります。
+各クラウドのホスト名 `feweb.<PUBLIC_DOMAIN>` には、そのクラウドの公開ゾーン（`src/config/publiczones.ts` で構築したもの）が要ります。

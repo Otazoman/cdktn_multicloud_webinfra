@@ -24,7 +24,7 @@ export const azureKeyVaultConfig = {
   softDeleteRetentionDays: 7,
   /** When true, the vault cannot be purged until the retention ends */
   purgeProtectionEnabled: false,
-  /** Subnet of the private endpoint (config/backend/azure/vnet/subnets.ts) */
+  /** Subnet of the private endpoint (src/config/backend/azure/vnet/subnets.ts) */
   subnetName: "private-endpoint-subnet",
   /**
    * Principals (object IDs of users / groups) allowed to read and write the

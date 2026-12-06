@@ -100,7 +100,7 @@ export const setupGoogleForwardingZones = (
   }
 
   // Cloud SQL resolves the forwarded domains through this VPC
-  // (config/backend/google/privatezone.ts peeredDnsDomainNames)
+  // (src/config/backend/google/privatezone.ts peeredDnsDomainNames)
   const psa = scope.node.tryFindChild(googlePsaConfig.psaConstructId);
   if (enableForwarding && psa instanceof GooglePrivateServiceAccess) {
     filteredForwardingDomains

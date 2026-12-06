@@ -1,16 +1,16 @@
 // ---------------------------------------------------------------------------
 // Frontend sites (FEAT-05). One entry per public site; each cloud's part of
 // the site refers to a static site of that cloud by name (`staticSite`):
-// clouds.aws -> config/frontend/aws/staticsites.ts,
-// clouds.google -> config/frontend/google/staticsites.ts.
-// clouds.azure -> config/frontend/azure/staticsites.ts.
+// clouds.aws -> src/config/frontend/aws/staticsites.ts,
+// clouds.google -> src/config/frontend/google/staticsites.ts.
+// clouds.azure -> src/config/frontend/azure/staticsites.ts.
 //
 // publicName: one name served by every enabled cloud of the site (weighted
-// records in the zone of the name, frontend/publicName.ts). Omit it
+// records in the zone of the name, src/stacks/frontend/publicName.ts). Omit it
 // for a site that is served under the cloud names only (the default).
 // zone: createZone creates the public hosted zone of publicName in AWS (the
 // child account of the frontend); delegateFromParent adds its NS records to
-// the parent zone (state/<env>/parent-dns.json, see config/base/parentdns.ts).
+// the parent zone (state/<env>/parent-dns.json, see src/config/base/parentdns.ts).
 // ---------------------------------------------------------------------------
 
 import { byEnv } from "../environment";
@@ -25,7 +25,7 @@ export const FRONTEND_DEFAULT_REQUEST_INTERVAL = 30;
 export const FRONTEND_DEFAULT_FAILURE_THRESHOLD = 3;
 
 export interface FrontendCloudSite {
-  /** Name of the static site of this cloud (config/frontend/<cloud>/...) */
+  /** Name of the static site of this cloud (src/config/frontend/<cloud>/...) */
   staticSite: string;
   /** Relative weight (default: FRONTEND_DEFAULT_WEIGHT) */
   weight?: number;
@@ -69,8 +69,8 @@ export interface FrontendSiteSettings {
 export const frontendSiteConfigs: FrontendSiteSettings[] = [
   {
     // Example: built. Served by the dedicated static sites of all three clouds
-    // (feweb in each config/frontend/<cloud>/staticsites.ts). Whether it is
-    // created depends on clouds.<cloud> and features.frontend (config/commonsettings.ts).
+    // (feweb in each src/config/frontend/<cloud>/staticsites.ts). Whether it is
+    // created depends on clouds.<cloud> and features.frontend (src/config/commonsettings.ts).
     build: true,
     name: "feweb",
     publicName: byEnv({

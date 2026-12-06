@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run by `cdktn deploy` (local-exec, constructs/container/azurecertjob.ts):
+# Run by `cdktn deploy` (local-exec, src/constructs/container/azurecertjob.ts):
 # starts the certificate renewal job once and waits until it succeeds, so
 # that the certificate is in the Key Vault before the Application Gateway
 # that references it is created. Uses the ARM REST API with curl and jq

@@ -6,7 +6,7 @@ import { LOCATION, RESOURCE_GROUP } from "./common";
  * enabled.
  *
  * The build definition is azure-pipelines.yml of the application repository
- * (config/backend/cicd.ts). It runs on a Managed DevOps Pool whose agents are joined
+ * (src/config/backend/cicd.ts). It runs on a Managed DevOps Pool whose agents are joined
  * to the VNet (the ACR is reachable only through its private endpoint),
  * pushes the image to the ACR and updates the Container App.
  *
@@ -40,7 +40,7 @@ export const azureDevOpsConfig = {
     name: "multicloud-devops-pool",
     devCenterName: "multicloud-devcenter",
     devCenterProjectName: "multicloud-devcenter-project",
-    /** Subnet of the agents (config/backend/azure/vnet/subnets.ts), delegated to Microsoft.DevOpsInfrastructure/pools */
+    /** Subnet of the agents (src/config/backend/azure/vnet/subnets.ts), delegated to Microsoft.DevOpsInfrastructure/pools */
     subnetName: "devops-pool-subnet",
     /** VM size of an agent */
     vmSize: "Standard_D2ads_v5",

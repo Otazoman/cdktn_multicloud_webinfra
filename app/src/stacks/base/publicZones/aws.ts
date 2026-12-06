@@ -8,7 +8,7 @@ import { publicZoneDomains } from "../../../shared/hostnames";
 
 /**
  * Public DNS zones (feature: dns). Called from the base stack only
- * (stacks/BaseStack.ts); the zones are listed in config/publiczones.ts.
+ * (src/stacks/base/BaseStack.ts); the zones are listed in src/config/publiczones.ts.
  */
 export function createAwsPublicZones(
   scope: Construct,

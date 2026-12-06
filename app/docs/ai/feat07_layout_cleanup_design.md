@@ -252,3 +252,23 @@ app/
 
 - `AGENTS.md` §6.1 と §7 の config の一覧（`loaders/`、`config/backend/crosscloud.ts`）は、PR-b で docs と一緒に直す。
 - `crosscloud.ts` は名前付きの再エクスポートで、barrel に近い。PR-b で残すか決める。
+
+## 10. PR-b 実装メモ（2026-12-06）
+
+- ブランチ `refactor/feat07-pr-b-src-layout`（`origin/main` の `c82af44` から）。
+- §1〜§9 の配置（`stacks/`、`base/` などが app 直下）は PR-b の前の状態。PR-b の後のパスは `src/` 配下（§4 の「新しい場所」）。
+- コミット:
+  - `fea0e56` refactor: move code under src/ and merge stack definitions with assembly（`git mv` で移動し、import を書き換えた。ファイル名は変えていない）
+  - `2025dd8` refactor: remove config barrels; import definitions directly（`config/backend/<cloud>/<cloud>settings.ts` を削除。利用側 36 ファイル・89 の名前を定義元へ直接 import）
+  - `5071e2f` test: group __tests__ by area（25 ファイルを `__tests__/{base,backend,frontend,config,shared,regression}/` へ）
+  - 次のコミット: docs と、コメント・エラーメッセージの path の書き換え
+  - 最後のコミット: `scripts/azure/cert-renew.sh` のコメント（合成結果に入るため別コミット）
+- 判断:
+  - `config/backend/crosscloud.ts`: 名前付きの再エクスポートのまま残した（PR-a で承認した入口）。定義は移していない。残す・定義を移す・削除する、のどれにするかは未決（利用者の判断）。
+  - `src/config/` から `src/constructs/` の型を import している 8 ファイルがある（type-only）。§6.1 は「型（`import type`）」と書いた。このままにするかは未決。
+  - 「`src/config/` は `src/utils/env.ts` だけを import する」は、`src/config/shared/notifications.ts` などで実行時に使っている。§6.1 に入れた。
+- 検証（各コミット）:
+  - `tsc --noEmit`: 成功。
+  - jest: 25 スイート・397 テスト（PR-b の前と同じ）。
+  - 合成（base・backend・frontend、各 32 ケース）: base と frontend はベースラインと一致。backend は 32 ケース中 8 ケースのエラー文の `config/` が `src/config/` に変わっただけ（コミット 4）。
+- 途中の注意: `scripts/build-stage.sh` の `commonsettings.ts` の参照は、コミット 1 で見落とし、コミット 4 で直した（コミット 1〜3 の間は、hostZones の注記が出ない状態だった）。

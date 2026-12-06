@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Cross-cloud: monitoring of the frontend certificates (FEAT-05 PR5,
-// config/frontend/notifications.ts). Each cloud alerts on its own certificate
+// src/config/frontend/notifications.ts). Each cloud alerts on its own certificate
 // expiry, through its own notification target:
 //   AWS    - ACM DaysToExpiry alarm (metric in us-east-1) -> SNS topic (us-east-1)
 //   Google - uptime check (validateSsl) + SSL expiry alert policy -> email channel

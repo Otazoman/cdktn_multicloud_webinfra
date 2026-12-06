@@ -10,7 +10,7 @@ Deploy / destroy procedures and known issues. Run all commands inside the
 
 Each container works on one environment (`DEPLOY_ENV`, set when the container
 is started) with that environment's credentials (`.env.<env>`), settings
-(`byEnv` in `config/`) and state (`state/<env>/base.tfstate`, `backend.tfstate` and `frontend.tfstate`, see Stacks).
+(`byEnv` in `src/config/`) and state (`state/<env>/base.tfstate`, `backend.tfstate` and `frontend.tfstate`, see Stacks).
 
 ```bash
 # on the host
@@ -29,9 +29,9 @@ The app has three stacks (`app.ts`):
 
 | Stack | Contents | State |
 |---|---|---|
-| `base` | Public DNS zones of the clouds (`config/publiczones.ts`, features.dns) and their NS records in the parent zone | `state/<env>/base.tfstate` |
+| `base` | Public DNS zones of the clouds (`src/config/publiczones.ts`, features.dns) and their NS records in the parent zone | `state/<env>/base.tfstate` |
 | `backend` | Everything else: networks, databases, platforms, load balancers, DNS A records, private DNS | `state/<env>/backend.tfstate` |
-| `frontend` | Frontend sites (`config/frontend/`): AWS static sites (S3 bucket, CloudFront, certificate, DNS records of the site) and Google static sites (Cloud Storage bucket, global load balancer, certificate, DNS records of the site) | `state/<env>/frontend.tfstate` |
+| `frontend` | Frontend sites (`src/config/frontend/`): AWS static sites (S3 bucket, CloudFront, certificate, DNS records of the site) and Google static sites (Cloud Storage bucket, global load balancer, certificate, DNS records of the site) | `state/<env>/frontend.tfstate` |
 
 The backend and the frontend look the zones up by name, so `base` is deployed
 first and destroyed last. The frontend does not depend on the backend. The
@@ -50,7 +50,7 @@ cdktn deploy base frontend
 cdktn destroy frontend base
 ```
 
-Notes on the Google static sites (`config/frontend/google/`):
+Notes on the Google static sites (`src/config/frontend/google/`):
 
 - A bucket with objects is not deleted unless its `forceDestroy` is `true`. The
   example sets it to `true` in dev only (`byEnv`); in other environments empty the bucket
@@ -60,11 +60,11 @@ Notes on the Google static sites (`config/frontend/google/`):
   can finish before the certificate is active, and HTTPS then fails until it is.
   The issuance time has not been measured yet.
 
-Notes on the Azure static sites (`config/frontend/azure/`):
+Notes on the Azure static sites (`src/config/frontend/azure/`):
 
 - The resource group of the frontend must exist before the first deploy. cdktn does not
   create it: `az group create --name rg_multicloud --location "Japan East"` (the name is
-  `frontendAzureNetworkConfig.resourceGroupName` in `config/frontend/azure/network.ts`).
+  `frontendAzureNetworkConfig.resourceGroupName` in `src/config/frontend/azure/network.ts`).
 - The Basic SKU is a preview: register the feature once per subscription and wait until
   it shows `Registered`, then register the provider:
   `az feature register --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku`,
@@ -102,7 +102,7 @@ cdktn diff backend   # in the container of that environment: expect no changes
 ```
 
 Also move the credentials (repository root `.env`) and the secrets
-(`config/.env`) into `.env.<env>` (template: `.env.ENV.sample`), keeping only
+(`src/config/.env`) into `.env.<env>` (template: `.env.ENV.sample`), keeping only
 the tool versions in `.env`.
 
 ## Build an environment
@@ -113,12 +113,12 @@ getting-started, "Overview").
 
 `cdktn deploy` runs three times, because two settings can be turned on only
 after work outside cdktn. The **build stage** of the environment selects
-them (`config/buildstage.ts`). Set it in the cdktn container with
+them (`src/config/buildstage.ts`). Set it in the cdktn container with
 `npm run build-stage -- <stage>`; `npm run build-stage` shows it. It is
 kept in `state/<env>/build-stage.json`, next to the Terraform state (not in
 Git); without the file the stage is 1.
 
-| Stage | Deploy | API container settings (`config/shared/apicontainer.ts`) | Why not earlier |
+| Stage | Deploy | API container settings (`src/config/shared/apicontainer.ts`) | Why not earlier |
 |---|---|---|---|
 | 1 | 1st (step 3) | `azureSecretReady`, `readinessProbe`, `journalPrune.enabled` and `replicationMonitoringConfig.job.enabled` off | — |
 | 2 | 2nd (step 5), after the secrets | `azureSecretReady` on | The Azure Container App cannot start without the Key Vault secret, which can be set only after the 1st deploy created the vault (from inside the VNet; cdktn cannot create it, unlike the dummy values of AWS and Google Cloud) |
@@ -139,7 +139,7 @@ scheduled run before the API is deployed would fail, so they come with
 | 4 | Set the passwords on every cloud: `scripts/secrets-set.sh <cloud>` (application repository; "Secrets" below) | AWS and Google Cloud: Cloud Shell or their VM; Azure: its VM |
 | 5 | `npm run build-stage -- 2`, then `cdktn deploy base backend frontend`. A cluster without the private DNS (`hostZones` off): `npm run build-stage -- 2 --azure-db-ip <ip>` (below) | cdktn container |
 | 6 | Set up the databases (application repository, getting-started): a cluster with `scripts/cluster-setup.sh <cloud>` on one VM, clouds alone with `scripts/node-setup.sh <cloud>` on each cloud's VM. Without the private DNS, put the line the deploy printed (output `cluster-setup-hosts`) before the command | VM |
-| 7 | Deploy the API: right after the infrastructure is built there is no new commit to merge and the registries are empty, so run each cloud's pipeline once (application repository: getting-started, "Deploy"). Pipelines: `api-service-cicd` (`config/backend/aws/cicd/cicdsettings.ts`), `github-push-trigger` (`config/backend/google/cicdsettings.ts`), `multicloud-api-deploy` (`config/shared/azure/cicd.ts`). The build results are emailed (Azure DevOps to the person who ran it; AWS and Google Cloud to `ALERT_EMAILS`, "Alerting" below) | Cloud Shell, Azure DevOps |
+| 7 | Deploy the API: right after the infrastructure is built there is no new commit to merge and the registries are empty, so run each cloud's pipeline once (application repository: getting-started, "Deploy"). Pipelines: `api-service-cicd` (`src/config/backend/aws/cicd/cicdsettings.ts`), `github-push-trigger` (`src/config/backend/google/cicdsettings.ts`), `multicloud-api-deploy` (`src/config/shared/azure/cicd.ts`). The build results are emailed (Azure DevOps to the person who ran it; AWS and Google Cloud to `ALERT_EMAILS`, "Alerting" below) | Cloud Shell, Azure DevOps |
 | 8 | `npm run build-stage -- 3`, then `cdktn deploy base backend frontend`: the load balancers and platforms use `/readyz` and `/healthz`, and the journal pruning jobs are created. Every deploy prints the API's health check URL behind each load balancer (output `api-health-urls`; `cdktn output` prints it again) | cdktn container |
 
 Later releases of the API need no `cdktn deploy`: merging into the
@@ -220,7 +220,7 @@ the values stored in deleted resources are gone. Before `cdktn deploy`:
 
 | # | What | Why / how |
 |---|---|---|
-| 1 | Google Cloud: change the Cloud SQL instance `name` (`config/backend/google/cloudsql/cloudsql.ts`) | A deleted instance name cannot be reused for about a week. Use a new date and time suffix (e.g. `cloudsql-postgres-instance-2026-1018-1500`). Nothing else refers to the name: the API gets the instance's address at deploy time, and the private DNS name (`aRecordName`) stays. Commands that name the instance (e.g. `gcloud sql instances describe`) take the new name |
+| 1 | Google Cloud: change the Cloud SQL instance `name` (`src/config/backend/google/cloudsql/cloudsql.ts`) | A deleted instance name cannot be reused for about a week. Use a new date and time suffix (e.g. `cloudsql-postgres-instance-2026-1018-1500`). Nothing else refers to the name: the API gets the instance's address at deploy time, and the private DNS name (`aRecordName`) stays. Commands that name the instance (e.g. `gcloud sql instances describe`) take the new name |
 | 2 | Google Cloud: log bucket IDs, only when `googleUseLogBuckets` is `true` | A deleted bucket ID cannot be reused for 7 days ("Logging" above). dev keeps it `false` |
 | 3 | Azure: the Key Vault name, only if the deploy fails because it exists | The provider purges the soft-deleted vault on destroy. If that did not happen (e.g. no purge permission), purge it: `az keyvault purge --name <vault name>` |
 | 4 | Build stage 1: `npm run before-destroy` sets it back before the destroy (check with `npm run build-stage`) | The new Key Vault has no secret yet (a Container App referencing it cannot start), and the containers run the placeholder images until CI/CD deploys the API |
@@ -238,19 +238,19 @@ set where they are stored.
 
 | Cloud | Resource | Switch | Stored in | Retention |
 |---|---|---|---|---|
-| AWS | VPN tunnels | `customerGateways.<peer>.logs` (`config/backend/aws/vpn.ts`) | Log group (`logGroupName`) | Per log group (`config/backend/aws/cloudwatchlogs.ts`) |
+| AWS | VPN tunnels | `customerGateways.<peer>.logs` (`src/config/backend/aws/vpn.ts`) | Log group (`logGroupName`) | Per log group (`src/config/backend/aws/cloudwatchlogs.ts`) |
 | AWS | ECS | Always on | Log group (`cloudwatchLogGroupName`) | Per log group |
-| Google Cloud | VPN gateways and Cloud Routers | `logs` / `logBucket` (`config/backend/google/vpn.ts`) | Log bucket (`config/backend/google/cloudlogging.ts`) | Per log bucket (`retentionDays`) |
-| Google Cloud | Cloud Run | `logs` / `logBucket` per service (`config/backend/google/cloudrun.ts`) | Log bucket | Per log bucket |
-| Azure | VPN gateway | `logs` (`config/backend/azure/vpn.ts`) | Log Analytics Workspace, `AzureDiagnostics` table | Per table (`azureMonitorConfig.deferredTableRetention`, from build stage 3) |
-| Azure | Container Apps environments | `azureAcaEnvironmentDefaults` / `azureAcaEnvironmentSettings` (`config/backend/azure/containerapps.ts`) | Log Analytics Workspace, `ContainerAppConsoleLogs` / `ContainerAppSystemLogs` | Per table |
+| Google Cloud | VPN gateways and Cloud Routers | `logs` / `logBucket` (`src/config/backend/google/vpn.ts`) | Log bucket (`src/config/backend/google/cloudlogging.ts`) | Per log bucket (`retentionDays`) |
+| Google Cloud | Cloud Run | `logs` / `logBucket` per service (`src/config/backend/google/cloudrun.ts`) | Log bucket | Per log bucket |
+| Azure | VPN gateway | `logs` (`src/config/backend/azure/vpn.ts`) | Log Analytics Workspace, `AzureDiagnostics` table | Per table (`azureMonitorConfig.deferredTableRetention`, from build stage 3) |
+| Azure | Container Apps environments | `azureAcaEnvironmentDefaults` / `azureAcaEnvironmentSettings` (`src/config/backend/azure/containerapps.ts`) | Log Analytics Workspace, `ContainerAppConsoleLogs` / `ContainerAppSystemLogs` | Per table |
 
 - Google Cloud: with `logs: true` the logs are routed to the log bucket and
   excluded from the `_Default` bucket, so they are stored (and charged) once.
   With `logs: false` they are only excluded (not stored).
 - Google Cloud: a deleted log bucket stays in `DELETE_REQUESTED` for 7 days and
   its ID cannot be reused. To deploy again within 7 days of a destroy, set a
-  different `bucketId` in `config/backend/google/cloudlogging.ts`, or restore the
+  different `bucketId` in `src/config/backend/google/cloudlogging.ts`, or restore the
   bucket within the 7 days (`gcloud logging buckets undelete <bucket ID>
   --location=<location>`, then `terraform untaint` the bucket if the failed
   deploy marked it tainted). For environments that are destroyed and deployed
@@ -275,7 +275,7 @@ set where they are stored.
   arrive (minutes, at times longer) and run `cdktn deploy` again.
 - AWS: changing `logOutputFormat` (`text` / `json`) of existing VPN tunnels
   interrupts each tunnel for several minutes. ECS Container Insights
-  (`awsEcsClusterSettings` in `config/backend/aws/ecs.ts`) and the awslogs mode
+  (`awsEcsClusterSettings` in `src/config/backend/aws/ecs.ts`) and the awslogs mode
   (`logMode` / `logMaxBufferSize` per service) use the account settings unless
   set.
 
@@ -285,9 +285,9 @@ Scaling is set per workload in its config file.
 
 | Cloud | Config | Settings |
 |---|---|---|
-| AWS ECS | `autoScaling` per service (`config/backend/aws/ecs.ts`) | `minCapacity` / `maxCapacity`, target tracking on `cpuThreshold` / `memoryThreshold` (%) and `requestCountPerTarget` (ALB requests per task; ROLLING deployments with `targetGroupName` on an ALB only), cooldowns |
-| Google Cloud Run | per service (`config/backend/google/cloudrun.ts`) | `minInstances` / `maxInstances`, `maxInstanceRequestConcurrency` (default 80). Cloud Run scales on CPU utilization and concurrency; the CPU target cannot be set |
-| Azure Container Apps | per app (`config/backend/azure/containerapps.ts`) | `minReplicas` / `maxReplicas`, `scaleRules` (`http` / `tcp`: concurrent requests, `cpu` / `memory`: utilization %). Without rules: HTTP, 10 concurrent requests per replica. CPU / memory rules cannot scale to zero. The API keeps at least 1 replica (`minReplicas: 1`): with 0, the first request after an idle period waits for a replica to start |
+| AWS ECS | `autoScaling` per service (`src/config/backend/aws/ecs.ts`) | `minCapacity` / `maxCapacity`, target tracking on `cpuThreshold` / `memoryThreshold` (%) and `requestCountPerTarget` (ALB requests per task; ROLLING deployments with `targetGroupName` on an ALB only), cooldowns |
+| Google Cloud Run | per service (`src/config/backend/google/cloudrun.ts`) | `minInstances` / `maxInstances`, `maxInstanceRequestConcurrency` (default 80). Cloud Run scales on CPU utilization and concurrency; the CPU target cannot be set |
+| Azure Container Apps | per app (`src/config/backend/azure/containerapps.ts`) | `minReplicas` / `maxReplicas`, `scaleRules` (`http` / `tcp`: concurrent requests, `cpu` / `memory`: utilization %). Without rules: HTTP, 10 concurrent requests per replica. CPU / memory rules cannot scale to zero. The API keeps at least 1 replica (`minReplicas: 1`): with 0, the first request after an idle period waits for a replica to start |
 
 ## Log archive
 
@@ -298,9 +298,9 @@ storage and delete them.
 
 | Cloud | Config | How | Archived logs |
 |---|---|---|---|
-| AWS | `awsLogArchiveConfig` (`config/backend/aws/monitoring.ts`) | `mode: "firehose"`: subscription filter → Firehose → S3 (continuous, `<prefix>/YYYY/MM/DD/HH/`, gzip). `mode: "export"`: EventBridge Scheduler → Lambda (`assets/lambda/cwl-export`) → export task → S3 (daily, `<prefix>/YYYY/MM/DD/`) | `logGroups` (names from `cloudwatchlogs.ts`) |
-| Google Cloud | `googleLogArchiveConfig` (`config/backend/google/monitoring.ts`) | Log sink → Cloud Storage (hourly batches) | Cloud Run services (`cloudRunServices`, default: all built) or `filter` |
-| Azure | `azureLogArchiveConfig` (`config/backend/azure/azuremonitor.ts`) | Diagnostic settings of the Container Apps environments → storage account (`insights-logs-<category>`, hourly) | Environments with `logs: true` (`acaEnvironments`, default: all) |
+| AWS | `awsLogArchiveConfig` (`src/config/backend/aws/monitoring.ts`) | `mode: "firehose"`: subscription filter → Firehose → S3 (continuous, `<prefix>/YYYY/MM/DD/HH/`, gzip). `mode: "export"`: EventBridge Scheduler → Lambda (`assets/lambda/cwl-export`) → export task → S3 (daily, `<prefix>/YYYY/MM/DD/`) | `logGroups` (names from `cloudwatchlogs.ts`) |
+| Google Cloud | `googleLogArchiveConfig` (`src/config/backend/google/monitoring.ts`) | Log sink → Cloud Storage (hourly batches) | Cloud Run services (`cloudRunServices`, default: all built) or `filter` |
+| Azure | `azureLogArchiveConfig` (`src/config/backend/azure/azuremonitor.ts`) | Diagnostic settings of the Container Apps environments → storage account (`insights-logs-<category>`, hourly) | Environments with `logs: true` (`acaEnvironments`, default: all) |
 
 - `deleteOnDestroy: true` (default) deletes the archive with its contents on
   destroy. With `false`, S3 / Cloud Storage keep `force_destroy = false` and
@@ -319,7 +319,7 @@ storage and delete them.
 
 ## Azure — Let's Encrypt certificate of the Application Gateway
 
-With `mode: "LETS_ENCRYPT"` (`config/shared/azure/applicationgateway.ts`), the
+With `mode: "LETS_ENCRYPT"` (`src/config/shared/azure/applicationgateway.ts`), the
 deploy starts the renewal job once and waits for the certificate
 (`[cert-job-wait]` lines); afterwards the job runs daily and renews the
 certificate 30 days before it expires. Nothing has to be done.
@@ -340,9 +340,9 @@ the 5 certificates Let's Encrypt issues for the same names per 7 days; set
 ## Alerting
 
 Alerting is created per cloud when `clouds.<cloud>.features.alerting` is
-enabled in `config/commonsettings.ts`. The alerts go to the addresses in
+enabled in `src/config/commonsettings.ts`. The alerts go to the addresses in
 `ALERT_EMAILS` of `.env.<env>` (comma-separated; kept out of this public
-repository, `config/shared/notifications.ts`); every cloud's notification target
+repository, `src/config/shared/notifications.ts`); every cloud's notification target
 `ops` uses them.
 
 ### What is monitored
@@ -365,7 +365,7 @@ On AWS, the job runs write to the same log group as the API. The `api-errors` fi
 
 ### Replication monitoring
 
-The replication check job (`node dist/replication-check.js`, application `src/replication-check.ts`) runs every 5 minutes on every cloud with a database, from build stage 3, with the API's image and settings. It reads the replication state of its own node (`ops.replication_health()`): the slots' retained WAL, the subscriptions' state and the time since the last received message. It fails with `Replication check failed: ...` and exit code 1 on any problem, which the `replication-check-failed` alert matches. The thresholds are in `config/backend/replicationmonitoring.ts` (`replicationMonitoringConfig.thresholds`: 1 GiB of retained WAL, 10 minutes without a message, 80 % disk usage for the database alarms) and are passed to the job as `REPLICATION_MAX_SLOT_WAL_BYTES` and `REPLICATION_MAX_RECEIVE_DELAY_MINUTES`. Like the journal pruning job, CI/CD updates its image with the API's (`_REPLICATION_CHECK_JOB` in Google Cloud Build, `REPLICATION_CHECK_JOB_NAME` in Azure Pipelines). The application pipelines must support these first (merge order: application repository, then cdktn; see the implementation report).
+The replication check job (`node dist/replication-check.js`, application `src/replication-check.ts`) runs every 5 minutes on every cloud with a database, from build stage 3, with the API's image and settings. It reads the replication state of its own node (`ops.replication_health()`): the slots' retained WAL, the subscriptions' state and the time since the last received message. It fails with `Replication check failed: ...` and exit code 1 on any problem, which the `replication-check-failed` alert matches. The thresholds are in `src/config/backend/replicationmonitoring.ts` (`replicationMonitoringConfig.thresholds`: 1 GiB of retained WAL, 10 minutes without a message, 80 % disk usage for the database alarms) and are passed to the job as `REPLICATION_MAX_SLOT_WAL_BYTES` and `REPLICATION_MAX_RECEIVE_DELAY_MINUTES`. Like the journal pruning job, CI/CD updates its image with the API's (`_REPLICATION_CHECK_JOB` in Google Cloud Build, `REPLICATION_CHECK_JOB_NAME` in Azure Pipelines). The application pipelines must support these first (merge order: application repository, then cdktn; see the implementation report).
 
 The load balancer alerts are written for both the HTTP and the HTTPS load
 balancer of each cloud; only the one that is built gets them, so switching
@@ -389,9 +389,9 @@ operations guide describes the errors and what to do.
 
 | Cloud | Config | Notification targets | Alarms |
 |---|---|---|---|
-| AWS | `config/backend/aws/monitoring.ts` (`awsAlertingConfig`) | `notificationTargets` (one SNS topic per target, one email subscription per address) | `metricFilters` (log groups from `cloudwatchlogs.ts`), `alarms`, `uptimeCheck` |
-| Google Cloud | `config/backend/google/monitoring.ts` (`googleAlertingConfig`) | `notificationTargets` (one email notification channel per address) | `logMetrics`, `alertPolicies`, `uptimeCheck` |
-| Azure | `config/backend/azure/azuremonitor.ts` | `azureMonitorConfig.actionGroups` | `azureAlertingConfig.logAlerts` (scheduled query rules, v2 API), `azureAlertingConfig.metricAlerts`, `azureAlertingConfig.uptimeCheck` |
+| AWS | `src/config/backend/aws/monitoring.ts` (`awsAlertingConfig`) | `notificationTargets` (one SNS topic per target, one email subscription per address) | `metricFilters` (log groups from `cloudwatchlogs.ts`), `alarms`, `uptimeCheck` |
+| Google Cloud | `src/config/backend/google/monitoring.ts` (`googleAlertingConfig`) | `notificationTargets` (one email notification channel per address) | `logMetrics`, `alertPolicies`, `uptimeCheck` |
+| Azure | `src/config/backend/azure/azuremonitor.ts` | `azureMonitorConfig.actionGroups` | `azureAlertingConfig.logAlerts` (scheduled query rules, v2 API), `azureAlertingConfig.metricAlerts`, `azureAlertingConfig.uptimeCheck` |
 
 - Switching alerts off: `enabled: false` on an entry of `alarms` /
   `alertPolicies` / `metricAlerts` does not create it (default: created);
@@ -444,9 +444,9 @@ afterwards.
 
 | Cloud | Store | Created by cdktn | Real value | Config |
 |---|---|---|---|---|
-| AWS | Secrets Manager | Secrets with the value `CHANGE_ME` | `aws secretsmanager put-secret-value` | `config/backend/aws/secrets.ts` |
-| Google Cloud | Secret Manager | Secrets with a first version `CHANGE_ME` | `gcloud secrets versions add` (new version) | `config/backend/google/secrets.ts` |
-| Azure | Key Vault (private endpoint only) | The vault and the role assignments; **no secrets** | `az keyvault secret set` (from the Azure VM only) | `config/backend/azure/secrets.ts` |
+| AWS | Secrets Manager | Secrets with the value `CHANGE_ME` | `aws secretsmanager put-secret-value` | `src/config/backend/aws/secrets.ts` |
+| Google Cloud | Secret Manager | Secrets with a first version `CHANGE_ME` | `gcloud secrets versions add` (new version) | `src/config/backend/google/secrets.ts` |
+| Azure | Key Vault (private endpoint only) | The vault and the role assignments; **no secrets** | `az keyvault secret set` (from the Azure VM only) | `src/config/backend/azure/secrets.ts` |
 
 Secret names (default names; see the config files):
 
@@ -458,7 +458,7 @@ Secret names (default names; see the config files):
 The API role password is **the same on every node**: set the same value in
 the `db-api-password` secret of every cloud. Each cloud's API container
 reads it for `DB_PASSWORD` and every `DB_<NODE>_PASSWORD`
-(`config/shared/apicontainer.ts`; application repository: getting-started). The
+(`src/config/shared/apicontainer.ts`; application repository: getting-started). The
 replication password is also the same on every node.
 
 Azure: the Container App references the Key Vault secret only when
@@ -474,7 +474,7 @@ machine only.
 ### Prerequisites
 
 - A work VM exists in each cloud whose secrets you set: enable
-  `clouds.<cloud>.features.vms` in `config/commonsettings.ts` and deploy. The
+  `clouds.<cloud>.features.vms` in `src/config/commonsettings.ts` and deploy. The
   Azure Key Vault is reachable only through its private endpoint, so the Azure
   values can only be set from the Azure VM (inside the VNet). You can disable
   `vms` again afterwards.
@@ -612,10 +612,10 @@ etc.) are still using this connection`
 ([terraform-provider-google#16275](https://github.com/hashicorp/terraform-provider-google/issues/16275)).
 
 The connection is created with `deletion_policy = "REMOVE_PEERING"`
-(`deletionPolicy` in `config/backend/google/psa.ts`, google provider 8): when the API
+(`deletionPolicy` in `src/config/backend/google/psa.ts`, google provider 8): when the API
 refuses to delete it, the destroy removes the VPC peering instead so that the
 network can be deleted. If the destroy still stops on it, remove them by hand
-(Cloud Shell, the VPC name of `config/backend/google/vpc/vpc.ts`) and run
+(Cloud Shell, the VPC name of `src/config/backend/google/vpc/vpc.ts`) and run
 `cdktn destroy` again:
 
 ```bash
@@ -669,7 +669,7 @@ Error: ECR Repository (<name>) not empty, consider using force_delete: ... Repos
 ```
 
 CI/CD pushes images to the ECR repository, and a repository with images
-cannot be deleted. `ecr.forceDelete` (`config/backend/aws/cicd/cicdsettings.ts`,
+cannot be deleted. `ecr.forceDelete` (`src/config/backend/aws/cicd/cicdsettings.ts`,
 default `true`) deletes the images with the repository. It takes effect after
 a `cdktn deploy`: a repository deployed before this setting existed (or with
 `false`) must be deleted by hand, then destroy again:

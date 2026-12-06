@@ -23,8 +23,8 @@ export interface AwsBuildContext {
     logGroupName: string,
     contextLabel: string,
   ) => AwsCloudWatchResources["createdLogGroups"][string];
-  /** Secrets Manager secrets by key (config/backend/aws/secrets.ts), set by the dbs feature */
+  /** Secrets Manager secrets by key (src/config/backend/aws/secrets.ts), set by the dbs feature */
   dbSecrets?: Map<string, SecretsmanagerSecret>;
-  /** ALBs by name (config/shared/aws/alb.ts), set by the containers feature */
+  /** ALBs by name (src/config/shared/aws/alb.ts), set by the containers feature */
   albsByName?: Record<string, AwsAlbResourcesWithDns>;
 }

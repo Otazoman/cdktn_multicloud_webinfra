@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Google static sites (FEAT-05): one entry per site = one private Cloud
 // Storage bucket served through a backend bucket of a global external
-// Application Load Balancer. Referenced by name from config/frontend/sites.ts
+// Application Load Balancer. Referenced by name from src/config/frontend/sites.ts
 // (clouds.google.staticSite).
 // ---------------------------------------------------------------------------
 
@@ -11,7 +11,7 @@ import { GoogleFrontendCertificateSettings } from "./loadbalancers";
 export interface GoogleStaticSiteSettings {
   /** false: the site is not synthesized and not checked */
   build: boolean;
-  /** Logical name; referenced from config/frontend/sites.ts */
+  /** Logical name; referenced from src/config/frontend/sites.ts */
   name: string;
   /** Terraform address key (default: name). Keeps addresses when renaming */
   key?: string;
@@ -24,14 +24,14 @@ export interface GoogleStaticSiteSettings {
     bucket?: string;
     backendBucket?: string;
   };
-  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of config/shared/google/common.ts) */
+  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of src/config/shared/google/common.ts) */
   hostName?: string;
   /** Bucket location, e.g. "ASIA-NORTHEAST1" */
   location: string;
   /**
    * dedicated: the site has its own load balancer (certificateConfig applies to
    * hostName). shared: the site is served by the shared load balancer lbName
-   * (config/frontend/google/loadbalancers.ts) with its certificate.
+   * (src/config/frontend/google/loadbalancers.ts) with its certificate.
    */
   entry:
     | { type: "dedicated"; certificateConfig: GoogleFrontendCertificateSettings }
@@ -44,7 +44,7 @@ export interface GoogleStaticSiteSettings {
   /**
    * true: the bucket's notFoundPage is index.html (single page apps). Whether the
    * load balancer returns it for backend buckets is not confirmed by the docs
-   * yet (constructs/frontend/googlestaticsite.ts).
+   * yet (src/constructs/frontend/googlestaticsite.ts).
    */
   spaFallback?: boolean;
   /** Cloud CDN on the backend bucket (default: false) */
@@ -58,7 +58,7 @@ export interface GoogleStaticSiteSettings {
 export const googleStaticSiteConfigs: GoogleStaticSiteSettings[] = [
   {
     // Example: built. Requires a built Google public zone that contains the
-    // host name (config/publiczones.ts), clouds.google enabled with
+    // host name (src/config/publiczones.ts), clouds.google enabled with
     // features.dns (the certificate). See docs/configuration/frontend.md.
     build: true,
     name: "feweb",

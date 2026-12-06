@@ -38,7 +38,7 @@ npm install
 cdktn get    # .gen/ を生成する（Azure DevOps の provider、cdktf.json）。cdktf.json を変えたら再実行
 ```
 
-別の環境では、別のプロジェクト名を使います（例: `DEPLOY_ENV=prod docker compose -p cdktn-prod up -d`）。どのコンテナも `app/` を共有しているため、2 つの環境で同時に synth や deploy をしないでください（`cdktf.out/` が共有されています）。環境名の一覧は `config/environment.ts` の `ENVIRONMENTS` にあります。環境を増やすときは、そこに追加し、`.env.<環境名>` を作ります。
+別の環境では、別のプロジェクト名を使います（例: `DEPLOY_ENV=prod docker compose -p cdktn-prod up -d`）。どのコンテナも `app/` を共有しているため、2 つの環境で同時に synth や deploy をしないでください（`cdktf.out/` が共有されています）。環境名の一覧は `src/config/environment.ts` の `ENVIRONMENTS` にあります。環境を増やすときは、そこに追加し、`.env.<環境名>` を作ります。
 
 ## 2. クラウドの認証情報
 
@@ -53,13 +53,13 @@ cdktn get    # .gen/ を生成する（Azure DevOps の provider、cdktf.json）
 
 イメージのビルドに使うツールのバージョン（`NODE_VERSION`、`TERRAFORM_VERSION`、`OPENTOFU_VERSION`）は、`.env`（`.env.sample` から作成）に残します。
 
-リージョン、Azure のロケーション、Google Cloud のプロジェクトは、`config/shared/aws/common.ts`、`config/shared/azure/common.ts`、`config/shared/google/common.ts` に書きます。Google Cloud のプロジェクト ID（`PROJECT_NAME`）は環境ごとに書きます。Google Cloud を有効にする環境では必須です。
+リージョン、Azure のロケーション、Google Cloud のプロジェクトは、`src/config/shared/aws/common.ts`、`src/config/shared/azure/common.ts`、`src/config/shared/google/common.ts` に書きます。Google Cloud のプロジェクト ID（`PROJECT_NAME`）は環境ごとに書きます。Google Cloud を有効にする環境では必須です。
 
-ある環境の認証情報で別の環境を変更してしまわないように、各環境のアカウント ID を `config/commonsettings.ts` の `accounts` に書いてください。AWS の provider はほかのアカウントでの実行を拒否し（`allowed_account_ids`）、Azure の provider はそのサブスクリプションを使います。
+ある環境の認証情報で別の環境を変更してしまわないように、各環境のアカウント ID を `src/config/commonsettings.ts` の `accounts` に書いてください。AWS の provider はほかのアカウントでの実行を拒否し（`allowed_account_ids`）、Azure の provider はそのサブスクリプションを使います。
 
 ## 3. アプリケーションの秘密の値
 
-認証情報と同じ `.env.<環境名>` に書きます（2 章。`config/.env` はもう読まれません）。
+認証情報と同じ `.env.<環境名>` に書きます（2 章。`src/config/.env` はもう読まれません）。
 
 | 変数 | 使われる場所 |
 |---|---|
@@ -214,7 +214,7 @@ cdktn が使う IAM ユーザーに、有効にするリソースの権限に加
 | Secret Manager（Cloud SQL と一緒に使う） | Secret Manager API |
 | 変更履歴の削除ジョブ（`apiContainerConfig.journalPrune.enabled`） | Cloud Scheduler API（ないと、deploy が `Cloud Scheduler API has not been used in project ... or it is disabled` で失敗します）、Cloud Run Admin API |
 | `managedSsl.mode: "CERTIFICATE_MANAGER"` の HTTPS のロードバランサー | Certificate Manager API（`certificatemanager.googleapis.com`） |
-| 静的サイト（`config/frontend/google/`） | Compute Engine API（`compute.googleapis.com`）、Cloud DNS API（`dns.googleapis.com`）、Cloud Storage API（`storage.googleapis.com`）。サイトが `CERTIFICATE_MANAGER` を使うときは Certificate Manager API も |
+| 静的サイト（`src/config/frontend/google/`） | Compute Engine API（`compute.googleapis.com`）、Cloud DNS API（`dns.googleapis.com`）、Cloud Storage API（`storage.googleapis.com`）。サイトが `CERTIFICATE_MANAGER` を使うときは Certificate Manager API も |
 | CI/CD | Cloud Build API、Secret Manager API（GitHub との接続）、Artifact Registry API、Cloud Run Admin API、IAM API、Service Networking API（プライベートプールがプライベート サービス アクセスを使うため） |
 
 ```bash
@@ -235,7 +235,7 @@ gcloud projects add-iam-policy-binding "$PROJECT" \
 
 Cloud SQL を使う場合、cdktn が使うサービスアカウントには **Network Administrator**（ネットワーク管理者）のロールが必要です（編集者のロールでは足りません）。
 
-CI/CD では、cdktn がビルド用のサービスアカウント（`cloudbuild-deployer`）にロールを付けます。また API のために、Cloud Run の実行用のサービスアカウントが DB のパスワードのシークレットを読めるようにします（`config/shared/apicontainer.ts`）。どちらも IAM ポリシーを変更する権限が必要です（編集者のロールにはありません）。プロジェクトの所有者として、cdktn が使うサービスアカウントに次のロールを付けてください（ないと、deploy が `setIamPolicy ... denied` / `Policy update access denied` / `Permission 'secretmanager.secrets.setIamPolicy' denied` で失敗します）。
+CI/CD では、cdktn がビルド用のサービスアカウント（`cloudbuild-deployer`）にロールを付けます。また API のために、Cloud Run の実行用のサービスアカウントが DB のパスワードのシークレットを読めるようにします（`src/config/shared/apicontainer.ts`）。どちらも IAM ポリシーを変更する権限が必要です（編集者のロールにはありません）。プロジェクトの所有者として、cdktn が使うサービスアカウントに次のロールを付けてください（ないと、deploy が `setIamPolicy ... denied` / `Policy update access denied` / `Permission 'secretmanager.secrets.setIamPolicy' denied` で失敗します）。
 
 ```bash
 CDKTN_SA=<cdktn が使うサービスアカウントのメールアドレス>   # キーの client_email
@@ -275,7 +275,7 @@ gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
 
 #### 自動の委任（親ゾーンが別の AWS アカウントの Route 53 にある場合）
 
-親ゾーンが Route 53（通常は別の AWS アカウント）にあるとき、cdktn は deploy の中で各公開ゾーンの NS レコードを親ゾーンに書き込みます（`shared/publicDnsDelegation.ts`）。手動の登録は不要で、destroy の後に作り直して（ネームサーバーが変わっても）同じです。cdktn は自分の AWS の認証情報で、親ゾーンのアカウントの IAM ロールを引き受けます。最初に 1 回だけ設定します。
+親ゾーンが Route 53（通常は別の AWS アカウント）にあるとき、cdktn は deploy の中で各公開ゾーンの NS レコードを親ゾーンに書き込みます（`src/shared/publicDnsDelegation.ts`）。手動の登録は不要で、destroy の後に作り直して（ネームサーバーが変わっても）同じです。cdktn は自分の AWS の認証情報で、親ゾーンのアカウントの IAM ロールを引き受けます。最初に 1 回だけ設定します。
 
 1. cdktn の IAM ユーザー。cdktn のコンテナの認証情報（`.env.<env>` の `AWS_ACCESS_KEY_ID`）で実行します。コンテナには AWS CLI がありません。ホストで実行するときは、アクセスキー ID の先頭を比べて、ホストが同じ IAM ユーザーを使っているか確かめます（シークレットキーは表示しない）。
 
@@ -636,11 +636,11 @@ App をインストールするには、GitHub のリポジトリの管理者権
 
 | 値 | ファイル | 項目 |
 |---|---|---|
-| `$GITHUB_OWNER`、`$GITHUB_REPO` | `config/backend/cicd.ts` | `appRepository`（全クラウドで共通） |
-| ビルドを起動するブランチ | `config/backend/cicd.ts` | `cicdTrigger.branches`（`byEnv`。dev `dev`、stg `staging`、prod `prod`） |
-| `$AWS_CONNECTION_NAME` | `config/backend/aws/cicd/cicdsettings.ts` | `codebuild.codeConnectionName`（`byEnv`。既定は `multicloud-github`）。ARN は plan のときに名前から引きます |
-| `$GCP_CONNECTION_NAME` | `config/backend/google/cicdsettings.ts` | `githubTrigger.connectionName`（接続は `cloudbuildPrivatePool.location` のリージョン、つまり `$GCP_REGION` に作ります） |
-| `$ADO_ORG`、`$ADO_PROJECT`、手順 7 のサービス接続の名前（`github.com_$GITHUB_OWNER`） | `config/shared/azure/cicd.ts` | `organization`、`project`、`githubServiceConnectionName`（`byEnv`）。手順 8 のサービスプリンシパルは設定ファイルへの記載不要（cdktn は `ARM_CLIENT_ID` / `ARM_CLIENT_SECRET` / `ARM_TENANT_ID` でサインインする） |
+| `$GITHUB_OWNER`、`$GITHUB_REPO` | `src/config/backend/cicd.ts` | `appRepository`（全クラウドで共通） |
+| ビルドを起動するブランチ | `src/config/backend/cicd.ts` | `cicdTrigger.branches`（`byEnv`。dev `dev`、stg `staging`、prod `prod`） |
+| `$AWS_CONNECTION_NAME` | `src/config/backend/aws/cicd/cicdsettings.ts` | `codebuild.codeConnectionName`（`byEnv`。既定は `multicloud-github`）。ARN は plan のときに名前から引きます |
+| `$GCP_CONNECTION_NAME` | `src/config/backend/google/cicdsettings.ts` | `githubTrigger.connectionName`（接続は `cloudbuildPrivatePool.location` のリージョン、つまり `$GCP_REGION` に作ります） |
+| `$ADO_ORG`、`$ADO_PROJECT`、手順 7 のサービス接続の名前（`github.com_$GITHUB_OWNER`） | `src/config/shared/azure/cicd.ts` | `organization`、`project`、`githubServiceConnectionName`（`byEnv`）。手順 8 のサービスプリンシパルは設定ファイルへの記載不要（cdktn は `ARM_CLIENT_ID` / `ARM_CLIENT_SECRET` / `ARM_TENANT_ID` でサインインする） |
 | 手順 10 のオブジェクト ID | `.env.<環境名>` | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` |
 
 `codeConnectionName` を空にすると、synth が警告を表示し、CodeBuild のプロジェクトは webhook なしで作られます（プライベートのリポジトリを読めません）。
@@ -649,7 +649,7 @@ App をインストールするには、GitHub のリポジトリの管理者権
 
 すべての設定項目は [configuration/](configuration/README.md)（共通、AWS、Google Cloud、Azure。英語）で説明しています。
 
-環境ごとに違う値は、その値を書く場所で `byEnv()`（`config/environment.ts`）を使って書きます。例:
+環境ごとに違う値は、その値を書く場所で `byEnv()`（`src/config/environment.ts`）を使って書きます。例:
 
 ```ts
 instanceType: byEnv({ dev: "t3.micro", stg: "t3.small", prod: "t3.medium" }),
@@ -658,7 +658,7 @@ build: byEnv({ default: false, stg: true }),   // 既定値 + 違う環境だけ
 
 すべての環境で一意である必要がある名前（Key Vault、ACR、Azure Database のサーバー、ストレージアカウント）は、`envScopedName()` を使います。`dev` は名前をそのまま使い、ほかの環境では環境名を付けます。
 
-全体の切り替えは `config/commonsettings.ts` にあります。
+全体の切り替えは `src/config/commonsettings.ts` にあります。
 
 | 設定 | 内容 |
 |---|---|
@@ -670,18 +670,18 @@ build: byEnv({ default: false, stg: true }),   // 既定値 + 違う環境だけ
 | `clouds.<cloud>.enabled` | そのクラウドのネットワークと、その上のすべてを作ります（`<cloud>`: `aws`、`google`、`azure`） |
 | `clouds.<cloud>.features` | クラウドごとの機能: `vms`、`dbs`（マネージド DB）、`storage`（ファイルストレージ）、`containers`（マネージドコンテナとそのロードバランサー）、`cicd`、`dns`（公開 DNS ゾーンとレコード）、`alerting`（通知先とアラーム）、`logArchive`（コンテナのログをオブジェクトストレージに保管） |
 
-`haBgp` で使う、VPN のペアごとの BGP の内側のアドレス（APIPA）は `config/backend/vpn/addressPlan.ts` に書きます。`npx jest __tests__/addressPlan.test.ts` で確認できます。ASN はクラウドごとに `config/backend/<cloud>/vpn.ts` に書きます。
+`haBgp` で使う、VPN のペアごとの BGP の内側のアドレス（APIPA）は `src/config/backend/vpn/addressPlan.ts` に書きます。`npx jest __tests__/backend/addressPlan.test.ts` で確認できます。ASN はクラウドごとに `src/config/backend/<cloud>/vpn.ts` に書きます。
 
 機能は VPN の接続に依存しません。クラウドと機能が有効なら、`useVpn = false` でも作られます。
 
-クラウドごとの設定（ネットワーク、VM のサイズ、DB エンジン、コンテナイメージ、ロードバランサー、VPN のパラメータなど）は、`config/backend/aws/`、`config/backend/azure/`、`config/backend/google/` にあります。
+クラウドごとの設定（ネットワーク、VM のサイズ、DB エンジン、コンテナイメージ、ロードバランサー、VPN のパラメータなど）は、`src/config/backend/aws/`、`src/config/backend/azure/`、`src/config/backend/google/` にあります。
 
 ### リソースの名前
 
-すべてのリソースの名前（Application Gateway のリスナーや IP 構成などのサブリソースも含む）は、そのリソースを作る機能の設定ファイルに書きます（例: VPN の名前は `config/backend/<cloud>/vpn.ts`、サブネットの名前は `config/backend/<cloud>/vpc*/subnets.ts`）。
+すべてのリソースの名前（Application Gateway のリスナーや IP 構成などのサブリソースも含む）は、そのリソースを作る機能の設定ファイルに書きます（例: VPN の名前は `src/config/backend/<cloud>/vpn.ts`、サブネットの名前は `src/config/backend/<cloud>/vpc*/subnets.ts`）。
 
 - 項目の `name` がほかの設定から参照される論理名の場合、クラウド上の実際の名前は別に書きます（`resourceName`、またはその項目のために作るリソースの `names`）。
-- 名前を省略すると、既定の名前 `<PROJECT_NAME>-<cloud>-<リソースの種類>[-<key>]` が作られます。名前は、リソースの命名規則（使える文字、最大の長さ）に合わせて調整されます。`PROJECT_NAME` は `config/naming.ts` にあります。
+- 名前を省略すると、既定の名前 `<PROJECT_NAME>-<cloud>-<リソースの種類>[-<key>]` が作られます。名前は、リソースの命名規則（使える文字、最大の長さ）に合わせて調整されます。`PROJECT_NAME` は `src/config/naming.ts` にあります。
 - クラウド側で決まっている名前（例: Azure の `GatewaySubnet`、`AzureBastionSubnet`、`privatelink.file.core.windows.net`）は変えられません。
 
 名前を変えると、通常はクラウド側でリソースが作り直されます。名前を変えたときは、deploy の前に `cdktn diff` を確認してください。

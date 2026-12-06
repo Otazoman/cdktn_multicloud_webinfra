@@ -2,7 +2,7 @@ import { byEnv } from "../../environment";
 import { LOCATION } from "../../shared/google/common";
 
 /**
- * Cloud Logging log buckets (equivalent of config/backend/aws/cloudwatchlogs.ts).
+ * Cloud Logging log buckets (equivalent of src/config/backend/aws/cloudwatchlogs.ts).
  *
  * Resources with `logs: true` (vpn.ts, cloudrun.ts) route their logs to the
  * bucket named by their `logBucket` and are excluded from the _Default

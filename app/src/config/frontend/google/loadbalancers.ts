@@ -1,10 +1,10 @@
 // ---------------------------------------------------------------------------
 // Google shared global load balancers (FEAT-05). One entry = one global
 // external Application Load Balancer that several static sites (Cloud
-// Storage buckets, config/frontend/google/staticsites.ts) can share with
+// Storage buckets, src/config/frontend/google/staticsites.ts) can share with
 // `entry: { type: "shared", lbName }`. Its static IP and URL map host the
 // sites by host name. Global LBs are separate from the backend's regional LBs
-// (config/shared/google/cloudloadbalancing.ts), which are never shared.
+// (src/config/shared/google/cloudloadbalancing.ts), which are never shared.
 // ---------------------------------------------------------------------------
 
 /**
@@ -28,7 +28,7 @@ export interface GoogleFrontendCertificateSettings {
 export interface GoogleFrontendLbSettings {
   /** false: the load balancer is not synthesized and not checked */
   build: boolean;
-  /** Logical name; referenced from config/frontend/google/staticsites.ts (lbName) */
+  /** Logical name; referenced from src/config/frontend/google/staticsites.ts (lbName) */
   name: string;
   /** Terraform address key (default: name). Keeps addresses when renaming */
   key?: string;

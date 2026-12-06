@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
-// Global switches. Read these values through config/connections.ts and
-// config/features.ts instead of importing them directly.
+// Global switches. Read these values through src/config/connections.ts and
+// src/config/features.ts instead of importing them directly.
 // ---------------------------------------------------------------------------
 
 import { byEnv } from "./environment";
@@ -13,7 +13,7 @@ export type CloudId = "aws" | "google" | "azure";
  * Accounts of the current environment (DEPLOY_ENV). When set, the providers
  * refuse to run against another account, so that the credentials of one
  * environment cannot change another. The Google Cloud project is
- * PROJECT_NAME in config/shared/google/common.ts.
+ * PROJECT_NAME in src/config/shared/google/common.ts.
  */
 export interface EnvAccounts {
   /** AWS account ID (12 digits) */
@@ -79,7 +79,7 @@ export interface CloudFeatures {
   /** Archive container logs to object storage (S3 / GCS / Azure Storage) */
   logArchive: boolean;
   /**
-   * Frontend static sites and public names (config/frontend/): a site with
+   * Frontend static sites and public names (src/config/frontend/): a site with
    * build: true is created only with this on (and the cloud enabled)
    */
   frontend: boolean;

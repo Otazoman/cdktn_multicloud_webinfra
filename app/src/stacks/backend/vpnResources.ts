@@ -54,7 +54,7 @@ import { setupGoogleToAzureVpn } from "./vpn/googleAzureVpn";
  *      `pairwiseConnectionSteps` array inside createVpnResources(), with its
  *      own enable condition.
  *   4. For HA (BGP), add the pair's inside addresses to
- *      config/backend/vpn/addressPlan.ts (validated by __tests__/addressPlan.test.ts).
+ *      src/config/backend/vpn/addressPlan.ts (validated by __tests__/backend/addressPlan.test.ts).
  *      If the pair connects to Azure, also add one entry to
  *      AZURE_APIPA_SOURCES in vpn/helpers.ts so that the Azure VPN gateway
  *      owns the pair's Azure-side addresses.
@@ -95,7 +95,7 @@ function createAzureVpnGatewayConfig(
     azureResourcesOutput?.monitorResources?.logAnalyticsWorkspace?.id;
   if (azureVpnparams.logs && !workspaceId) {
     throw new Error(
-      "Azure VPN gateway logs (azureVpnparams.logs in config/backend/azure/vpn.ts) need the " +
+      "Azure VPN gateway logs (azureVpnparams.logs in src/config/backend/azure/vpn.ts) need the " +
         "Log Analytics Workspace: set azureMonitorConfig.isEnabled to true, or logs to false.",
     );
   }
@@ -120,7 +120,7 @@ function createAzureVpnGatewayConfig(
       azureAsn: azureVpnparams.azureAsn,
       pipAlloc: azureVpnparams.pipAlloc,
     },
-    // Azure-side BGP addresses of every enabled pair (config/backend/vpn/addressPlan.ts)
+    // Azure-side BGP addresses of every enabled pair (src/config/backend/vpn/addressPlan.ts)
     apipaAddresses: azureVngApipaAddresses(),
     diagnosticSettings: {
       retentionInDays: azureVpnparams.retentionInDays,

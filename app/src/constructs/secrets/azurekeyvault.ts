@@ -48,7 +48,7 @@ export interface AzureKeyVaultPublicOutput {
  * zone (default). Secrets are not created here: the data plane is reachable
  * only from the VNet. With publicNetworkAccess: true the vault is reachable
  * from the internet instead, and only the vault and its role assignments are
- * created (used by the frontend, config/frontend/azure/keyvault.ts).
+ * created (used by the frontend, src/config/frontend/azure/keyvault.ts).
  */
 export function createAzureKeyVault(
   scope: Construct,

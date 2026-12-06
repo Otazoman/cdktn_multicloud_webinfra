@@ -39,7 +39,7 @@ function referencedParameterFiles(value: unknown, found: string[] = []): string[
 }
 
 // Same resolution and export selection as the loaders in
-// constructs/relationaldatabase/*.ts
+// src/constructs/relationaldatabase/*.ts
 function loadParameterFile(filePath: string): unknown {
   const absolutePath = path.resolve(process.cwd(), filePath);
   const module = require(absolutePath);

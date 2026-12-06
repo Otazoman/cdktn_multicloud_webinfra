@@ -28,7 +28,7 @@ export type GoogleAlertPolicyConfig = Omit<
   loadBalancer?: string;
   /** Created only when the cicd feature is enabled (build results) */
   cicd?: boolean;
-  /** Created only when the build stage is at least this (config/buildstage.ts). Default: 1 */
+  /** Created only when the build stage is at least this (src/config/buildstage.ts). Default: 1 */
   fromStage?: number;
   /** Created only when the cloud's dbs feature is enabled (the Cloud SQL instance). Default: false */
   dbs?: boolean;
@@ -38,14 +38,14 @@ export type GoogleAlertPolicyConfig = Omit<
 
 /** Log-based metric. `fromStage`: see GoogleAlertPolicyConfig. */
 export type GoogleLogMetricConfig = GcpLogMetricDefinition & {
-  /** Created only when the build stage is at least this (config/buildstage.ts). Default: 1 */
+  /** Created only when the build stage is at least this (src/config/buildstage.ts). Default: 1 */
   fromStage?: number;
 };
 
 /**
  * Uptime check of the API from the internet: one uptime check of /readyz
  * per built load balancer (its FQDN with the dns feature, else its IP), and
- * an alert policy on it. Created from build stage 3 (config/buildstage.ts):
+ * an alert policy on it. Created from build stage 3 (src/config/buildstage.ts):
  * before, the placeholder image does not answer /readyz.
  */
 export interface GoogleUptimeCheckConfig {
@@ -100,7 +100,7 @@ export const googleAlertingConfig: {
       name: "journal-prune-failed",
       filter: 'resource.type="cloud_run_job" AND textPayload:"Journal pruning failed"',
     },
-    // The replication check job (Cloud Run job, config/backend/replicationmonitoring.ts)
+    // The replication check job (Cloud Run job, src/config/backend/replicationmonitoring.ts)
     {
       name: "replication-check-failed",
       filter: 'resource.type="cloud_run_job" AND textPayload:"Replication check failed"',

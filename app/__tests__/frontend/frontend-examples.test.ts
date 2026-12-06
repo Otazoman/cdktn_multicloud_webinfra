@@ -1,5 +1,5 @@
 /**
- * The committed frontend examples (config/frontend/**, all build: true) with the
+ * The committed frontend examples (src/config/frontend/**, all build: true) with the
  * committed commonsettings: only the enabled clouds create their part. In the
  * committed settings AWS and Google are disabled, Azure is enabled with dns on,
  * so the Azure example and the public name zone are created and the AWS and

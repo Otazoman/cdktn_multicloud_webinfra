@@ -46,14 +46,14 @@ export function createAwsCicd(ctx: AwsBuildContext): void {
           if (!ecs) {
             throw new Error(
               `${label}: ECS service "${config.deployTarget.ecsServiceName}" not found ` +
-                `(or build: false) in config/backend/aws/ecs.ts`,
+                `(or build: false) in src/config/backend/aws/ecs.ts`,
             );
           }
           deploy = {
             clusterName: ecs.clusterName,
             serviceName: ecs.name,
             containerName: ecs.containerName,
-            // The task definition family is the service name (constructs/container/awsecs.ts)
+            // The task definition family is the service name (src/constructs/container/awsecs.ts)
             taskFamily: ecs.name,
             passRoleArns: [
               getIamRoleArn(ecs.executionRoleName, label),
@@ -74,7 +74,7 @@ export function createAwsCicd(ctx: AwsBuildContext): void {
         } else {
           console.warn(
             `⚠️  Warning: codeConnectionName is not set for CodeBuild project "${config.name}"; ` +
-              `no webhook is created (config/backend/aws/cicd/cicdsettings.ts).`,
+              `no webhook is created (src/config/backend/aws/cicd/cicdsettings.ts).`,
           );
         }
 

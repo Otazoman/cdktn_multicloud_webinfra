@@ -30,7 +30,7 @@ export const azureMonitorConfig = {
   // cannot be set before. VPN gateway logs only go to the shared
   // AzureDiagnostics table (every resource sending in "Azure diagnostics" mode
   // uses it). Set only when the Azure VPN gateway is built with logs
-  // (azureVpnparams.logs) and the build stage is 3 (config/buildstage.ts);
+  // (azureVpnparams.logs) and the build stage is 3 (src/config/buildstage.ts);
   // until then the table uses the workspace retention.
   deferredTableRetention: {
     AzureDiagnostics: 30,
@@ -65,7 +65,7 @@ export type AzureLogAlertConfig = Omit<
   scopes?: string[];
   /** azureMonitorConfig.actionGroups keys */
   notify?: string[];
-  /** Created only when the build stage is at least this (config/buildstage.ts). Default: 1 */
+  /** Created only when the build stage is at least this (src/config/buildstage.ts). Default: 1 */
   fromStage?: number;
 };
 
@@ -91,7 +91,7 @@ export type AzureMetricAlertConfig = Omit<
  * resource (azureMonitorConfig.applicationInsightsName, on the Log Analytics
  * Workspace) and one standard web test of /readyz per built Application
  * Gateway (its FQDN with the dns feature, else its public IP), with an
- * alert. Created from build stage 3 (config/buildstage.ts): before, the
+ * alert. Created from build stage 3 (src/config/buildstage.ts): before, the
  * placeholder image does not answer /readyz.
  */
 export interface AzureUptimeCheckConfig {
@@ -171,7 +171,7 @@ export const azureAlertingConfig: {
         name: "journal-prune-failed",
         query: 'ContainerAppConsoleLogs | where Log has "Journal pruning failed"',
       },
-      // The replication check job (config/backend/replicationmonitoring.ts)
+      // The replication check job (src/config/backend/replicationmonitoring.ts)
       {
         name: "replication-check-failed",
         query: 'ContainerAppConsoleLogs | where Log has "Replication check failed"',

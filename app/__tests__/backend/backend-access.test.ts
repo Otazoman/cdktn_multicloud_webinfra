@@ -1,7 +1,7 @@
 /**
  * Only the load balancers reach the API containers: AWS ECS from the ALB's
  * security group, Azure Container Apps from the Application Gateway subnet
- * (Cloud Run: ingress limited to the load balancer, constructs/container/
+ * (Cloud Run: ingress limited to the load balancer, src/constructs/container/
  * googlecloudrun.ts).
  */
 import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
@@ -13,7 +13,7 @@ const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});
 
 // These tests expect the plain HTTP Application Gateway, whatever the dev
-// config builds (config/shared/azure/applicationgateway.ts)
+// config builds (src/config/shared/azure/applicationgateway.ts)
 // The AWS and Google tests likewise expect their HTTP load balancers
 const appGwBuild = azureAppGwConfigs.map((c) => c.build);
 const albBuild = albConfigs.map((c) => c.build);
