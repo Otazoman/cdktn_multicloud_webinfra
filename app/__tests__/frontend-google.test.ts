@@ -410,9 +410,16 @@ test("a shared site with a load balancer that is build: false stops the synthesi
   expect(() => synthFrontend()).toThrow(/entry\.lbName "frontend-shared" is not a built/);
 });
 
-test("a built load balancer that no site uses stops the synthesis", () => {
+test("a built load balancer that no site uses: a warning, and nothing is created", () => {
   googleFrontendLbConfigs.splice(0, googleFrontendLbConfigs.length, lb());
-  expect(() => synthFrontend()).toThrow(/"frontend-shared" .* is built but no built static site uses it/);
+  const warnings: string[] = [];
+  const synth = synthCase({ name: "frontend-google", overrides: googleOn, onWarn: (m) => warnings.push(m) }, "frontend");
+  expect(warnings).toContainEqual(
+    expect.stringMatching(/Google frontend load balancer "frontend-shared" .* is built but no built static site uses it/),
+  );
+  for (const type of ["google_compute_global_forwarding_rule", "google_compute_url_map", "google_compute_target_https_proxy"]) {
+    expect(resourcesOf(synth, type)).toHaveLength(0);
+  }
 });
 
 test("a host name outside the built Google public zones stops the synthesis", () => {

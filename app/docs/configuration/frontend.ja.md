@@ -154,7 +154,7 @@ Azure の更新アラートは、スケジュールされたクエリのルー�
 
 | 項目 | 内容 | 指定できる値 | 既定値 | 備考 |
 |---|---|---|---|---|
-| `build` | LB を作り、検証する | `boolean` | **必須** | 作成対象の LB を使う作成対象のサイトがないと、synth がエラーで止まる |
+| `build` | LB を作り、検証する | `boolean` | **必須** | 作成対象のサイトがどれも使わない構築済みの LB は、警告を出して飛ばす（何も作らない） |
 | `name` | 論理名。`entry.lbName` から参照する | 文字列 | **必須** | |
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | |
 | `names.staticIp` / `urlMap` / `httpsProxy` / `httpProxy` / `forwardingRule` / `certificateMap` | リソース名 | 文字列 | `<PROJECT_NAME>-google-frontend-<種類>-<key>`（`config/naming.ts` の `PROJECT_NAME`） | 専用のサイトも、自分の鍵で同じ既定値を使う |
@@ -210,7 +210,7 @@ LB ごとに作るもの：グローバルの固定 IP、URL マップ（最初�
 
 | 項目 | 内容 | 指定できる値 | 既定値 | 備考 |
 |---|---|---|---|---|
-| `build` | Gateway を作り、検査する | `boolean` | **必須** | 作成対象の Gateway を使う作成対象のサイトがないと synth が止まる |
+| `build` | Gateway を作り、検査する | `boolean` | **必須** | 作成対象のサイトがどれも使わない構築済みの Gateway は、警告を出して飛ばす（何も作らない） |
 | `name` | 論理名。`entry.lbName` から参照する | 文字列 | **必須** | |
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | |
 | `names.gateway` / `publicIp` / `identity` | リソース名 | 文字列 | `<PROJECT_NAME>-azure-fe-appgw-<key>`、`<PROJECT_NAME>-azure-appgw-pip-<gateway>`、`<PROJECT_NAME>-azure-frontend-identity-<key>` | |
@@ -252,7 +252,7 @@ Basic SKU の注意（preview。サブスクリプションで機能 `AllowAppli
 
 `feweb` は、`build: true` と証明書の有効化で、`sites.ts`（公開の名前 `feweb.tohonokai.com`。名前は環境ごとに `byEnv` で設定）と、`aws/staticsites.ts`、`google/staticsites.ts`、`azure/staticsites.ts` に宣言されています。3 つの専用サイトが `feweb` を配信します。例そのものは何も切り替えません。各クラウドは、`config/commonsettings.ts` の `clouds.<クラウド>.enabled` と `features.frontend` が有効なときだけ作ります。無効なクラウドは、合成時に警告を出して飛ばします。
 
-共有の例（`google/loadbalancers.ts` の `frontend-shared`、`azure/appgateways.ts` の `frontend-appgw`）は `build: false` のままです。構築する共有のロードバランサーや Gateway には、それを使う `entry: { type: "shared", lbName }` の構築されたサイトが要ります。例にはそのサイトがないので、構築すると合成が止まります。
+共有の例（`google/loadbalancers.ts` の `frontend-shared`、`azure/appgateways.ts` の `frontend-appgw`）は `build: true` ですが、まだそれを使う構築済みのサイトがありません。そのため、それぞれ警告を出して飛ばし、何も作りません。使うには、その名前の `entry: { type: "shared", lbName }` を持つ構築済みのサイトを追加します。
 
 コミットされた設定（AWS と Google は無効、Azure は有効で `features.dns`）では、frontend は Azure の例、公開の名前のゾーン、そのヘルスチェックとレコードを作ります。AWS と Google の部分は警告を出して飛ばします。
 

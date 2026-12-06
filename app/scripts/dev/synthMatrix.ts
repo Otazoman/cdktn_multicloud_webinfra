@@ -47,6 +47,8 @@ export const FEATURE_SETS: Record<string, Record<string, unknown>> = {
 export interface MatrixCase {
   name: string;
   overrides: Record<string, unknown>;
+  /** Receives the warnings printed while synthesizing (they are not printed otherwise) */
+  onWarn?: (message: string) => void;
 }
 
 export function buildMatrixCases(
@@ -106,7 +108,7 @@ export function synthCase(
   Object.assign(settings, matrixCase.overrides);
   // Constructs print progress / warnings while synthesizing; keep output quiet.
   console.log = () => {};
-  console.warn = () => {};
+  console.warn = (...args: unknown[]) => matrixCase.onWarn?.(args.map(String).join(" "));
   try {
     const app = Testing.app();
     const target =

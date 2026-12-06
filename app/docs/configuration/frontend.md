@@ -154,7 +154,7 @@ The shared load balancers (`loadbalancers.ts`) are listed by `googleFrontendLbCo
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `build` | Create the load balancer and check it | `boolean` | **Required** | A built load balancer that no built site uses stops the synthesis |
+| `build` | Create the load balancer and check it | `boolean` | **Required** | A built load balancer that no built site uses is skipped with a warning (nothing is created for it) |
 | `name` | Logical name, referenced by `entry.lbName` | string | **Required** | |
 | `key` | Terraform address key | string | `name` | |
 | `names.staticIp` / `urlMap` / `httpsProxy` / `httpProxy` / `forwardingRule` / `certificateMap` | Resource names | string | `<PROJECT_NAME>-google-frontend-<type>-<key>` (`PROJECT_NAME` of `config/naming.ts`) | Dedicated sites use the same defaults with their own key |
@@ -208,7 +208,7 @@ Shared gateways (`appgateways.ts`, `azureFrontendAppGwConfigs`):
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `build` | Create the gateway and check it | `boolean` | **Required** | A built gateway that no built site uses stops the synthesis |
+| `build` | Create the gateway and check it | `boolean` | **Required** | A built gateway that no built site uses is skipped with a warning (nothing is created for it) |
 | `name` | Logical name, referenced by `entry.lbName` | string | **Required** | |
 | `key` | Terraform address key | string | `name` | |
 | `names.gateway` / `publicIp` / `identity` | Resource names | string | `<PROJECT_NAME>-azure-fe-appgw-<key>`, `<PROJECT_NAME>-azure-appgw-pip-<gateway>`, `<PROJECT_NAME>-azure-frontend-identity-<key>` | |
@@ -250,7 +250,7 @@ Deleting a storage account deletes its content (Azure has no `forceDestroy` sett
 
 `feweb` is declared with `build: true` and its certificate enabled in `sites.ts` (public name `feweb.tohonokai.com`; the name is set per environment with `byEnv`), and in `aws/staticsites.ts`, `google/staticsites.ts` and `azure/staticsites.ts`. The three dedicated sites serve it. The examples do not switch anything themselves: each cloud creates its part only when `clouds.<cloud>.enabled` and `features.frontend` are on in `config/commonsettings.ts`. A cloud that is off is skipped with a warning at synthesis.
 
-The shared examples (`google/loadbalancers.ts` `frontend-shared`, `azure/appgateways.ts` `frontend-appgw`) stay `build: false`. A built shared load balancer or gateway needs a built site with `entry: { type: "shared", lbName }` that uses it; the examples have no such site, so building them stops the synthesis.
+The shared examples (`google/loadbalancers.ts` `frontend-shared`, `azure/appgateways.ts` `frontend-appgw`) are `build: true`, but no built site uses them yet. Each is skipped with a warning, and nothing is created for it. To use one, add a built site with `entry: { type: "shared", lbName }` that names it.
 
 With the committed settings (AWS and Google disabled, Azure enabled with `features.dns`), the frontend creates the Azure example, the public name zone with its health check and records. The AWS and Google parts are skipped with a warning.
 

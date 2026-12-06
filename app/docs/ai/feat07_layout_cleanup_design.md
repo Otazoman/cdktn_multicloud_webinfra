@@ -198,7 +198,8 @@ app/
   - `70fb8d2` refactor: add utils/env.ts for comma-separated env lists
   - `5fb1d95` refactor: add backend cross-cloud settings entry and gather CI/CD settings
   - `066ea29` feat(frontend): global frontend switch in commonsettings
-  - コミット 5: `feat(frontend): declare example sites as built; control via commonsettings`（9.3）
+  - コミット 5: `83f08e3` feat(frontend): declare example sites as built; control via commonsettings（9.3）
+  - コミット 6: feat(frontend): warn and skip unused shared entry points（9.3。共有の例を `build: true` にした）
 
 ### 9.1 設計上の判断
 
@@ -207,7 +208,7 @@ app/
 - **`loaders/`**: `buildStage()`・`recordedAzureDbPrivateIp()`・`parentDnsSettings()`・`parentDnsFile()` を移動。ファイル名の定数（`BUILD_STAGE_FILE_NAME`・`PARENT_DNS_FILE_NAME`）と型は `config/` に残した。
 - **バックエンドの入口（コミット 3）**: `config/backend/crosscloud.ts` は、CI/CD（リポジトリ、トリガー、各クラウドの設定）、レプリケーション監視、API コンテナ、VPN のアドレス計画を名前付きで再エクスポートする。定義は移動していない。移動すると docs（EN/JA）のファイルパスが変わるため。Azure の CI/CD（`azureDevOpsConfig`）は providers が読むので `config/shared/azure/cicd.ts` に残した。
 - **`utils/env.ts`（コミット 2）**: `config/` から `utils/` を import する最初の例。`utils/env.ts` は他に import しない葉のモジュールだが、§4.1 の「config は config と型だけを import」との関係は、利用者の確認が必要。
-- **フロントエンドの有効・無効（コミット 4・5）**: 例の定義はすべて `build: true`（証明書も有効）。on/off は `config/commonsettings.ts` だけで決まる（クラウドの `enabled`、`features.frontend`、証明書は `features.dns`）。環境による分岐は入れていない。`frontend/enabledSites.ts` の `enabledBuiltSites()` が `isFeatureEnabled(cloud, "frontend") && build` を判定し、無効なら合成時に警告してスキップする。公開名は、どのクラウドも配信しないときは警告してスキップする（ゾーン、レコード、ヘルスチェックを作らない）。
+- **フロントエンドの有効・無効（コミット 4・5）**: 例の定義はすべて `build: true`（証明書も有効）。on/off は `config/commonsettings.ts` だけで決まる（クラウドの `enabled`、`features.frontend`、証明書は `features.dns`）。環境による分岐は入れていない。`frontend/enabledSites.ts` の `enabledBuiltSites()` が `isFeatureEnabled(cloud, "frontend") && build` を判定し、無効なら合成時に警告してスキップする。公開名は、どのクラウドも配信しないときは警告してスキップする（ゾーン、レコード、ヘルスチェックを作らない）。どのサイトも使わない共有の入口（LB、Gateway）は、警告してスキップする（何も作らない）。
 - **公開名の値（`publicName`）**: `config/frontend/sites.ts` の `byEnv` に残した（既存の値）。環境ごとに変わるのはこの値だけで、ほかの on/off は commonsettings の設定。
 
 ### 9.2 検証
@@ -226,13 +227,11 @@ app/
 
 ### 9.3 コミット 5
 
-- 変更: 例の `feweb`（`sites.ts`、`aws/staticsites.ts`、`google/staticsites.ts`、`azure/staticsites.ts`）を `build: true` にし、証明書を有効にした。共有の例（`google/loadbalancers.ts` の `frontend-shared`、`azure/appgateways.ts` の `frontend-appgw`）は `build: false` のまま。
-- 共有の例を `build: true` にすると、合成が次のエラーで止まる（今回の決定が必要な点）:
-  - Google: `built but no built static site uses it`（`frontend-shared` の LB を使う、構築されたサイトがない）
-  - Azure: `built but no built static site uses it`（`frontend-appgw` の Gateway を使う、構築されたサイトがない）
-  - 選択肢:
-    - A: 共有の入口（`entry: { type: "shared", lbName: "frontend-shared" }` と `lbName: "frontend-appgw"`）を使う、構築されたサイトを例として追加する。サイトと LB・Gateway が増えるため、承認が必要。
-    - B: 今のまま `build: false` にする（今回のコミット）。
+- 変更: 例の `feweb`（`sites.ts`、`aws/staticsites.ts`、`google/staticsites.ts`、`azure/staticsites.ts`）を `build: true` にし、証明書を有効にした。共有の例（`google/loadbalancers.ts` の `frontend-shared`、`azure/appgateways.ts` の `frontend-appgw`）は、コミット 5 では `build: false` のまま（コミット 6 で `build: true`）。
+- 共有の例（Google `frontend-shared`、Azure `frontend-appgw`）は `build: true` にした（コミット 6）。使う構築済みのサイトがないため、合成時に警告を出し、何も作らない（エラーにはしない。コミット 5 では、この検査がエラーで止めていた）。
+  - 警告の文: `⚠️  Warning: Google frontend load balancer "frontend-shared" ... is built but no built static site uses it ... It is not created.`（Azure も同じ形）
+  - 使うには、`entry: { type: "shared", lbName }` を持つ構築済みのサイトを追加する。その時点で、その LB か Gateway が作られる。
+  - 決定: 承認（選択肢 C: 警告してスキップ）。
 - コミットされた設定（AWS と Google は無効、Azure は有効で `features.dns: true`、`features.frontend` は有効）での frontend の差分（ベースラインは 0 リソース）: 24 リソース、20 種類。
   - Azure（`azurerm_*`・`null_resource`）: `azurerm_application_gateway` 1、`azurerm_container_app_environment` 1、`azurerm_container_app_job` 1、`azurerm_dns_a_record` 1、`azurerm_key_vault` 1、`azurerm_log_analytics_workspace` 1、`azurerm_monitor_action_group` 1、`azurerm_monitor_scheduled_query_rules_alert_v2` 2、`azurerm_public_ip` 1、`azurerm_role_assignment` 4、`azurerm_storage_account` 1、`azurerm_storage_account_static_website` 1、`azurerm_subnet` 1、`azurerm_user_assigned_identity` 1、`azurerm_virtual_network` 1、`null_resource` 1。
   - 公開名（Route 53）: `aws_route53_zone` 1、`aws_route53_record` 2、`aws_route53_health_check` 1。

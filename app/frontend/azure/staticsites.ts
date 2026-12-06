@@ -185,6 +185,8 @@ function planGateways(
   for (const gw of azureFrontendAppGwConfigs.filter((g) => g.build)) {
     const key = gw.key ?? gw.name;
     const shared = built.filter((s) => s.entry.type === "shared" && s.entry.lbName === gw.name);
+    // No built site uses it: nothing is planned (warned at validation)
+    if (shared.length === 0) continue;
     if (shared.some((s) => publicNames[s.name])) {
       throw new Error(
         `Azure frontend Application Gateway "${gw.name}" (${APPGW_CONFIG_FILE}) serves a site with a public name, ` +
@@ -355,9 +357,9 @@ function assertAzureStaticSites(): void {
 
   for (const gw of builtGateways) {
     if (!usedGateways.has(gw.name)) {
-      throw new Error(
-        `Azure frontend Application Gateway "${gw.name}" (${APPGW_CONFIG_FILE}) is built but no built static ` +
-          `site uses it (entry: { type: "shared", lbName } in ${CONFIG_FILE}). Build a site for it or set build: false.`
+      console.warn(
+        `⚠️  Warning: Azure frontend Application Gateway "${gw.name}" (${APPGW_CONFIG_FILE}) is built but no built static ` +
+          `site uses it (entry: { type: "shared", lbName } in ${CONFIG_FILE}). It is not created.`
       );
     }
   }

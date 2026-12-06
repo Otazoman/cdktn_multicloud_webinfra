@@ -67,9 +67,9 @@ export interface AzureFrontendAppGwSettings {
 
 export const azureFrontendAppGwConfigs: AzureFrontendAppGwSettings[] = [
   {
-    // Example only: not built. A built shared gateway needs a built site with
-    // entry: { type: "shared", lbName: "frontend-appgw" } (none in the examples)
-    build: false,
+    // Example: built, but no built site uses it (entry: { type: "shared", lbName:
+    // "frontend-appgw" }), so nothing is created and a warning is printed.
+    build: true,
     name: "frontend-appgw",
     sku: "Basic",
     capacity: 1,
