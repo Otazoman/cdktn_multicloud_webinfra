@@ -12,6 +12,7 @@ import { GoogleStaticSiteSettings, googleStaticSiteConfigs } from "../config/fro
 import { googleFrontendLbConfigs } from "../config/frontend/google/loadbalancers";
 import { AzureStaticSiteSettings, azureStaticSiteConfigs } from "../config/frontend/azure/staticsites";
 import { azureFrontendAppGwConfigs } from "../config/frontend/azure/appgateways";
+import { frontendSiteConfigs } from "../config/frontend/sites";
 import { clouds } from "../config/commonsettings";
 import { securityGroups as awsSecurityGroups } from "../config/backend/aws/vpc/securitygroups";
 import { subnets as awsSubnets } from "../config/backend/aws/vpc/subnets";
@@ -20,6 +21,17 @@ import { azureVmsConfigparams } from "../config/backend/azure/vm";
 import { gceInstancesParams } from "../config/backend/google/gce";
 import { googlePsaConfig } from "../config/backend/google/psa";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
+
+// The committed public name (config/frontend/sites.ts) refers to the committed
+// examples: each test declares its own static sites, so the name is cleared too
+let savedPublicNames: typeof frontendSiteConfigs;
+beforeEach(() => {
+  savedPublicNames = [...frontendSiteConfigs];
+  frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
+});
+afterEach(() => {
+  frontendSiteConfigs.splice(0, frontendSiteConfigs.length, ...savedPublicNames);
+});
 
 const addresses = (synth: any): string[] =>
   Object.entries<any>(synth.resource ?? {})

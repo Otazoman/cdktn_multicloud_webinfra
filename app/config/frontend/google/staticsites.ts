@@ -57,10 +57,10 @@ export interface GoogleStaticSiteSettings {
 
 export const googleStaticSiteConfigs: GoogleStaticSiteSettings[] = [
   {
-    // Example only: not built. Set build: true to create it (requires a
-    // built Google public zone that contains the host name, config/publiczones.ts,
-    // and features.dns of google when the certificate is enabled).
-    build: false,
+    // Example: built. Requires a built Google public zone that contains the
+    // host name (config/publiczones.ts), clouds.google enabled with
+    // features.dns (the certificate). See docs/configuration/frontend.md.
+    build: true,
     name: "feweb",
     names: {},
     location: "ASIA-NORTHEAST1",

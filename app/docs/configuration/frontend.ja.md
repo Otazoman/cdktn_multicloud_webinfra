@@ -21,7 +21,7 @@
 | `healthCheck.path` | ヘルスチェックのパス | 文字列 | `/`（`FRONTEND_DEFAULT_HEALTH_PATH`） | `publicName` と一緒に使う（各クラウド自身のホスト名を HTTPS で確認） |
 | `healthCheck.requestInterval` | ヘルスチェックの間隔（秒） | 数値 | `30`（`FRONTEND_DEFAULT_REQUEST_INTERVAL`） | `publicName` と一緒に使う |
 | `healthCheck.failureThreshold` | 外すまでの失敗回数 | 数値 | `3`（`FRONTEND_DEFAULT_FAILURE_THRESHOLD`） | `publicName` と一緒に使う |
-| `publicName` | サイトを有効な全クラウドで提供する 1 つの名前（環境ごと、`byEnv`） | DNS 名 | なし（公開の名前なし） | 各クラウドに証明書が要る（`certificateConfig.enabled: true`）。Google・Azure は専用の入り口のみ。AWS はどの静的サイトでも可 |
+| `publicName` | サイトを有効な全クラウドで提供する 1 つの名前（環境ごと、`byEnv`） | DNS 名 | なし（公開の名前なし） | 各クラウドに証明書が要る（`certificateConfig.enabled: true`）。Google・Azure は専用の入り口のみ。AWS はどの静的サイトでも可 | 有効なクラウドが 1 つもこの公開の名前を配信しなければ、警告を出して飛ばします（ゾーン、レコード、ヘルスチェックを作らない）。
 | `zone.createZone` | `publicName` の Route 53 公開ゾーンを作る（AWS の子アカウント） | `true` | なし | `true` が必要（既存のゾーンは未対応） |
 | `zone.delegateFromParent` | そのゾーンの NS レコードを親ゾーンに追加する | 真偽値 | なし | `state/<env>/parent-dns.json` が要る（[../getting-started.ja.md](../getting-started.ja.md)）。ない場合は NS を手で登録する（警告が出る） |
 
@@ -250,4 +250,19 @@ Basic SKU の注意（preview。サブスクリプションで機能 `AllowAppli
 
 ## 例
 
-`sites.ts`、`aws/staticsites.ts`、`google/staticsites.ts`、`azure/staticsites.ts` には、`build: false` の例 `feweb` があります。作るにはそれぞれを `build: true` にします。ホスト名 `feweb.<PUBLIC_DOMAIN>` には AWS の公開ゾーンが必要です。ゾーンは base スタックが作り、`clouds.aws.features.dns` が有効なときだけ作られます（`config/commonsettings.ts`）。有効でなければ、frontend スタックは deploy のときにゾーンを見つけられません。
+`feweb` は、`build: true` と証明書の有効化で、`sites.ts`（公開の名前 `feweb.tohonokai.com`。名前は環境ごとに `byEnv` で設定）と、`aws/staticsites.ts`、`google/staticsites.ts`、`azure/staticsites.ts` に宣言されています。3 つの専用サイトが `feweb` を配信します。例そのものは何も切り替えません。各クラウドは、`config/commonsettings.ts` の `clouds.<クラウド>.enabled` と `features.frontend` が有効なときだけ作ります。無効なクラウドは、合成時に警告を出して飛ばします。
+
+共有の例（`google/loadbalancers.ts` の `frontend-shared`、`azure/appgateways.ts` の `frontend-appgw`）は `build: false` のままです。構築する共有のロードバランサーや Gateway には、それを使う `entry: { type: "shared", lbName }` の構築されたサイトが要ります。例にはそのサイトがないので、構築すると合成が止まります。
+
+コミットされた設定（AWS と Google は無効、Azure は有効で `features.dns`）では、frontend は Azure の例、公開の名前のゾーン、そのヘルスチェックとレコードを作ります。AWS と Google の部分は警告を出して飛ばします。
+
+### クラウドごとの前提
+
+| クラウド | 必要な設定（`config/commonsettings.ts`） | 備考 |
+|---|---|---|
+| AWS | `clouds.aws.enabled: true`、`features.frontend: true`、`features.dns: true`（`PUBLIC_DOMAIN` のゾーンは `dns` のときだけ作られる） | 公開の名前のゾーンは AWS の子アカウントに作られるため、AWS のクラウドが他で無効でも AWS の認証情報が要ります |
+| Google | `clouds.google.enabled: true`、`features.frontend: true`、`features.dns: true`。Google のプロジェクト `PROJECT_NAME`（`config/shared/google/common.ts`） | ホスト名の Google の公開ゾーンが `config/publiczones.ts` で構築されている必要があります |
+| Azure | `clouds.azure.enabled: true`、`features.frontend: true`、`features.dns: true`。Application Gateway の Basic SKU。専用の証明書に Let's Encrypt | |
+| `feweb.tohonokai.com`（公開の名前） | 親ゾーンへの委任（`state/<環境名>/parent-dns.json`、または NS レコードを手で追加） | ファイルがなければ警告が出ます |
+
+各クラウドのホスト名 `feweb.<PUBLIC_DOMAIN>` には、そのクラウドの公開ゾーン（`config/publiczones.ts` で構築したもの）が要ります。

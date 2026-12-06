@@ -15,6 +15,12 @@ const savedSites = [...awsStaticSiteConfigs];
 const savedFrontends = [...frontendSiteConfigs];
 const savedAws = clouds.aws;
 
+// The committed examples are built (config/frontend/**): each test declares its own sites
+beforeEach(() => {
+  awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length);
+  frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
+});
+
 afterEach(() => {
   awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length, ...savedSites);
   frontendSiteConfigs.splice(0, frontendSiteConfigs.length, ...savedFrontends);
@@ -96,7 +102,7 @@ test("frontend on with build true: the frontend stack creates the AWS static sit
   expect(resourcesOf(synth, "aws_cloudfront_distribution")).toHaveLength(1);
 });
 
-test("publicName: a cloud whose frontend is off serves no part; with no cloud left, the synthesis stops", () => {
+test("publicName: a cloud whose frontend is off serves no part; with no cloud left, the name is skipped with a warning", () => {
   awsStaticSiteConfigs.push(site());
   const publicSite: FrontendSiteSettings = {
     build: true,
@@ -109,12 +115,33 @@ test("publicName: a cloud whose frontend is off serves no part; with no cloud le
   clouds.aws = awsWith(true, false);
   const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
   try {
-    expect(() => frontendPublicNameSpecs()).toThrow(
-      /no enabled cloud serves publicName "feweb\.example\.com"/,
-    );
+    expect(frontendPublicNameSpecs()).toEqual([]);
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('publicName "feweb.example.com" is not served by aws'),
+      expect.stringContaining('no enabled cloud serves publicName "feweb.example.com"'),
     );
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test("publicName with no serving cloud: no public zone, no weighted record, the synthesis does not stop", () => {
+  awsStaticSiteConfigs.push(site());
+  frontendSiteConfigs.splice(0, frontendSiteConfigs.length, {
+    build: true,
+    name: "feweb",
+    publicName: "feweb.example.com",
+    zone: { createZone: true, delegateFromParent: false },
+    clouds: { aws: { staticSite: "feweb" } },
+  });
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const synth = synthCase(
+      { name: "frontend-switch-no-serving", overrides: { clouds: { ...clouds, aws: awsWith(true, false) } } },
+      "frontend",
+    );
+    const zones = Object.values<any>(synth.resource?.aws_route53_zone ?? {});
+    expect(zones.filter((z) => z.name === "feweb.example.com")).toHaveLength(0);
+    expect(resourcesOf(synth, "aws_route53_record")).toHaveLength(0);
   } finally {
     warn.mockRestore();
   }

@@ -28,6 +28,13 @@ const savedSites = [...googleStaticSiteConfigs];
 const savedLbs = [...googleFrontendLbConfigs];
 const savedFrontends = [...frontendSiteConfigs];
 
+// The committed examples are built (config/frontend/**): each test declares its own sites
+beforeEach(() => {
+  googleStaticSiteConfigs.splice(0, googleStaticSiteConfigs.length);
+  googleFrontendLbConfigs.splice(0, googleFrontendLbConfigs.length);
+  frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
+});
+
 afterEach(() => {
   googleStaticSiteConfigs.splice(0, googleStaticSiteConfigs.length, ...savedSites);
   googleFrontendLbConfigs.splice(0, googleFrontendLbConfigs.length, ...savedLbs);
@@ -105,7 +112,7 @@ const GOOGLE_TYPES = [
   "google_dns_record_set",
 ];
 
-test("default config (build: false): the frontend stack has no Google static site resources", () => {
+test("no Google sites declared: the frontend stack has no Google static site resources", () => {
   const synth = synthFrontend();
   for (const type of GOOGLE_TYPES) {
     expect(resourcesOf(synth, type)).toHaveLength(0);

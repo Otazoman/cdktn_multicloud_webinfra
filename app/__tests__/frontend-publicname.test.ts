@@ -30,6 +30,13 @@ const synthOf = (fn: (scope: any) => void): any => JSON.parse(Testing.synthScope
 
 const savedAzureSites = [...azureStaticSiteConfigs];
 
+// The committed examples are built (config/frontend/**): each test declares its own sites
+beforeEach(() => {
+  awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length);
+  frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
+  azureStaticSiteConfigs.splice(0, azureStaticSiteConfigs.length);
+});
+
 afterEach(() => {
   awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length, ...savedSites);
   frontendSiteConfigs.splice(0, frontendSiteConfigs.length, ...savedFrontends);
@@ -128,7 +135,7 @@ describe("publicName configuration", () => {
 /* -------------------- frontend stack synthesis -------------------- */
 
 describe("frontend stack with a public name (AWS)", () => {
-  test("default config: no public zone and no weighted record", () => {
+  test("no public name declared: no public zone and no weighted record", () => {
     const synth = synthFrontend();
     expect(resourcesOf(synth, "aws_route53_zone")).toHaveLength(0);
     expect(resourcesOf(synth, "aws_route53_health_check")).toHaveLength(0);

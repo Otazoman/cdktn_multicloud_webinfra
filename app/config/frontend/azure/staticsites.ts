@@ -60,10 +60,10 @@ export interface AzureStaticSiteSettings {
 
 export const azureStaticSiteConfigs: AzureStaticSiteSettings[] = [
   {
-    // Example only: not built. Set build: true to create it (requires a built
-    // Azure public zone that contains the host name, config/publiczones.ts,
-    // and features.dns of azure when the certificate is enabled).
-    build: false,
+    // Example: built. Requires a built Azure public zone that contains the
+    // host name (config/publiczones.ts), clouds.azure enabled and features.dns
+    // (the Let's Encrypt certificate). See docs/configuration/frontend.md.
+    build: true,
     name: "feweb",
     entry: {
       type: "dedicated",

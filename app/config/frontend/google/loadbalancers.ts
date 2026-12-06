@@ -56,7 +56,8 @@ export interface GoogleFrontendLbSettings {
 
 export const googleFrontendLbConfigs: GoogleFrontendLbSettings[] = [
   {
-    // Example only: not built. Sites use it with entry: { type: "shared", lbName: "frontend-shared" }
+    // Example only: not built. A built shared load balancer needs a built site
+    // with entry: { type: "shared", lbName: "frontend-shared" } (none in the examples)
     build: false,
     name: "frontend-shared",
     names: {},

@@ -43,7 +43,7 @@ Example: `byEnv({ default: {}, stg: { awsAccountId: "123456789012", azureSubscri
 | `...features.dns` | Public DNS zones and records | `boolean` | `false` | When `false`, public zones and A records are not created. AWS-managed certificates need a public zone for validation, so they are not created either. With `true`, two built load balancers of a cloud must not use the same host name (`dnsConfig`), and with the parent zone delegation two clouds must not use the same public zone: synth stops with the names |
 | `...features.alerting` | Notification targets and alarms / alert policies | `boolean` | AWS `false`, Google `false`, Azure `true` | |
 | `...features.logArchive` | Archive container logs to object storage | `boolean` | `false` | The bucket / account names must be set in the cloud's monitoring config |
-| `...features.frontend` | Frontend static sites and public names (`config/frontend/`) | `boolean` | `true` (all clouds) | A frontend site with `build: true` is created only when the cloud is enabled and this is `true`. Otherwise the synthesis prints a warning and skips the site (not an error). A public name is served only by the enabled clouds with this on; with none left, the synthesis stops |
+| `...features.frontend` | Frontend static sites and public names (`config/frontend/`) | `boolean` | `true` (all clouds) | A frontend site with `build: true` is created only when the cloud is enabled and this is `true`. Otherwise the synthesis prints a warning and skips the site (not an error). A public name is served only by the enabled clouds with this on; with none left, the name is skipped with a warning |
 
 A feature is created when both the cloud and the feature are enabled. VPN connections do not affect these switches.
 

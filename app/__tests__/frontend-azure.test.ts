@@ -25,6 +25,13 @@ const savedSites = [...azureStaticSiteConfigs];
 const savedGateways = [...azureFrontendAppGwConfigs];
 const savedFrontends = [...frontendSiteConfigs];
 
+// The committed examples are built (config/frontend/**): each test declares its own sites
+beforeEach(() => {
+  azureStaticSiteConfigs.splice(0, azureStaticSiteConfigs.length);
+  azureFrontendAppGwConfigs.splice(0, azureFrontendAppGwConfigs.length);
+  frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
+});
+
 afterEach(() => {
   azureStaticSiteConfigs.splice(
     0,
@@ -147,7 +154,7 @@ const CERT_TYPES = [
   "null_resource",
 ];
 
-test("default config (build: false): the frontend stack has no Azure static site resources", () => {
+test("no Azure sites declared: the frontend stack has no Azure static site resources", () => {
   const synth = synthFrontend();
   for (const type of AZURE_TYPES) {
     expect(resourcesOf(synth, type)).toHaveLength(0);

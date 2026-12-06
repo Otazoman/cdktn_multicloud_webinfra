@@ -121,10 +121,13 @@ export function frontendPublicNameSpecs(): FrontendPublicNameSpec[] {
       return [{ cloud, weight: part.weight ?? FRONTEND_DEFAULT_WEIGHT }];
     });
     if (clouds.length === 0) {
-      throw new Error(
-        `${label}: no enabled cloud serves publicName "${name}" (enable a cloud and its features.frontend ` +
-          `in config/commonsettings.ts).`,
+      // Not an error: the name is not created (no zone, records or monitoring),
+      // like a frontend site of a cloud whose frontend feature is off
+      console.warn(
+        `⚠️  Warning: ${label}: no enabled cloud serves publicName "${name}" (enable a cloud and its ` +
+          `features.frontend in config/commonsettings.ts). The name is not created.`,
       );
+      continue;
     }
     for (const { weight } of clouds) {
       if (!Number.isInteger(weight) || weight < 0 || weight > 255) {
