@@ -16,7 +16,7 @@ import { DnsRecordSet } from "@cdktn/provider-google/lib/dns-record-set";
 import { TerraformOutput } from "cdktn";
 import { Construct } from "constructs";
 
-import { googlePublicZoneName } from "../../backend/clouds/google/dns";
+import { googlePublicZoneName } from "../../shared/publicZoneNames";
 import { publicZoneDomains } from "../../shared/hostnames";
 import { PROJECT_NAME, PUBLIC_DOMAIN } from "../../config/shared/google/common";
 import {

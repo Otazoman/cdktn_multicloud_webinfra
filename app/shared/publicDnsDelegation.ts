@@ -1,6 +1,6 @@
 import { Construct } from "constructs";
 import { assertUniquePublicZoneNames } from "./hostnames";
-import { PublicZones } from "../backend/clouds/types";
+import { PublicZones } from "./types";
 import { CloudId } from "../config/commonsettings";
 import { Providers } from "../providers/providers";
 import { PARENT_NS_TTL, parentDnsFile, parentDnsSettings } from "../config/base/parentdns";
