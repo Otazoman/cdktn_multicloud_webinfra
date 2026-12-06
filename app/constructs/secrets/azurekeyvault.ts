@@ -16,6 +16,11 @@ export interface AzureKeyVaultConfig {
   skuName: string;
   softDeleteRetentionDays: number;
   purgeProtectionEnabled: boolean;
+  /**
+   * true: the vault is reachable from the internet (RBAC still applies); no
+   * private endpoint, private DNS zone or VNet link is created. Default: false
+   */
+  publicNetworkAccess?: boolean;
   /** Principals given "Key Vault Secrets Officer" (the cdktn identity is added) */
   secretsOfficerPrincipalIds: string[];
   names?: {
@@ -33,10 +38,17 @@ export interface AzureKeyVaultOutput {
   privateDnsZoneVnetLink: PrivateDnsZoneVirtualNetworkLink;
 }
 
+/** Key Vault with public network access (publicNetworkAccess: true): no private access resources */
+export interface AzureKeyVaultPublicOutput {
+  keyVault: KeyVault;
+}
+
 /**
- * Creates a Key Vault (RBAC, no public network access) with a private
- * endpoint and its private DNS zone. Secrets are not created here: the data
- * plane is reachable only from the VNet.
+ * Creates a Key Vault (RBAC) with a private endpoint and its private DNS
+ * zone (default). Secrets are not created here: the data plane is reachable
+ * only from the VNet. With publicNetworkAccess: true the vault is reachable
+ * from the internet instead, and only the vault and its role assignments are
+ * created (used by the frontend, config/frontend/azure/keyvault.ts).
  */
 export function createAzureKeyVault(
   scope: Construct,
@@ -44,8 +56,23 @@ export function createAzureKeyVault(
   config: AzureKeyVaultConfig & {
     subnetId: string;
     virtualNetwork: VirtualNetwork;
+    publicNetworkAccess?: false;
   },
-): AzureKeyVaultOutput {
+): AzureKeyVaultOutput;
+export function createAzureKeyVault(
+  scope: Construct,
+  provider: AzurermProvider,
+  config: AzureKeyVaultConfig & { publicNetworkAccess: true },
+): AzureKeyVaultPublicOutput;
+export function createAzureKeyVault(
+  scope: Construct,
+  provider: AzurermProvider,
+  config: AzureKeyVaultConfig & {
+    subnetId?: string;
+    virtualNetwork?: VirtualNetwork;
+  },
+): AzureKeyVaultOutput | AzureKeyVaultPublicOutput {
+  const isPublic = config.publicNetworkAccess === true;
   const client = new DataAzurermClientConfig(scope, "azure-keyvault-client-config", {
     provider,
   });
@@ -58,7 +85,7 @@ export function createAzureKeyVault(
     tenantId: client.tenantId,
     skuName: config.skuName,
     rbacAuthorizationEnabled: true,
-    publicNetworkAccessEnabled: false,
+    publicNetworkAccessEnabled: isPublic,
     softDeleteRetentionDays: config.softDeleteRetentionDays,
     purgeProtectionEnabled: config.purgeProtectionEnabled,
   });
@@ -78,6 +105,16 @@ export function createAzureKeyVault(
     });
   }
 
+  if (isPublic) {
+    return { keyVault };
+  }
+  const { subnetId, virtualNetwork } = config;
+  if (!subnetId || !virtualNetwork) {
+    throw new Error(
+      `Key Vault "${config.name}": subnetId and virtualNetwork are required without publicNetworkAccess`,
+    );
+  }
+
   const privateDnsZone = new PrivateDnsZone(scope, "azure-keyvault-private-dns-zone", {
     provider,
     name: "privatelink.vaultcore.azure.net",
@@ -91,7 +128,7 @@ export function createAzureKeyVault(
       "keyvault-vnet-link",
     ),
     privateDnsZoneId: privateDnsZone.id,
-    virtualNetworkId: config.virtualNetwork.id,
+    virtualNetworkId: virtualNetwork.id,
     registrationEnabled: false,
   });
 
@@ -108,7 +145,7 @@ export function createAzureKeyVault(
       ),
       resourceGroupName: config.resourceGroupName,
       location: config.location,
-      subnetId: config.subnetId,
+      subnetId,
       privateServiceConnection: {
         name: resourceName(
           config.names?.privateServiceConnection,

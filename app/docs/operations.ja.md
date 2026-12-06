@@ -48,6 +48,17 @@ Google の静的サイト（`config/frontend/google/`）の注意：
 - 中身のあるバケットは、`forceDestroy` が `true` でなければ削除されません。例の設定では dev だけ `true` にしています（`byEnv`）。ほかの環境では、`cdktn destroy` の前にバケットを空にしないと destroy が失敗します。
 - Google 管理の証明書（`CERTIFICATE_MANAGER`）は、DNS レコードがあり Google がその検証を終えたあとに発行されます。最初の deploy は、証明書が有効になる前に終わることがあり、それまで HTTPS は失敗します。発行にかかる時間は、まだ測っていません。
 
+Azure の静的サイト（`config/frontend/azure/`）の注意：
+
+- フロントエンドのリソースグループは、最初の deploy の前に存在している必要があります。cdktn は作りません。
+  `az group create --name rg_multicloud --location "Japan East"`（名前は `config/frontend/azure/network.ts` の `frontendAzureNetworkConfig.resourceGroupName`）。
+- Basic の SKU は preview です。サブスクリプションごとに一度、機能を登録し、`Registered` になるまで待ち、リソースプロバイダーを登録します：
+  `az feature register --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku`、
+  `az feature show --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku --query properties.state`、
+  `az provider register --namespace Microsoft.Network`。
+- ストレージアカウントは中身ごと削除されます。残したい内容は、`cdktn destroy` の前に別に退避してください。
+- フロントエンドの Key Vault（Let's Encrypt のときだけ）は、RBAC のみでインターネットから到達できます。証明書は、フロントエンドの Container Apps 環境の更新ジョブが更新します。失敗は、ジョブの実行一覧（`az containerapp job execution list`）で確認できます。
+
 本文の `cdktn deploy`・`cdktn diff`・`cdktn destroy` は、スタック名を付けない場合も上のコマンドを指します。1 つのスタックだけを実行するには `--ignore-missing-stack-dependencies` を付けます。例：`cdktn deploy backend --ignore-missing-stack-dependencies`。
 
 **既存の deploy：** このスタック分割の前に deploy した環境の公開ゾーンは、古い state にあります。`base` へ移す（state の移行）手順は用意しません。そのような環境は、先に前の版で destroy してから、この構成を deploy してください（`cdktn deploy base backend frontend`）。

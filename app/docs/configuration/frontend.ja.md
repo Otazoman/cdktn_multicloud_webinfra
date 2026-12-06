@@ -2,7 +2,7 @@
 
 [English](frontend.md)
 
-ディレクトリ：`config/frontend/`。フロントエンドのサイトは `frontend` スタック（`stacks/FrontendStack.ts`）が作ります。このスタックは `base` だけに依存します。共通の決まり（`build`、`key`、`names`、名前による参照）は [README.ja.md](README.ja.md) にあります。AWS と Google の静的サイトを実装しています。Azure の項目は後で追加します。
+ディレクトリ：`config/frontend/`。フロントエンドのサイトは `frontend` スタック（`stacks/FrontendStack.ts`）が作ります。このスタックは `base` だけに依存します。共通の決まり（`build`、`key`、`names`、名前による参照）は [README.ja.md](README.ja.md) にあります。AWS、Google、Azure の静的サイトを実装しています。
 
 ## サイト（`sites.ts`）
 
@@ -15,6 +15,7 @@
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | 名前を変えるときも保つ |
 | `clouds.aws.staticSite` | サイトを配信する AWS の静的サイト（`config/frontend/aws/staticsites.ts`） | 作成対象の AWS 静的サイトの名前 | — | `aws/staticsites.ts` で `build: true` でなければ、synth がエラーで止まる |
 | `clouds.google.staticSite` | サイトを配信する Google の静的サイト（`config/frontend/google/staticsites.ts`） | 作成対象の Google 静的サイトの名前 | — | AWS の `clouds.aws.staticSite` と同じ決まり |
+| `clouds.azure.staticSite` | サイトを配信する Azure の静的サイト（`config/frontend/azure/staticsites.ts`） | 作成対象の Azure 静的サイトの名前 | — | AWS の `clouds.aws.staticSite` と同じ決まり |
 | `clouds.aws.weight` | 公開の名前での AWS の重み | 数値 | `1`（`FRONTEND_DEFAULT_WEIGHT`） | まだ使わない（公開の名前：PR5） |
 | `healthCheck.path` | ヘルスチェックのパス | 文字列 | `/`（`FRONTEND_DEFAULT_HEALTH_PATH`） | まだ使わない（PR5） |
 | `healthCheck.requestInterval` | ヘルスチェックの間隔（秒） | 数値 | `30`（`FRONTEND_DEFAULT_REQUEST_INTERVAL`） | まだ使わない（PR5） |
@@ -102,6 +103,73 @@ LB ごとに作るもの：グローバルの固定 IP、URL マップ（最初�
 - `spaFallback` は、バケットの `notFoundPage` を `index.html` にします。確認できた Google のドキュメントには、バックエンドバケットの場合に LB がバケットの見つからないページを返すかどうかの記載がありません。そのため未確認です。最初の構築のあとで確かめてください。URL マップのカスタムエラー応答は使っていません。今使っているプロバイダーのバージョンにはパスの指定がなく、`/index.html` を返せないためです。
 - バケットは LB からだけ読まれます。Google のドキュメントは、プライベートなバックエンドバケットを、LB のサービスエージェントの読み取り専用アクセスとして説明しています（https://docs.cloud.google.com/load-balancing/docs/https/ext-load-balancer-backend-buckets）。
 
+## Azure の静的サイト（`azure/staticsites.ts`、`azure/appgateways.ts`、`azure/network.ts`、`azure/keyvault.ts`）
+
+`azureStaticSiteConfigs`：サイトごとに 1 エントリー。各エントリーは、1 つのストレージアカウント（静的サイト `$web`）を作り、フロントエンド専用の VNet（`azure/network.ts`）の **Application Gateway** で配信します。サイトは `dedicated`（サイト専用の Gateway）か `shared`（`azureFrontendAppGwConfigs` の Gateway を複数のサイトで共有。ホスト名ごとの HTTPS リスナー）のどちらかです。ホスト名には、それを含む Azure の公開ゾーンに、Gateway の公開 IP への A レコードを作ります。
+
+複数の Gateway（専用サイトと共有 Gateway）は、フロントエンドの VNet の Gateway 用 subnet（`10.200.0.0/24`、v2 では `/24` を推奨）を共有します。Gateway ごとに、パブリック IP、ID、証明書、更新ジョブ、リスナーの上限（Basic は Gateway 1 つあたりリスナー 5、ルーティング規則 5）を持ちます。同じリソース名になる Gateway が 2 つ以上ある場合（例：専用サイトのキーが共有 Gateway のキーと同じ）は synth が止まります。
+
+**最初の deploy の前に、リソースグループを手で作ってください。** cdktn は作りません。名前は `frontendAzureNetworkConfig.resourceGroupName`（既定は `config/azure/common.ts` の `RESOURCE_GROUP`）です。フロントエンドのリソースはこのグループに作られます。
+
+| 項目 | 内容 | 指定できる値 | 既定値 | 備考 |
+|---|---|---|---|---|
+| `build` | サイトを作り、検査する | `boolean` | **必須** | |
+| `name` | 論理名。`sites.ts` から参照する | 文字列 | **必須** | 作成対象の Azure 静的サイトの中で一意 |
+| `key` | Terraform のアドレスの鍵 | 文字列 | `name` | |
+| `names.storageAccount` | ストレージアカウント名 | 3〜24 文字の小文字英数字 | `<PROJECT_NAME>azurefe<key>` | ストレージアカウント名は全世界で一意。既定の名前が無効なら synth が止まるので、名前を指定する |
+| `names.appGateway` | 専用サイトの Application Gateway | 文字列 | `<PROJECT_NAME>-azure-fe-appgw-<key>` | |
+| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`config/azure/common.ts`） | 作成対象の Azure 公開ゾーン（`config/publiczones.ts`）に含まれること。作成対象のサイトの中で一意 |
+| `entry` | サイトの Gateway | `{ type: "dedicated", sku, capacity?, certificateConfig }` \| `{ type: "shared", lbName }` | **必須** | `dedicated`：サイト専用の Gateway を作り、`hostName` の証明書を付ける。`shared`：`lbName` は `appgateways.ts` の作成対象の項目であること。でなければ synth が止まる |
+| `entry.sku`（dedicated） | Gateway の SKU | `"Basic"` \| `"Standard_v2"` | **必須** | 下の Basic の注意 |
+| `entry.capacity`（dedicated） | インスタンス数 | 数値 | `1` | `Basic` は 1 または 2 |
+| `entry.certificateConfig`（dedicated） | `hostName` の証明書 | 下の証明書の表 | **必須** | |
+| `website.indexDocument` | 索引ドキュメント | 文字列 | `index.html` | |
+| `website.error404Document` | 404 のドキュメント | 文字列 | — | |
+| `spaFallback` | 1 ページアプリ。404 のドキュメントを `index.html` にする | `boolean` | `false` | `website.error404Document` があれば無視される |
+| `probePath` | Gateway のヘルスプローブのパス | 文字列 | `/` | ストレージの Web エンドポイントのホスト名に HTTPS で 30 秒ごとに問い合わせ、3 回失敗したら外す |
+
+共有の Gateway（`appgateways.ts`、`azureFrontendAppGwConfigs`）：
+
+| 項目 | 内容 | 指定できる値 | 既定値 | 備考 |
+|---|---|---|---|---|
+| `build` | Gateway を作り、検査する | `boolean` | **必須** | 作成対象の Gateway を使う作成対象のサイトがないと synth が止まる |
+| `name` | 論理名。`entry.lbName` から参照する | 文字列 | **必須** | |
+| `key` | Terraform のアドレスの鍵 | 文字列 | `name` | |
+| `names.gateway` / `publicIp` / `identity` | リソース名 | 文字列 | `<PROJECT_NAME>-azure-fe-appgw-<key>`、`<PROJECT_NAME>-azure-appgw-pip-<gateway>`、`<PROJECT_NAME>-azure-frontend-identity-<key>` | |
+| `sku` | Gateway の SKU | `"Basic"` \| `"Standard_v2"` | **必須** | |
+| `capacity` | インスタンス数 | 数値 | `1` | `Basic` は 1 または 2 |
+| `certificateConfig` | この Gateway のサイトのホスト名の証明書 | 下を参照 | **必須** | `LETS_ENCRYPT`：1 つの証明書が Gateway の全ホスト名を含む（同じ Azure 公開ゾーンにあること） |
+
+証明書（`certificateConfig`。専用サイトと共有 Gateway で同じ項目）：
+
+| 項目 | 内容 | 指定できる値 | 既定値 | 備考 |
+|---|---|---|---|---|
+| `enabled` | 証明書で HTTPS を配信する | `boolean` | **必須** | `false`：80 の HTTP だけ。証明書・Key Vault・更新ジョブは作らない。単一のサイトは任意のホスト名を受ける |
+| `mode` | 証明書の取得方法 | `"LETS_ENCRYPT"` \| `"IMPORT"` | **必須** | `LETS_ENCRYPT` は `clouds.azure.features.dns` が必要（base スタックはそのときだけゾーンを作る）。なければ synth が止まる |
+| `keyVaultCertificateName` | `LETS_ENCRYPT`：Key Vault の証明書名 | 文字列 | `<PROJECT_NAME>-azure-frontend-cert-<key>` | |
+| `acmeServer` | `LETS_ENCRYPT`：ACME のディレクトリ | `"production"` \| `"staging"` | `production` | テスト用は `staging`（ブラウザーは信頼しない） |
+| `renewalJobName` | `LETS_ENCRYPT`：更新ジョブの名前（32 文字以内） | 文字列 | `<PROJECT_NAME>-azure-fe-cert-<key>`（短縮） | |
+| `data` | `IMPORT`：PFX ファイル（または base64 データ） | パス | — | synth のときに読む |
+| `password` | `IMPORT`：PFX のパスワード | 文字列 | — | `process.env` から設定し、ファイルには書かない。`IMPORT` では必須 |
+
+作られるもの（フロントエンドの VNet、サイトのストレージと Gateway、証明書を使うときはその部品）：
+
+- VNet `10.200.0.0/16`（`frontendAzureNetworkConfig.vnetAddressSpace`）と、Gateway だけを置く subnet `10.200.0.0/24`。バックエンドの VNet（`10.0.0.0/16`、`10.1.0.0/16`、`10.2.0.0/16`、`10.100.0.0/16`）と重ならない（フロントエンドのテストで確認）。
+- ストレージアカウント（StorageV2、LRS、TLS 1.2 以上、HTTPS のみ、匿名の BLOB コンテナーなし）と静的サイト。Gateway のバックエンドは、このアカウントの Web エンドポイント（`primary_web_host`）。HTTPS の 443 で、Host ヘッダーはそのホスト名に置き換え、ヘルスプローブも同じホスト名を使う。
+- Gateway：Standard の固定パブリック IP、ホスト名ごとの 443 の HTTPS リスナー（証明書付き）、ホスト名ごとの 80 の HTTP リスナー。証明書があれば HTTPS へ転送し、なければサイトを配信する。1 つの Gateway の複数のサイトは Host ヘッダーで振り分ける。
+- `LETS_ENCRYPT` のときだけ：Key Vault `multicloud-fe-kv-001`（`config/frontend/azure/keyvault.ts`。全世界で一意の名前、3〜24 文字）を **公開ネットワークアクセス有効・RBAC のみ** で作る（プライベートエンドポイントも Private DNS ゾーンもなし）。Gateway のユーザー割り当てマネージド ID に、この Key Vault の「Key Vault Secrets User」を付ける。VNet のない Container Apps 環境（`frontend-cert-env`）に、Gateway ごとの更新ジョブを置く（`constructs/container/azurecertjob.ts`。バックエンドのスクリプト `scripts/azure/cert-renew.sh` を使う）。ジョブのシステム ID には、Azure 公開ゾーンに「DNS Zone Contributor」、Key Vault に「Key Vault Certificates Officer」を付ける。deploy はジョブを 1 回起動して終わるまで待つ（`scripts/azure-cert-job-wait.sh`）。そのため、Gateway を作る前に証明書がある。Gateway はバージョンなしで証明書を参照するので、更新も拾う。
+- ホスト名ごとの A レコード（`features.dns`）。Azure 公開ゾーンに、Gateway の公開 IP を指す。
+
+出力：ストレージアカウント名、Web ホスト、Gateway の公開 IP（`azure-static-<key>-storage-account-name`、`azure-static-<key>-web-host`、`azure-static-gateway-<Gateway の key>-ip`）。
+
+Basic SKU の注意（preview。サブスクリプションで機能 `AllowApplicationGatewayBasicSku` の登録が必要）：
+
+- 固定の容量は 1 または 2。自動スケールなし。ルールには優先度を付ける（v2 の SKU では必須）。
+- Gateway ごとの上限：リスナー 5、ルール 5、バックエンドプール 5。サイトごとに、バックエンドプール 1、HTTP リスナー 1、ルール 1 を使い、証明書があると HTTPS のリスナーとルールが増える。そのため、共有の Basic の Gateway は、証明書なしなら 5 サイトまで、証明書ありなら 2 サイトまでになる。上限を超えると synth が止まる。サイトを減らすか、`Standard_v2` にする。
+- ここでは使わない：WAF、URL の書き換え、相互 TLS、Private Link。
+
+ストレージアカウントを削除すると、中身も消える（Azure にストレージアカウントの `forceDestroy` の設定はないので、設定は作らない）。残したい内容は、destroy の前に別に退避する。
+
 ## 例
 
-`sites.ts`、`aws/staticsites.ts`、`google/staticsites.ts` には、`build: false` の例 `feweb` があります。作るにはそれぞれを `build: true` にします。ホスト名 `feweb.<PUBLIC_DOMAIN>` には AWS の公開ゾーンが必要です。ゾーンは base スタックが作り、`clouds.aws.features.dns` が有効なときだけ作られます（`config/commonsettings.ts`）。有効でなければ、frontend スタックは deploy のときにゾーンを見つけられません。
+`sites.ts`、`aws/staticsites.ts`、`google/staticsites.ts`、`azure/staticsites.ts` には、`build: false` の例 `feweb` があります。作るにはそれぞれを `build: true` にします。ホスト名 `feweb.<PUBLIC_DOMAIN>` には AWS の公開ゾーンが必要です。ゾーンは base スタックが作り、`clouds.aws.features.dns` が有効なときだけ作られます（`config/commonsettings.ts`）。有効でなければ、frontend スタックは deploy のときにゾーンを見つけられません。

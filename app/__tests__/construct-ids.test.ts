@@ -10,6 +10,8 @@ import { cloudwatchLogGroupsConfig } from "../config/aws/cloudwatchlogs";
 import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../config/frontend/aws/staticsites";
 import { GoogleStaticSiteSettings, googleStaticSiteConfigs } from "../config/frontend/google/staticsites";
 import { googleFrontendLbConfigs } from "../config/frontend/google/loadbalancers";
+import { AzureStaticSiteSettings, azureStaticSiteConfigs } from "../config/frontend/azure/staticsites";
+import { azureFrontendAppGwConfigs } from "../config/frontend/azure/appgateways";
 import { clouds } from "../config/commonsettings";
 import { securityGroups as awsSecurityGroups } from "../config/aws/vpc/securitygroups";
 import { subnets as awsSubnets } from "../config/aws/vpc/subnets";
@@ -159,5 +161,51 @@ test("reordering the Google static site and LB lists keeps every frontend Terraf
   } finally {
     googleStaticSiteConfigs.splice(0, googleStaticSiteConfigs.length, ...savedSites);
     googleFrontendLbConfigs.splice(0, googleFrontendLbConfigs.length, ...savedLbs);
+  }
+}, 120000);
+
+test("reordering the Azure static site and gateway lists keeps every frontend Terraform address", () => {
+  const site = (name: string, over: Partial<AzureStaticSiteSettings> = {}): AzureStaticSiteSettings => ({
+    build: true,
+    name,
+    entry: { type: "shared", lbName: "frontend-appgw" },
+    ...over,
+  });
+  const savedSites = [...azureStaticSiteConfigs];
+  const savedGateways = [...azureFrontendAppGwConfigs];
+  azureStaticSiteConfigs.splice(
+    0,
+    azureStaticSiteConfigs.length,
+    site("site-a", { hostName: "site-a.azuretest.tohonokai.com" }),
+    site("site-b", { hostName: "site-b.azuretest.tohonokai.com" }),
+  );
+  azureFrontendAppGwConfigs.splice(0, azureFrontendAppGwConfigs.length, {
+    build: true,
+    name: "frontend-appgw",
+    sku: "Standard_v2",
+    certificateConfig: { enabled: false, mode: "LETS_ENCRYPT" },
+  });
+  const synthFrontend = () =>
+    synthCase(
+      {
+        name: "construct-ids-frontend-azure",
+        overrides: {
+          clouds: {
+            ...clouds,
+            azure: { ...clouds.azure, enabled: true, features: { ...clouds.azure.features, dns: true } },
+          },
+        },
+      },
+      "frontend",
+    );
+  try {
+    const before = addresses(synthFrontend());
+    expect(before.some((a) => a.startsWith("azurerm_storage_account."))).toBe(true);
+    azureStaticSiteConfigs.reverse();
+    azureFrontendAppGwConfigs.reverse();
+    expect(addresses(synthFrontend())).toEqual(before);
+  } finally {
+    azureStaticSiteConfigs.splice(0, azureStaticSiteConfigs.length, ...savedSites);
+    azureFrontendAppGwConfigs.splice(0, azureFrontendAppGwConfigs.length, ...savedGateways);
   }
 }, 120000);

@@ -2,7 +2,7 @@
 
 [日本語](frontend.ja.md)
 
-Directory: `config/frontend/`. The frontend sites are created by the `frontend` stack (`stacks/FrontendStack.ts`), which depends only on `base`. Conventions (`build`, `key`, `names`, references by name) are in [README.md](README.md). AWS and Google static sites are implemented; Azure entries are added later.
+Directory: `config/frontend/`. The frontend sites are created by the `frontend` stack (`stacks/FrontendStack.ts`), which depends only on `base`. Conventions (`build`, `key`, `names`, references by name) are in [README.md](README.md). AWS, Google and Azure static sites are implemented.
 
 ## Sites (`sites.ts`)
 
@@ -15,6 +15,7 @@ Directory: `config/frontend/`. The frontend sites are created by the `frontend` 
 | `key` | Terraform address key | string | `name` | Keep it when renaming |
 | `clouds.aws.staticSite` | AWS static site (`config/frontend/aws/staticsites.ts`) that serves the site | name of a built AWS static site | — | Must be `build: true` in `aws/staticsites.ts`, otherwise the synthesis stops |
 | `clouds.google.staticSite` | Google static site (`config/frontend/google/staticsites.ts`) that serves the site | name of a built Google static site | — | Same rules as `clouds.aws.staticSite` |
+| `clouds.azure.staticSite` | Azure static site (`config/frontend/azure/staticsites.ts`) that serves the site | name of a built Azure static site | — | Same rules as `clouds.aws.staticSite` |
 | `clouds.aws.weight` | Relative weight of AWS in the public name | number | `1` (`FRONTEND_DEFAULT_WEIGHT`) | Not used yet (public name: PR5) |
 | `healthCheck.path` | Health check request path | string | `/` (`FRONTEND_DEFAULT_HEALTH_PATH`) | Not used yet (PR5) |
 | `healthCheck.requestInterval` | Seconds between health checks | number | `30` (`FRONTEND_DEFAULT_REQUEST_INTERVAL`) | Not used yet (PR5) |
@@ -100,6 +101,73 @@ Notes:
 - `spaFallback` sets the bucket's `notFoundPage` to `index.html`. The Google documentation pages I could fetch do not say whether a load balancer returns the bucket's not-found page for a backend bucket, so this is not confirmed; check it after the first build. A URL map custom error response was not used: the provider version in use has no path for it, so it cannot serve `/index.html`.
 - The bucket is read through the load balancer only. Google documents private backend buckets as read-only access for the load balancer's service agent (https://docs.cloud.google.com/load-balancing/docs/https/ext-load-balancer-backend-buckets).
 
+## Azure static sites (`azure/staticsites.ts`, `azure/appgateways.ts`, `azure/network.ts`, `azure/keyvault.ts`)
+
+`azureStaticSiteConfigs`: one entry per site. Each entry creates one storage account with a static website (`$web`), served by an **Application Gateway** in the frontend's own VNet (`azure/network.ts`). The site is either `dedicated` (its own gateway) or `shared` (a gateway from `azureFrontendAppGwConfigs` that several sites use, one HTTPS listener per host name). The host name gets an A record to the gateway's public IP in the Azure public zone that contains it.
+
+Several gateways (dedicated sites and shared gateways) share the frontend VNet's gateway subnet (`10.200.0.0/24`, `/24` recommended for v2). Each gateway has its own public IP, identity, certificate, renewal job and listener limits (Basic: 5 listeners and 5 routing rules per gateway). The synthesis stops when two gateways would get the same resource name (for example a dedicated site key equal to a shared gateway key).
+
+Before the first deploy, the **resource group must exist**: it is created by hand, not by cdktn. Its name is `frontendAzureNetworkConfig.resourceGroupName` (default: `RESOURCE_GROUP` of `config/azure/common.ts`). The frontend resources are created in it.
+
+| Item | Description | Allowed values | Default | Notes |
+|---|---|---|---|---|
+| `build` | Create the site and check it | `boolean` | **Required** | |
+| `name` | Logical name, referenced from `sites.ts` | string | **Required** | Unique among the built Azure static sites |
+| `key` | Terraform address key | string | `name` | |
+| `names.storageAccount` | Storage account name | 3-24 lowercase letters and digits | `<PROJECT_NAME>azurefe<key>` | Storage account names are globally unique. A default that is not valid stops the synthesis: set the name |
+| `names.appGateway` | Application Gateway of a dedicated site | string | `<PROJECT_NAME>-azure-fe-appgw-<key>` | |
+| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`config/azure/common.ts`) | Must lie in a built Azure public zone (`config/publiczones.ts`). Unique among the built sites |
+| `entry` | Gateway of the site | `{ type: "dedicated", sku, capacity?, certificateConfig }` \| `{ type: "shared", lbName }` | **Required** | `dedicated`: the site gets its own gateway with its certificate for `hostName`. `shared`: `lbName` must be a built entry of `appgateways.ts`, otherwise the synthesis stops |
+| `entry.sku` (dedicated) | Gateway SKU | `"Basic"` \| `"Standard_v2"` | **Required** | See the Basic notes below |
+| `entry.capacity` (dedicated) | Instances | number | `1` | `Basic`: 1 or 2 |
+| `entry.certificateConfig` (dedicated) | Certificate of `hostName` | see the certificate table below | **Required** | |
+| `website.indexDocument` | Index document | string | `index.html` | |
+| `website.error404Document` | Not-found document | string | — | |
+| `spaFallback` | Single page application: the not-found document is `index.html` | `boolean` | `false` | Ignored when `website.error404Document` is set |
+| `probePath` | Request path of the gateway's health probe | string | `/` | The probe uses the storage web endpoint's host name over HTTPS, every 30 seconds, and takes the backend out after 3 failures |
+
+Shared gateways (`appgateways.ts`, `azureFrontendAppGwConfigs`):
+
+| Item | Description | Allowed values | Default | Notes |
+|---|---|---|---|---|
+| `build` | Create the gateway and check it | `boolean` | **Required** | A built gateway that no built site uses stops the synthesis |
+| `name` | Logical name, referenced by `entry.lbName` | string | **Required** | |
+| `key` | Terraform address key | string | `name` | |
+| `names.gateway` / `publicIp` / `identity` | Resource names | string | `<PROJECT_NAME>-azure-fe-appgw-<key>`, `<PROJECT_NAME>-azure-appgw-pip-<gateway>`, `<PROJECT_NAME>-azure-frontend-identity-<key>` | |
+| `sku` | Gateway SKU | `"Basic"` \| `"Standard_v2"` | **Required** | |
+| `capacity` | Instances | number | `1` | `Basic`: 1 or 2 |
+| `certificateConfig` | Certificate of the host names of the sites on this gateway | see below | **Required** | `LETS_ENCRYPT`: one certificate covers every host name of the gateway (they must lie in the same Azure public zone) |
+
+Certificates (`certificateConfig`, same fields for dedicated and shared):
+
+| Item | Description | Allowed values | Default | Notes |
+|---|---|---|---|---|
+| `enabled` | Serve HTTPS with a certificate | `boolean` | **Required** | `false`: HTTP on 80 only, no certificate, no Key Vault, no renewal job. A single site then accepts any host name |
+| `mode` | How the certificate is obtained | `"LETS_ENCRYPT"` \| `"IMPORT"` | **Required** | `LETS_ENCRYPT` needs `clouds.azure.features.dns` (the base stack creates the zone only then), otherwise the synthesis stops |
+| `keyVaultCertificateName` | `LETS_ENCRYPT`: certificate name in the Key Vault | string | `<PROJECT_NAME>-azure-frontend-cert-<key>` | |
+| `acmeServer` | `LETS_ENCRYPT`: ACME directory | `"production"` \| `"staging"` | `production` | `staging` for tests: its certificates are not trusted by browsers |
+| `renewalJobName` | `LETS_ENCRYPT`: renewal job name (at most 32 characters) | string | `<PROJECT_NAME>-azure-fe-cert-<key>` (shortened) | |
+| `data` | `IMPORT`: PFX file (or base64 data) | path | — | Read at synthesis |
+| `password` | `IMPORT`: PFX password | string | — | Set it from `process.env`, never write it in the file. Required with `IMPORT` |
+
+What the synthesis creates (the frontend VNet, the site's storage and gateway, and the certificate parts when used):
+
+- VNet `10.200.0.0/16` (`frontendAzureNetworkConfig.vnetAddressSpace`) with the subnet `10.200.0.0/24` for the gateways only. It does not overlap the backend's VNets (`10.0.0.0/16`, `10.1.0.0/16`, `10.2.0.0/16`, `10.100.0.0/16`); the frontend test checks it.
+- Storage account (StorageV2, LRS, TLS 1.2 at least, HTTPS only, no public blob containers) with the static website. The gateway's backend is the account's web endpoint (`primary_web_host`): HTTPS on 443, Host header set to that host name, and the probe uses the same host name.
+- Gateway: static public IP (Standard), HTTPS listener per host name on 443 with the certificate, and an HTTP listener per host name on 80 that redirects to the HTTPS listener (with a certificate), or serves the site (without one). Several sites on one gateway are told apart by Host.
+- `LETS_ENCRYPT` only: a Key Vault `multicloud-fe-kv-001` (`config/frontend/azure/keyvault.ts`, globally unique name, 3-24 characters) with **public network access enabled and RBAC only** (no private endpoint, no private DNS zone). The gateway's user-assigned identity gets "Key Vault Secrets User" on it. A Container Apps environment without a VNet (`frontend-cert-env`) runs the renewal job of each gateway (`constructs/container/azurecertjob.ts`, the backend's script `scripts/azure/cert-renew.sh`): its system identity gets "DNS Zone Contributor" on the Azure public zone and "Key Vault Certificates Officer" on the vault. The deploy starts the job once and waits for it (`scripts/azure-cert-job-wait.sh`), so the certificate exists before the gateway is created. The gateway references the certificate without a version, so renewals are picked up.
+- A record of each host name in the Azure public zone (`features.dns`), pointing to the gateway's public IP.
+
+Outputs: storage account name, web host and gateway public IP (`azure-static-<key>-storage-account-name`, `azure-static-<key>-web-host`, `azure-static-gateway-<gateway key>-ip`).
+
+Basic SKU notes (preview; the feature `AllowApplicationGatewayBasicSku` must be registered in the subscription):
+
+- Fixed capacity of 1 or 2, no autoscale. The routing rules carry a priority (required by the v2 tiers).
+- Limits per gateway: 5 listeners, 5 routing rules, 5 backend pools. Each site takes one backend pool, one HTTP listener and one rule, plus an HTTPS listener and a rule with a certificate. A shared Basic gateway therefore holds at most 5 sites without a certificate, but at most 2 sites with certificates. Synthesis stops when a gateway would exceed the limit: use fewer sites on it, or `Standard_v2`.
+- Not used here: WAF, URL rewrite, mutual TLS, Private Link.
+
+Deleting a storage account deletes its content (Azure has no `forceDestroy` setting for storage accounts, so none is needed). Destroy the stack with the content you want to keep backed up elsewhere.
+
 ## Example
 
-`sites.ts`, `aws/staticsites.ts` and `google/staticsites.ts` contain an example `feweb` with `build: false`. Set the entries to `build: true` to create them. The host name `feweb.<PUBLIC_DOMAIN>` needs the AWS public zone, which the base stack creates only when `clouds.aws.features.dns` is on (`config/commonsettings.ts`); otherwise the frontend stack cannot find the zone at deploy.
+`sites.ts`, `aws/staticsites.ts`, `google/staticsites.ts` and `azure/staticsites.ts` contain an example `feweb` with `build: false`. Set the entries to `build: true` to create them. The host name `feweb.<PUBLIC_DOMAIN>` needs the AWS public zone, which the base stack creates only when `clouds.aws.features.dns` is on (`config/commonsettings.ts`); otherwise the frontend stack cannot find the zone at deploy.
