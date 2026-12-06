@@ -104,8 +104,15 @@ API コンテナの設定（FEAT-01 §9 #5）。各クラウドの CI/CD のデ�
 | `journalPrune.schedules.<cloud>` | クラウドごとの毎日の実行時刻（各クラウドの書式） | cron | AWS `cron(0 3 * * ? *)`、Google `20 3 * * *`（`timeZone`）、Azure `40 18 * * *`（UTC） | クラウドごとに時刻をずらす。削除するのはプライマリだけ |
 | `journalPrune.timeZone` | AWS と Google Cloud のスケジュールのタイムゾーン | IANA の名前 | `Asia/Tokyo` | Container Apps のジョブは UTC |
 | `journalPrune.names.<cloud>` | ジョブの名前 | 文字列 | `<PROJECT_NAME>-<cloud>-journal-prune` | |
+| `replicationMonitoringConfig.job.enabled` | レプリケーションの確認ジョブ（アプリの `node dist/replication-check.js`）と `replication-check-failed` のアラート。データベースのあるすべてのクラウド | 構築の段階 | 段階 3 で有効 | `journalPrune.enabled` と同じ理由。`config/replicationmonitoring.ts` |
+| `replicationMonitoringConfig.schedules.<cloud>` | 確認ジョブの実行間隔（各クラウドの書式） | cron | AWS `cron(0/5 * * * ? *)`、Google `*/5 * * * *`（`timeZone`）、Azure `*/5 * * * *`（UTC） | 5 分ごと |
+| `replicationMonitoringConfig.timeZone` | AWS と Google Cloud のスケジュールのタイムゾーン | IANA の名前 | `Etc/UTC` | Container Apps のジョブは UTC |
+| `replicationMonitoringConfig.thresholds.maxSlotWalBytes` | スロットが保持する WAL。ジョブの `REPLICATION_MAX_SLOT_WAL_BYTES`、Aurora と Azure のデータベースのアラート | バイト | `1073741824`（1 GiB） | 仮の値。最初の構築で実測する |
+| `replicationMonitoringConfig.thresholds.maxReceiveDelayMinutes` | ジョブの `REPLICATION_MAX_RECEIVE_DELAY_MINUTES`：サブスクリプションが最後にメッセージを受け取ってからの分 | 分 | `10` | 仮の値 |
+| `replicationMonitoringConfig.thresholds.maxDiskUsagePercent` | Azure（`storage_percent`）と Google Cloud SQL（`disk/utilization`）のアラートが鳴るディスク使用率 | パーセント | `80` | Google Cloud SQL は小数（0.8）で指定 |
+| `replicationMonitoringConfig.names.<cloud>` | ジョブの名前 | 文字列 | `<PROJECT_NAME>-<cloud>-replication-check` | |
 
-ジョブは API のイメージを API と同じ設定で実行します。AWS は EventBridge Scheduler が API のタスク定義の最新のリビジョンをコマンドを差し替えて実行します（CI/CD の手順は不要）。Google Cloud は Cloud Scheduler が Cloud Run のジョブを、Azure はスケジュール実行の Container Apps のジョブを起動し、これらのイメージは CI/CD が API と一緒に更新します（`_PRUNE_JOB`、`PRUNE_JOB_NAME`）。
+ジョブは API のイメージを API と同じ設定で実行します。AWS は EventBridge Scheduler が API のタスク定義の最新のリビジョンをコマンドを差し替えて実行します（CI/CD の手順は不要）。Google Cloud は Cloud Scheduler が Cloud Run のジョブを、Azure はスケジュール実行の Container Apps のジョブを起動し、これらのイメージは CI/CD が API と一緒に更新します（`_PRUNE_JOB`、`PRUNE_JOB_NAME`）。レプリケーションの確認ジョブも CI/CD が同じ方法で更新します（`_REPLICATION_CHECK_JOB`、`REPLICATION_CHECK_JOB_NAME`）。cdktn がこれらを設定する前に、アプリのパイプラインが対応している必要があります（[operations.ja.md](../operations.ja.md) の「レプリケーションの監視」）。
 
 ECS サービスはタスク定義の変更を無視します（CI/CD が新しいリビジョンをデプロイするため）。環境変数を変えると、ファミリーの新しいリビジョンとして登録され、アプリの `buildspec.yml` が次のデプロイでそれを元にします（`TASK_FAMILY`）。
 

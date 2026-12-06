@@ -65,9 +65,9 @@ cdktn diff backend   # その環境のコンテナで: 変更がないことを�
 
 | 段階 | deploy | API コンテナの設定（`config/apicontainer.ts`） | 先に有効にできない理由 |
 |---|---|---|---|
-| 1 | 1 回目（手順 3） | `azureSecretReady`・`readinessProbe`・`journalPrune.enabled` を無効 | — |
+| 1 | 1 回目（手順 3） | `azureSecretReady`・`readinessProbe`・`journalPrune.enabled`・`replicationMonitoringConfig.job.enabled` を無効 | — |
 | 2 | 2 回目（手順 5）、シークレットを入れた後 | `azureSecretReady` を有効 | Azure の Container App は Key Vault のシークレットがないと起動できず、シークレットは 1 回目で Key Vault ができた後にしか入れられない（VNet の中から。AWS と Google Cloud のダミーの値と違い、cdktn は作れない） |
-| 3 | 3 回目（手順 8）、CI/CD がすべてのクラウドに API をデプロイした後 | 3 つとも有効 | 仮のイメージは `/` にしか応答しない（`/readyz` のヘルスチェックが失敗する）。変更履歴の削除ジョブも、最初から API のイメージで動くよう、ここで作る |
+| 3 | 3 回目（手順 8）、CI/CD がすべてのクラウドに API をデプロイした後 | 3 つとも有効 | 仮のイメージは `/` にしか応答しない（`/readyz` のヘルスチェックが失敗する）。変更履歴の削除ジョブとレプリケーションの確認ジョブも、最初から API のイメージで動くよう、ここで作る |
 
 3 回目が本当に必要なのは `readinessProbe` だけです。削除ジョブは、もっと前に作ることもできます（AWS と Google Cloud は
 1 回目から、Azure はジョブが Key Vault のシークレットを使うので 2 回目から）。その場合ジョブは仮のイメージで作られ、
@@ -224,8 +224,10 @@ az containerapp job start -n <ジョブ名> -g <リソースグループ>
 
 | アラート | AWS | Google Cloud | Azure | 通知される条件 |
 |---|---|---|---|---|
-| `api-errors` | `/aws/ecs/api-service` のメトリクスフィルター（`"failed"`）とアラーム | Cloud Run のサービスのログベースの指標とアラートポリシー | `backend-api-service` の `ContainerAppConsoleLogs` のログアラート | API が 5 分以内にエラーをログに出した（例：DB に接続できない、マイグレーションが足りないときの `Readiness check failed: ...`、`Idle connection to ... failed`） |
+| `api-errors` | `/aws/ecs/api-service` のメトリクスフィルター（`"failed" -"Replication check failed" -"Journal pruning failed"`）とアラーム | Cloud Run のサービスのログベースの指標とアラートポリシー | `backend-api-service` の `ContainerAppConsoleLogs` のログアラート | API が 5 分以内にエラーをログに出した（例：DB に接続できない、マイグレーションが足りないときの `Readiness check failed: ...`、`Idle connection to ... failed`） |
 | `journal-prune-failed` | 同じロググループ（ジョブは API のタスク定義で動く） | Cloud Run のジョブのログベースの指標 | Container Apps のジョブのログのアラート | 毎日の変更履歴の削除ジョブが失敗した（`Journal pruning failed: ...`） |
+| `replication-check-failed`（構築の段階 3 から） | `/aws/ecs/api-service` のログのメトリクスフィルター（`"Replication check failed"`）とアラーム | Cloud Run のジョブのログベースの指標とアラートポリシー | Container Apps のジョブのログのアラート | レプリケーションの確認ジョブが問題を見つけた（5 分ごと。`Replication check failed: ...`。下の「レプリケーションの監視」） |
+| レプリケーション（標準の指標） | `aurora-transaction-logs-disk-usage`：Aurora クラスターの `TransactionLogsDiskUsage` | `cloud-sql-disk-utilization`：Cloud SQL インスタンスのディスク使用率 | PostgreSQL サーバーの `postgres-replication-lag`（`logical_replication_delay_in_bytes`）と `postgres-storage-percent`（`storage_percent`） | Aurora：保持する WAL が 1 GiB 超。Google Cloud：ディスクが 80 % 超。Azure：レプリケーションの遅れが 1 GiB 超、ストレージが 80 % 超 |
 | `<ロードバランサー>-5xx` | ALB の `HTTPCode_ELB_5XX_Count` と `HTTPCode_Target_5XX_Count` | リージョンのロードバランサーの `request_count`（レスポンスコードのクラス 500） | Application Gateway の `ResponseStatus`（`HttpStatusGroup` が 5xx） | 5 分以内に 5xx が 10 回以上（ロードバランサーが返したもの〔正常な API がないなど〕、または API が返したもの） |
 | `<ロードバランサー>-latency` | ALB の `TargetResponseTime` の p95 | リージョンのロードバランサーの `total_latencies` の p95 | Application Gateway の `ApplicationGatewayTotalTime` の平均（この指標には p95 がない） | 応答の時間が 5 分間 1 秒を超えた |
 | `<Application Gateway>-unhealthy-hosts` | —（死活監視で代わりにする） | —（死活監視で代わりにする） | Application Gateway の `UnhealthyHostCount` | 正常でないバックエンド（API のレプリカ）が 5 分間あった |
@@ -233,6 +235,12 @@ az containerapp job start -n <ジョブ名> -g <リソースグループ>
 | ビルドの結果（`cicd` が有効なとき） | CodeBuild のプロジェクトの状態の変化（`SUCCEEDED`・`FAILED`・`STOPPED`）を EventBridge のルールで SNS のトピックへ（`buildNotifications`） | Cloud Build のログに一致するログ一致のアラートのポリシー：`cloud-build-succeeded`（`DONE`）、`cloud-build-failed`（`ERROR` で始まる行）。それぞれ最短 5 分に 1 通 | —（Azure DevOps がパイプラインを実行した人にメールする） | CI/CD のビルドが終わったとき |
 
 `api-errors` は構築の段階 3 から作られます（段階 1・2 の仮のイメージは、スキャナーのリクエストに対して `failed` をログに出すため）。
+
+AWS では、ジョブは API と同じロググループに出力します。`api-errors` のフィルターは、ジョブの失敗の行（`-"Replication check failed"`、`-"Journal pruning failed"`）を除外するため、ジョブが失敗しても鳴るのは、そのジョブのアラート（`journal-prune-failed` または `replication-check-failed`）だけで、`api-errors` は鳴りません。
+
+### レプリケーションの監視
+
+レプリケーションの確認ジョブ（`node dist/replication-check.js`、アプリの `src/replication-check.ts`）は、データベースのあるすべてのクラウドで、段階 3 から 5 分ごとに、API のイメージと設定で動きます。自分のノードのレプリケーションの状態（`ops.replication_health()`）を読みます：スロットが保持する WAL、サブスクリプションの状態、最後にメッセージを受け取ってからの時間。問題があると `Replication check failed: ...` を出して終了コード 1 になり、`replication-check-failed` のアラートが一致します。閾値は `config/replicationmonitoring.ts`（`replicationMonitoringConfig.thresholds`：保持する WAL 1 GiB、メッセージが途絶えた 10 分、データベースのアラートのディスク使用率 80 %）にあり、`REPLICATION_MAX_SLOT_WAL_BYTES` と `REPLICATION_MAX_RECEIVE_DELAY_MINUTES` としてジョブに渡します。ジョブのイメージも、削除ジョブと同じく CI/CD が API と一緒に更新します（Google Cloud Build は `_REPLICATION_CHECK_JOB`、Azure Pipelines は `REPLICATION_CHECK_JOB_NAME`）。アプリのパイプラインが先にこれらに対応している必要があります（マージの順番：アプリのリポジトリ、その後 cdktn）。
 
 ロードバランサーのアラートは、各クラウドの HTTP と HTTPS の両方のロードバランサーについて書いてあり、作られているほうにだけ
 作られます。HTTP と HTTPS を切り替えても、アラートの設定を変える必要はありません。

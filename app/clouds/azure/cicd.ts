@@ -96,7 +96,7 @@ export function createAzurePipelines(ctx: AzureBuildContext): void {
   const target = azureCicdDeployTarget();
   if (!target) return;
 
-  const { scope, providers, azureProvider, azureVnetResources, acrRegistryMap, containerApps, journalPruneJobs } = ctx;
+  const { scope, providers, azureProvider, azureVnetResources, acrRegistryMap, containerApps, journalPruneJobs, replicationCheckJobs } = ctx;
   const config = azureDevOpsConfig;
   const label = `Azure pipeline "${config.pipeline.name}" (config/azure/cicd.ts)`;
 
@@ -160,12 +160,14 @@ export function createAzurePipelines(ctx: AzureBuildContext): void {
   addTerraformDependency(poolWait, pool);
 
   // The agents push the image and update the Container App, and the
-  // journal pruning job that runs the same image
+  // journal pruning and replication check jobs that run the same image
   const pruneJob = journalPruneJobs.get(target.containerAppName);
+  const replicationCheckJob = replicationCheckJobs.get(target.containerAppName);
   const roles = createAzureRoleAssignments(scope, azureProvider, config.pool.identityName, identity.principalId, [
     { key: "acr-push", role: "AcrPush", scope: registry.id },
     { key: "containerapp", role: "Contributor", scope: app.id },
     ...(pruneJob ? [{ key: "journal-prune-job", role: "Contributor", scope: pruneJob.id }] : []),
+    ...(replicationCheckJob ? [{ key: "replication-check-job", role: "Contributor", scope: replicationCheckJob.id }] : []),
   ]);
 
   // Pipeline (Azure DevOps side)
@@ -187,6 +189,7 @@ export function createAzurePipelines(ctx: AzureBuildContext): void {
         RESOURCE_GROUP: appConfig.resourceGroupName,
         CONTAINER_APP_NAME: app.name,
         ...(pruneJob ? { PRUNE_JOB_NAME: pruneJob.name } : {}),
+        ...(replicationCheckJob ? { REPLICATION_CHECK_JOB_NAME: replicationCheckJob.name } : {}),
       },
     },
     [pool, poolWait, ...roles],

@@ -14,7 +14,10 @@ import {
   apiLocalDbHost,
   JOURNAL_PRUNE_COMMAND,
   journalPruneEnvironment,
+  REPLICATION_CHECK_COMMAND,
+  replicationCheckEnvironment,
 } from "../apicontainer";
+import { replicationMonitoringConfig } from "../../config/replicationmonitoring";
 import { resourceName, idPart } from "../../utils/naming";
 import { Resource as NullResource } from "@cdktn/provider-null/lib/resource";
 
@@ -296,6 +299,109 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
             );
             addTerraformDependency(scheduler, invokerRole);
             ctx.journalPruneJobs[config.name] = job;
+          }
+
+          // Replication check job (config/replicationmonitoring.ts): the same
+          // shape as the journal pruning job, with its own command, schedule
+          // and invoker service account.
+          if (api && replicationMonitoringConfig.job.enabled) {
+            const check = replicationMonitoringConfig.job;
+            const jobName = resourceName(check.names.google, "google", "replication-check");
+            const deployed = new DataGoogleCloudRunV2Service(
+              scope,
+              `replication-check-api-image-${idPart(config.name)}`,
+              {
+                provider: googleProvider,
+                name: config.name,
+                location: config.location,
+                project: config.project,
+                dependsOn: [res.service],
+              },
+            );
+            const job = new CloudRunV2Job(scope, `replication-check-${idPart(config.name)}`, {
+              provider: googleProvider,
+              name: jobName,
+              location: config.location,
+              project: config.project,
+              deletionProtection: false,
+              template: {
+                template: {
+                  maxRetries: 0,
+                  timeout: "300s",
+                  vpcAccess: subnetConstruct
+                    ? {
+                        egress: "ALL_TRAFFIC",
+                        networkInterfaces: [
+                          {
+                            network: googleVpcResources.vpc.id,
+                            subnetwork: subnetConstruct.id,
+                          },
+                        ],
+                      }
+                    : undefined,
+                  containers: [
+                    {
+                      image: deployed.template.get(0).containers.get(0).image,
+                      command: REPLICATION_CHECK_COMMAND,
+                      env: [
+                        ...[...(api.environment ?? []), ...replicationCheckEnvironment()].map(
+                          (e) => ({ name: e.name, value: e.value }),
+                        ),
+                        ...(secretEnvironment ?? []).map((e) => ({
+                          name: e.name,
+                          valueSource: { secretKeyRef: { secret: e.secret, version: "latest" } },
+                        })),
+                      ],
+                      resources: { limits: { cpu: "1", memory: "512Mi" } },
+                    },
+                  ],
+                },
+              },
+            });
+            job.addOverride("lifecycle", {
+              ignore_changes: ["template[0].template[0].containers[0].image", "client", "client_version"],
+            });
+            if (apiSecretAccess) {
+              addTerraformDependency(job, apiSecretAccess);
+            }
+
+            const invoker = new ServiceAccount(scope, `replication-check-scheduler-sa-${idPart(config.name)}`, {
+              provider: googleProvider,
+              project: config.project,
+              accountId: "replication-check-scheduler",
+              displayName: "Starts the replication check job",
+            });
+            const invokerRole = new CloudRunV2JobIamMember(
+              scope,
+              `replication-check-scheduler-invoker-${idPart(config.name)}`,
+              {
+                provider: googleProvider,
+                project: config.project,
+                location: config.location,
+                name: job.name,
+                role: "roles/run.invoker",
+                member: `serviceAccount:${invoker.email}`,
+              },
+            );
+            const scheduler = new CloudSchedulerJob(
+              scope,
+              `replication-check-scheduler-${idPart(config.name)}`,
+              {
+                provider: googleProvider,
+                project: config.project,
+                region: config.location,
+                name: jobName,
+                schedule: check.schedules.google,
+                timeZone: check.timeZone,
+                httpTarget: {
+                  httpMethod: "POST",
+                  uri: `https://run.googleapis.com/v2/projects/${config.project}/locations/${config.location}/jobs/${job.name}:run`,
+                  oauthToken: { serviceAccountEmail: invoker.email },
+                },
+              },
+            );
+            addTerraformDependency(scheduler, invokerRole);
+            ctx.replicationCheckJobs[config.name] = job;
           }
         });
     }

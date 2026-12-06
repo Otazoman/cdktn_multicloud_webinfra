@@ -68,6 +68,8 @@ export interface GoogleCicdConfig {
       location: string;
       /** Cloud Run job that runs the same image (passed as _PRUNE_JOB) */
       journalPruneJobName?: string;
+      /** Cloud Run job that runs the same image for the replication check (passed as _REPLICATION_CHECK_JOB) */
+      replicationCheckJobName?: string;
     };
   };
   tags?: { [key: string]: string };
@@ -218,6 +220,19 @@ export function createGoogleCicdResources(
           }),
         );
         substitutions._PRUNE_JOB = trigger.deploy.journalPruneJobName;
+      }
+      if (trigger.deploy.replicationCheckJobName) {
+        grants.push(
+          new CloudRunV2JobIamMember(scope, `gcp-cb-sa-${id}-replication-check-job-developer`, {
+            provider,
+            project: config.project,
+            location: trigger.deploy.location,
+            name: trigger.deploy.replicationCheckJobName,
+            role: "roles/run.developer",
+            member,
+          }),
+        );
+        substitutions._REPLICATION_CHECK_JOB = trigger.deploy.replicationCheckJobName;
       }
     }
 

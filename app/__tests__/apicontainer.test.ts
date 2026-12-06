@@ -3,6 +3,7 @@ import { awsEcsConfigs } from "../config/aws/ecs";
 import { gcpRunConfigs } from "../config/google/cloudrun";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
 import { azureAppGwConfigs } from "../config/azure/applicationgateway";
+import { replicationMonitoringConfig } from "../config/replicationmonitoring";
 
 const resourcesOf = (synth: any, type: string): Record<string, any> =>
   synth.resource?.[type] ?? {};
@@ -301,6 +302,105 @@ describe("API container (config/apicontainer.ts)", () => {
 
         const pipeline = Object.values(resourcesOf(synth, "azuredevops_build_definition"))[0];
         expect(JSON.stringify(pipeline.variable)).toContain("PRUNE_JOB_NAME");
+      });
+    });
+  });
+
+  describe("replicationCheck (config/replicationmonitoring.ts)", () => {
+    const originalJob = { ...replicationMonitoringConfig.job };
+    afterEach(() => {
+      Object.assign(replicationMonitoringConfig.job, originalJob);
+    });
+
+    test("Azure needs azureSecretReady", () => {
+      replicationMonitoringConfig.job.enabled = true;
+      expect(() => synthWith({ azureSecretReady: false })).toThrow("replication check job");
+    });
+
+    test("not created while the job is disabled (build stage 1 and 2)", () => {
+      replicationMonitoringConfig.job.enabled = false;
+      const synth = synthWith({ azureSecretReady: true });
+      const jobs = JSON.stringify([
+        resourcesOf(synth, "azurerm_container_app_job"),
+        resourcesOf(synth, "google_cloud_run_v2_job"),
+        resourcesOf(synth, "aws_scheduler_schedule"),
+      ]);
+      expect(jobs).not.toContain("replication-check");
+    });
+
+    describe("enabled", () => {
+      let synth: any;
+      beforeAll(() => {
+        replicationMonitoringConfig.job.enabled = true;
+        synth = synthWith({ azureSecretReady: true });
+      });
+      afterAll(() => {
+        Object.assign(replicationMonitoringConfig.job, originalJob);
+      });
+
+      test("the job runs on every cloud with the check command and the thresholds", () => {
+        const expectedEnv = {
+          REPLICATION_MAX_SLOT_WAL_BYTES: "1073741824",
+          REPLICATION_MAX_RECEIVE_DELAY_MINUTES: "10",
+        };
+        // AWS: EventBridge Scheduler, every 5 minutes, the API task definition
+        const schedule = Object.values(resourcesOf(synth, "aws_scheduler_schedule")).find((s: any) =>
+          s.name.includes("replication-check"),
+        ) as any;
+        expect(schedule.schedule_expression).toBe("cron(0/5 * * * ? *)");
+        expect(schedule.schedule_expression_timezone).toBe("Etc/UTC");
+        const input = JSON.parse(schedule.target.input);
+        expect(input.containerOverrides[0].command).toEqual(["node", "dist/replication-check.js"]);
+        expect(input.containerOverrides[0].environment).toEqual(
+          Object.entries(expectedEnv).map(([name, value]) => ({ name, value })),
+        );
+
+        // Google Cloud: a Cloud Run job started by Cloud Scheduler
+        const job = Object.values(resourcesOf(synth, "google_cloud_run_v2_job")).find((j: any) =>
+          j.name.includes("replication-check"),
+        ) as any;
+        const container = job.template.template.containers[0];
+        expect(container.command).toEqual(["node", "dist/replication-check.js"]);
+        expect(envOf(container.env)).toMatchObject({ CLOUD_ID: "google", ...expectedEnv });
+        const scheduler = Object.values(resourcesOf(synth, "google_cloud_scheduler_job")).find((s: any) =>
+          s.name.includes("replication-check"),
+        ) as any;
+        expect(scheduler.schedule).toBe("*/5 * * * *");
+        expect(scheduler.time_zone).toBe("Etc/UTC");
+        expect(scheduler.http_target.uri).toContain("replication-check");
+
+        // Azure: a scheduled Container Apps job with the Key Vault secret
+        const aca = Object.values(resourcesOf(synth, "azurerm_container_app_job")).find((j: any) =>
+          j.name.includes("replication-check"),
+        ) as any;
+        expect(aca.schedule_trigger_config.cron_expression).toBe("*/5 * * * *");
+        expect(aca.template.container[0].command).toEqual(["node", "dist/replication-check.js"]);
+        expect(aca.template.container[0].env.map((e: any) => e.name)).toEqual(
+          expect.arrayContaining(["REPLICATION_MAX_SLOT_WAL_BYTES", "REPLICATION_MAX_RECEIVE_DELAY_MINUTES"]),
+        );
+      });
+
+      test("CI/CD: the pipelines update the replication check job's image too (like the prune job)", () => {
+        const trigger = Object.values(resourcesOf(synth, "google_cloudbuild_trigger"))[0] as any;
+        expect(trigger.substitutions._REPLICATION_CHECK_JOB).toContain("replication-check");
+        const pipeline = Object.values(resourcesOf(synth, "azuredevops_build_definition"))[0] as any;
+        expect(JSON.stringify(pipeline.variable)).toContain("REPLICATION_CHECK_JOB_NAME");
+        const roles = Object.values(resourcesOf(synth, "azurerm_role_assignment")).map((r: any) => r.role_definition_name);
+        expect(roles.filter((r) => r === "Contributor").length).toBeGreaterThanOrEqual(2);
+        const googleRoles = Object.values(resourcesOf(synth, "google_cloud_run_v2_job_iam_member")).map((m: any) => m.role);
+        // Only the replication check job here (the prune job is off): one grant for the CI/CD
+        expect(googleRoles.filter((r) => r === "roles/run.developer")).toHaveLength(1);
+      });
+
+      test("Google Cloud: its own invoker service account and the run.invoker role", () => {
+        const sa = Object.values(resourcesOf(synth, "google_service_account")).find((s: any) =>
+          s.account_id === "replication-check-scheduler",
+        );
+        expect(sa).toBeDefined();
+        const invoker = Object.values(resourcesOf(synth, "google_cloud_run_v2_job_iam_member")).find(
+          (m: any) => m.name.includes("replication-check") && m.role === "roles/run.invoker",
+        ) as any;
+        expect(invoker.role).toBe("roles/run.invoker");
       });
     });
   });

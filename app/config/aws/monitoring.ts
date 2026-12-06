@@ -3,6 +3,8 @@ import type {
   AwsMetricFilterDefinition,
 } from "../../constructs/observability/awscloudwatch";
 import { alertEmails } from "../notifications";
+import { replicationMonitoringConfig } from "../replicationmonitoring";
+import { auroraConfigs } from "./aurorards/aurorards";
 
 /** Notification target: one SNS topic with email subscriptions. */
 export interface AwsNotificationTargetConfig {
@@ -36,6 +38,8 @@ export type AwsAlarmConfig = Omit<
   loadBalancer?: string;
   /** Also notify the `notify` targets when the alarm returns to OK. Default: false */
   notifyOnOk?: boolean;
+  /** Created only when the cloud's dbs feature is enabled (the Aurora cluster of apiContainerConfig). Default: false */
+  dbs?: boolean;
   /** false: the alarm is not created. Default: true */
   enabled?: boolean;
 };
@@ -93,11 +97,13 @@ export const awsAlertingConfig: {
   buildNotifications: { states: ["SUCCEEDED", "FAILED", "STOPPED"], notify: ["ops"] },
   metricFilters: [
     // Errors the API writes to its log (e.g. "Readiness check failed",
-    // "Journal pruning failed", "Idle connection to ... failed")
+    // "Idle connection to ... failed"). The job failures have their own
+    // alerts (journal-prune-failed, replication-check-failed) and are excluded
+    // here (CloudWatch Logs exclusion terms: -"phrase")
     {
       name: "api-errors",
       logGroupName: "/aws/ecs/api-service",
-      pattern: '"failed"',
+      pattern: '"failed" -"Replication check failed" -"Journal pruning failed"',
       metricName: "ApiErrors",
       metricNamespace: "Custom/API",
       fromStage: 3,
@@ -110,11 +116,22 @@ export const awsAlertingConfig: {
       metricName: "JournalPruneFailed",
       metricNamespace: "Custom/API",
     },
+    // The replication check job (config/replicationmonitoring.ts): same task
+    // definition and log group
+    {
+      name: "replication-check-failed",
+      logGroupName: "/aws/ecs/api-service",
+      pattern: '"Replication check failed"',
+      metricName: "ReplicationCheckFailed",
+      metricNamespace: "Custom/API",
+      fromStage: 3,
+    },
   ],
   alarms: [
     ...[
       { alarmName: "api-errors", metricName: "ApiErrors", fromStage: 3 },
       { alarmName: "journal-prune-failed", metricName: "JournalPruneFailed" },
+      { alarmName: "replication-check-failed", metricName: "ReplicationCheckFailed", fromStage: 3 },
     ].map((a) => ({
       ...a,
       namespace: "Custom/API",
@@ -144,6 +161,23 @@ export const awsAlertingConfig: {
         notify: ["ops"],
       })),
     ),
+    // Retained WAL of the Aurora cluster's replication slots (bytes; the
+    // threshold of config/replicationmonitoring.ts, FEAT-06 §3). Aurora
+    // storage grows by itself: this alarm warns about the cost, not a stop.
+    {
+      alarmName: "aurora-transaction-logs-disk-usage",
+      alarmDescription: "Transaction logs (replication slot WAL) of the Aurora cluster are above the limit",
+      namespace: "AWS/RDS",
+      metricName: "TransactionLogsDiskUsage",
+      dimensions: { DBClusterIdentifier: auroraConfigs[0].clusterIdentifier },
+      statistic: "Maximum",
+      comparisonOperator: "GreaterThanThreshold" as const,
+      threshold: replicationMonitoringConfig.thresholds.maxSlotWalBytes,
+      period: 300,
+      evaluationPeriods: 1,
+      notify: ["ops"],
+      dbs: true,
+    },
     // Response time of the API (seconds until the target starts to answer):
     // p95 over 5 minutes above 1 second. One per ALB; only the built ALB
     // gets it.

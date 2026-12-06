@@ -27,6 +27,8 @@ export interface AzureDatabaseConfig {
   skuName: string;
   storageMb: number;
   storageIops?: number;
+  /** PostgreSQL: grow the storage automatically when it is nearly full (azurerm auto_grow_enabled) */
+  autoGrowEnabled?: boolean;
   version: string;
   // Backup configuration
   backupRetentionDays: number;
@@ -248,6 +250,7 @@ function createAzurePostgreSqlFlexibleServer(
       delegatedSubnetId: delegatedSubnet.id,
       privateDnsZoneId: privateDnsZone.id,
       storageMb: config.storageMb,
+      autoGrowEnabled: config.autoGrowEnabled,
       backupRetentionDays: config.backupRetentionDays,
       geoRedundantBackupEnabled: config.geoRedundantBackupEnabled ?? false,
       publicNetworkAccessEnabled: false, // Explicitly disable public access for VNet integration

@@ -72,7 +72,9 @@ export function createAwsMonitoring(ctx: AwsBuildContext): void {
         // alternatives)
         .filter((alarm) => !alarm.loadBalancer || ctx.albsByName?.[alarm.loadBalancer])
         .filter((alarm) => (alarm.fromStage ?? 1) <= buildStage())
-        .map(({ notify, notifyOnOk, loadBalancer, enabled: _enabled, fromStage: _fromStage, ...alarm }) => {
+        // Database alarms only while the cloud has its database
+        .filter((alarm) => !alarm.dbs || isFeatureEnabled("aws", "dbs"))
+        .map(({ notify, notifyOnOk, loadBalancer, enabled: _enabled, fromStage: _fromStage, dbs: _dbs, ...alarm }) => {
           const topicArns = notify?.map((key) =>
             getTopicArn(key, alarm.alarmName),
           );

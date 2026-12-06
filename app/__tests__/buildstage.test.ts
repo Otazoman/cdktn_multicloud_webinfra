@@ -55,17 +55,19 @@ test("an invalid stage fails", () => {
 });
 
 test.each([
-  [1, { azureSecretReady: false, readinessProbe: false, journalPrune: false }],
-  [2, { azureSecretReady: true, readinessProbe: false, journalPrune: false }],
-  [3, { azureSecretReady: true, readinessProbe: true, journalPrune: true }],
+  [1, { azureSecretReady: false, readinessProbe: false, journalPrune: false, replicationCheck: false }],
+  [2, { azureSecretReady: true, readinessProbe: false, journalPrune: false, replicationCheck: false }],
+  [3, { azureSecretReady: true, readinessProbe: true, journalPrune: true, replicationCheck: true }],
 ])("stage %i sets the API container settings", (stage, expected) => {
   process.env.BUILD_STAGE = String(stage);
   jest.isolateModules(() => {
     const { apiContainerConfig } = require("../config/apicontainer");
+    const { replicationMonitoringConfig } = require("../config/replicationmonitoring");
     expect({
       azureSecretReady: apiContainerConfig.azureSecretReady,
       readinessProbe: apiContainerConfig.readinessProbe,
       journalPrune: apiContainerConfig.journalPrune.enabled,
+      replicationCheck: replicationMonitoringConfig.job.enabled,
     }).toEqual(expected);
   });
 });

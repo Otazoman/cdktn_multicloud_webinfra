@@ -1,6 +1,6 @@
 # FEAT-06: レプリケーションの監視（API-20a）の設計
 
-- 状態: 設計（2026-12-05 決定）。実装は未着手。
+- 状態: 実装済み（2026-12-06。アプリ: `src/replication-check.ts`、マイグレーション 0005。cdktn: 本書 §3〜§5 の cdktn 側）。構築での確認（§7）は未実施。
 - 関連: アプリの `docs/ai/FEATURE-PLAN.md` の API-20a（§3.1）。レプリケーションの仕組みは `docs/architecture.md`。
 
 ## 1. 目的と現状
@@ -15,7 +15,7 @@
 - `max_slot_wal_keep_size` は、どのクラウドでも未設定（既定 -1 = 上限なし）。相手が止まると、送り元の WAL がたまり続ける。設定できるかは 3 クラウドとも未確認（構築で確かめる）。
 - 状態を見る SQL は、既にアプリの `scripts/replication-status.sh` にある。管理者で実行する。次を見る:
   - `pg_stat_subscription`（受信の状態と `latest_end_time`）
-  - `pg_replication_slots` の `pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)`（スロットの WAL のたまり）
+  - `pg_replication_slots` の `pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)`（スロットの WAL のたまり。`restart_lsn` は、スロットがまだ保持している最も古い WAL の位置）
   - `pg_stat_subscription_stats`（エラーの回数）
 
 ## 2. 方針（案 C = 標準のメトリクス ＋ 定期チェックのジョブ）
@@ -73,16 +73,16 @@
 
 **確認すること**
 
-閾値（1 GiB・15 分）は仮の値（§5 の設定で変えられる）。
+閾値（1 GiB・10 分）は仮の値（§5 の設定で変えられる）。受信が止まっている時間の閾値は、実装で 10 分にした（ユーザー指示。設計当初は 15 分）。
 
 1. 自分が送り元のスロット:
-   - たまりが 1 GiB を超える（仮の値）。
+   - たまりが 1 GiB を超える（仮の値）。たまりは `pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)` で測る（`confirmed_flush_lsn` ではない。`restart_lsn` は、スロットが保持する WAL の先頭を指すため）。
    - `active = false` が続く。
    - `wal_status = lost`。
 2. 自分が受け手のサブスクリプション:
    - `subenabled = false`。
    - 受信のワーカーがない。
-   - `latest_end_time` が 15 分（仮の値）より古い。
+   - `latest_end_time` が 10 分（仮の値）より古い。
    - `apply_error_count`・`sync_error_count` が前回より増えた。
 
 **注意**
@@ -125,7 +125,7 @@
 |---|---|---|
 | スロットの WAL のたまり（バイト） | B のアラーム（Azure `Max Logical Replication Lag`、AWS `TransactionLogsDiskUsage`）と A のチェック | 1 GiB |
 | ディスクの使用率 | B のアラーム（Azure `storage_percent`、Google `disk/utilization`） | 80% |
-| 受信が止まっている時間（分） | A のチェック（`latest_end_time`） | 15 分（未確認の間は無効にできる） |
+| 受信が止まっている時間（分） | A のチェック（`latest_end_time`） | 10 分（実装の値。ユーザー指示） |
 | チェックの間隔 | A のスケジュール | 5 分 |
 | チェックを作るか | A | 有効（段階 3 から） |
 
@@ -173,3 +173,26 @@
 - Azure の自動拡張。
 - テスト。
 - 手順書。
+
+## 9. 実装状況（2026-12-06）
+
+**アプリ（`multicloud_api_apps`、読み取りのみで確認）**
+
+- `migrations/0005_replication_health.sql`: `ops.replication_health()`（`restart_lsn` ベースのたまり）。
+- `src/replication-check.ts`: `node dist/replication-check.js`。異常は `Replication check failed: ...` を標準エラーに出し、終了コード 1。正常は `Replication check OK on ...`。
+- 環境変数: `REPLICATION_MAX_SLOT_WAL_BYTES`（既定 1 GiB）、`REPLICATION_MAX_RECEIVE_DELAY_MINUTES`（既定 10）。
+
+**cdktn（`app/`）**
+
+- `config/replicationmonitoring.ts`: 閾値、ジョブの有効化（段階 3）、スケジュール（5 分ごと）、ジョブ名。環境変数として渡す（`clouds/apicontainer.ts` の `replicationCheckEnvironment`）。
+- §4: 3 クラウドのジョブ（`clouds/aws/container.ts`、`clouds/google/container.ts`、`clouds/azure/container.ts`）。AWS は API のタスク定義を EventBridge Scheduler で、Google は Cloud Scheduler から Cloud Run のジョブを、Azure はスケジュール実行の Container Apps のジョブを起動する。
+- §4: ログのアラート `replication-check-failed`（3 クラウド、段階 3 から）。
+- §3: 標準メトリクスのアラーム: Azure（`logical_replication_delay_in_bytes` > 1 GiB、`storage_percent` > 80）、AWS（Aurora `TransactionLogsDiskUsage` > 1 GiB）、Google（Cloud SQL `disk/utilization` > 0.8）。
+- §3: Azure のストレージ自動拡張（`config/azure/azuredatabase/databases.ts` の `autoGrowEnabled: true`。既存サーバーの in-place 更新）。
+
+**未実装・残り（逸脱と未確定）**
+
+- CI/CD: 2026-12-06 に配線した。cdktn は `REPLICATION_CHECK_JOB_NAME`（Azure、役割 Contributor）と `_REPLICATION_CHECK_JOB`（Google、役割 run.developer）を渡す。アプリのパイプライン（`azure-pipelines.yml`、`cloudbuild.yaml`、ブランチ `feature/api-20a-pipeline-replication-job`）が対応する。マージの順番はアプリ → cdktn（先に cdktn を出すと、Cloud Build の未使用の置換変数で失敗するおそれがある。未確認）。
+- Google のジョブの `maxRetries` は 0、タイムアウトは 300 秒（削除ジョブは 1 と 1800 秒）。5 分ごとの実行で再試行しても意味が薄いため。
+- Google のジョブ用に、新しいサービスアカウント `replication-check-scheduler` と `run.invoker` の付与を作る（IAM の追加）。
+- 費用、閾値の妥当性、`latest_end_time` の更新、`OldestReplicationSlotLag` の扱い、`pg_monitor` の付与は §7 のとおり未確認。

@@ -32,6 +32,8 @@ export interface AzureBuildContext {
   keyVaultPrivateAccess?: TerraformResource[];
   /** Journal pruning jobs by the Container App whose image they run, set by the containers feature */
   journalPruneJobs: Map<string, ContainerAppJob>;
+  /** Replication check jobs by the Container App whose image they run, set by the containers feature */
+  replicationCheckJobs: Map<string, ContainerAppJob>;
   /** Application Gateways by name (config/azure/applicationgateway.ts), set by the containers feature */
   appGwsByName?: Record<string, AzureAppGwResourcesWithDns>;
 }

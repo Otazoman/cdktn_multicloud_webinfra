@@ -101,7 +101,9 @@ export function createGoogleMonitoring(ctx: GoogleBuildContext): void {
       )
       // Build results only with CI/CD
       .filter(({ cicd }) => !cicd || isFeatureEnabled("google", "cicd"))
-      .map(({ notify, loadBalancer: _loadBalancer, cicd: _cicd, enabled: _enabled, fromStage: _fromStage, ...policy }) => ({
+      // Database policies only while the cloud has its database
+      .filter(({ dbs }) => !dbs || isFeatureEnabled("google", "dbs"))
+      .map(({ notify, loadBalancer: _loadBalancer, cicd: _cicd, dbs: _dbs, enabled: _enabled, fromStage: _fromStage, ...policy }) => ({
         ...policy,
         notificationChannels: notify?.flatMap((key) => {
           const names = channelNamesByKey[key];

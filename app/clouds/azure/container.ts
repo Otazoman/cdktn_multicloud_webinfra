@@ -23,7 +23,10 @@ import {
   apiLocalDbHost,
   JOURNAL_PRUNE_COMMAND,
   journalPruneEnvironment,
+  REPLICATION_CHECK_COMMAND,
+  replicationCheckEnvironment,
 } from "../apicontainer";
+import { replicationMonitoringConfig } from "../../config/replicationmonitoring";
 import { createAzureContainerAppResources } from "../../constructs/container/azureaca";
 import { createAzureCertRenewalJob } from "../../constructs/container/azurecertjob";
 import {
@@ -284,6 +287,79 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             pullRoles.forEach((role) => addTerraformDependency(job, role));
             secretRoles.forEach((role) => addTerraformDependency(job, role));
             ctx.journalPruneJobs.set(config.name, job);
+          }
+
+          // Replication check job (config/replicationmonitoring.ts): the same
+          // shape as the journal pruning job, with its own command and schedule
+          if (api && replicationMonitoringConfig.job.enabled) {
+            if (!keyVaultSecrets || !secretEnv) {
+              throw new Error(
+                `Container App "${config.name}": the replication check job needs the database password ` +
+                  `(apiContainerConfig.azureSecretReady)`,
+              );
+            }
+            const check = replicationMonitoringConfig.job;
+            const deployed = new DataAzurermContainerApp(
+              scope,
+              `replication-check-api-image-${idPart(config.name)}`,
+              {
+                provider: azureProvider,
+                name: aca.app.name,
+                resourceGroupName: config.resourceGroupName,
+                dependsOn: [aca.app],
+              },
+            );
+            const identityIds = [
+              ...new Set([
+                ...(registry ? [registry.identityId] : []),
+                ...keyVaultSecrets.map((s) => s.identityId),
+              ]),
+            ];
+            const job = new ContainerAppJob(scope, `replication-check-${idPart(config.name)}`, {
+              provider: azureProvider,
+              name: resourceName(check.names.azure, "azure", "replication-check"),
+              location: config.location,
+              resourceGroupName: config.resourceGroupName,
+              containerAppEnvironmentId: aca.environment.id,
+              replicaTimeoutInSeconds: 300,
+              replicaRetryLimit: 0,
+              scheduleTriggerConfig: {
+                cronExpression: check.schedules.azure,
+                parallelism: 1,
+                replicaCompletionCount: 1,
+              },
+              identity: { type: "UserAssigned", identityIds },
+              registry: registry
+                ? [{ server: registry.server, identity: registry.identityId }]
+                : undefined,
+              secret: keyVaultSecrets.map((s) => ({
+                name: s.name,
+                keyVaultSecretId: s.keyVaultSecretId,
+                identity: s.identityId,
+              })),
+              template: {
+                container: [
+                  {
+                    name: "replication-check",
+                    image: deployed.template.get(0).container.get(0).image,
+                    command: REPLICATION_CHECK_COMMAND,
+                    cpu: 0.25,
+                    memory: "0.5Gi",
+                    env: [
+                      ...(api.environment ?? []),
+                      ...replicationCheckEnvironment(),
+                      ...secretEnv,
+                    ],
+                  },
+                ],
+              },
+            });
+            job.addOverride("lifecycle", {
+              ignore_changes: ["template[0].container[0].image"],
+            });
+            pullRoles.forEach((role) => addTerraformDependency(job, role));
+            secretRoles.forEach((role) => addTerraformDependency(job, role));
+            ctx.replicationCheckJobs.set(config.name, job);
           }
 
           containerApps.set(config.name, aca.app);

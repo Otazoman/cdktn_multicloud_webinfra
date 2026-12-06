@@ -25,4 +25,6 @@ export interface GoogleBuildContext {
   dbSecrets?: Map<string, SecretManagerSecret>;
   /** Journal pruning jobs by the Cloud Run service whose image they run, set by the containers feature */
   journalPruneJobs: Record<string, CloudRunV2Job>;
+  /** Replication check jobs by the Cloud Run service whose image they run, set by the containers feature */
+  replicationCheckJobs: Record<string, CloudRunV2Job>;
 }

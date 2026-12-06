@@ -104,8 +104,15 @@ Settings of the API container (FEAT-01 §9 #5), applied to the CI/CD deploy targ
 | `journalPrune.schedules.<cloud>` | Daily schedule per cloud, in each cloud's syntax | cron | AWS `cron(0 3 * * ? *)`, Google `20 3 * * *` (in `timeZone`), Azure `40 18 * * *` (UTC) | Different times per cloud; only the primary deletes |
 | `journalPrune.timeZone` | Time zone of the AWS and Google Cloud schedules | IANA name | `Asia/Tokyo` | Container Apps jobs use UTC |
 | `journalPrune.names.<cloud>` | Job names | string | `<PROJECT_NAME>-<cloud>-journal-prune` | |
+| `replicationMonitoringConfig.job.enabled` | Replication check job (application `node dist/replication-check.js`) on every cloud with a database, and its `replication-check-failed` alert | build stage | on at stage 3 | Same reason as `journalPrune.enabled`. `config/replicationmonitoring.ts` |
+| `replicationMonitoringConfig.schedules.<cloud>` | Schedule of the replication check job, in each cloud's syntax | cron | AWS `cron(0/5 * * * ? *)`, Google `*/5 * * * *` (`timeZone`), Azure `*/5 * * * *` (UTC) | Every 5 minutes |
+| `replicationMonitoringConfig.timeZone` | Time zone of the AWS and Google Cloud schedules | IANA name | `Etc/UTC` | Container Apps jobs use UTC |
+| `replicationMonitoringConfig.thresholds.maxSlotWalBytes` | Retained WAL per replication slot: the job's `REPLICATION_MAX_SLOT_WAL_BYTES`, and the Aurora and Azure database alarms | bytes | `1073741824` (1 GiB) | Provisional; to be measured at the first build |
+| `replicationMonitoringConfig.thresholds.maxReceiveDelayMinutes` | The job's `REPLICATION_MAX_RECEIVE_DELAY_MINUTES`: minutes since a subscription last received a message | minutes | `10` | Provisional |
+| `replicationMonitoringConfig.thresholds.maxDiskUsagePercent` | Disk usage above which the Azure (`storage_percent`) and Google Cloud SQL (`disk/utilization`) alarms fire | percent | `80` | Google Cloud SQL takes the fraction (0.8) |
+| `replicationMonitoringConfig.names.<cloud>` | Job names | string | `<PROJECT_NAME>-<cloud>-replication-check` | |
 
-The jobs run the API's image with the API's settings: AWS EventBridge Scheduler runs the latest revision of the API's task definition with the command overridden (no CI/CD step); Google Cloud Scheduler starts a Cloud Run job, and Azure a scheduled Container Apps job, whose images CI/CD updates with the API's (`_PRUNE_JOB`, `PRUNE_JOB_NAME`).
+The jobs run the API's image with the API's settings: AWS EventBridge Scheduler runs the latest revision of the API's task definition with the command overridden (no CI/CD step); Google Cloud Scheduler starts a Cloud Run job, and Azure a scheduled Container Apps job, whose images CI/CD updates with the API's (`_PRUNE_JOB`, `PRUNE_JOB_NAME`). The replication check job is updated by CI/CD the same way (`_REPLICATION_CHECK_JOB`, `REPLICATION_CHECK_JOB_NAME`); the application pipelines must support these variables before cdktn sets them (see [operations.md](../operations.md), "Replication monitoring").
 
 The ECS service ignores task definition changes (CI/CD deploys new revisions). A changed environment is registered as a new revision of the family, which the application's `buildspec.yml` uses as the base of its next deployment (`TASK_FAMILY`).
 
