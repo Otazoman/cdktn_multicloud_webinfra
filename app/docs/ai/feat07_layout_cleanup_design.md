@@ -189,3 +189,44 @@ app/
 - `tsconfig.json` の `include`・`paths`（PR-b で確認）。
 - `pubkey/` `authfiles/` `state/` の実際の場所（§1.1）。
 - cdktn 0.25.1 で複数スタックを deploy・destroy する順番（feat05 §15.1 で未確認のまま）。
+
+## 9. PR-a 実装メモ（2026-12-06）
+
+- ブランチ `feature/feat07-pr-a-config-cleanup`。コミット 1〜4 を実装した。コミット 5（dev の例のサイトを構築する）は保留（9.3）。
+- コミット:
+  - `8a12d25` refactor: move state-file loading out of config into loaders/
+  - `70fb8d2` refactor: add utils/env.ts for comma-separated env lists
+  - `5fb1d95` refactor: add backend cross-cloud settings entry and gather CI/CD settings
+  - `066ea29` feat(frontend): global frontend switch in commonsettings
+
+### 9.1 設計上の判断
+
+- **読み込み時の `buildStage()` の削除（コミット 1）**: 段階で決まる設定（`apiContainerConfig.azureSecretReady`・`readinessProbe`・`journalPrune.enabled`、`replicationMonitoringConfig.job.enabled`）は、段階を受け取る関数にした（例: `readinessProbe(stage)`）。呼び出し側は `buildStage()` を渡す。名前は変えていない。名前を変えると設定の構造の変更（AGENTS.md §4）になり、docs の表も直す必要があるため。ALB のヘルスチェックのパスは `config/shared/aws/alb.ts` では決めず、`backend/clouds/aws/container.ts` で段階 3 から `/readyz` にする。
+- **`azurePrivateIp`**: 設定には環境変数の値だけを置き、記録された IP は使う側で読む（`backend/clouds/apicontainer.ts` の `azureDbPrivateIp()`）。値の優先順位（環境変数、次に記録された IP）は変えていない。
+- **`loaders/`**: `buildStage()`・`recordedAzureDbPrivateIp()`・`parentDnsSettings()`・`parentDnsFile()` を移動。ファイル名の定数（`BUILD_STAGE_FILE_NAME`・`PARENT_DNS_FILE_NAME`）と型は `config/` に残した。
+- **バックエンドの入口（コミット 3）**: `config/backend/crosscloud.ts` は、CI/CD（リポジトリ、トリガー、各クラウドの設定）、レプリケーション監視、API コンテナ、VPN のアドレス計画を名前付きで再エクスポートする。定義は移動していない。移動すると docs（EN/JA）のファイルパスが変わるため。Azure の CI/CD（`azureDevOpsConfig`）は providers が読むので `config/shared/azure/cicd.ts` に残した。バックエンドのモジュールは、これらの設定を入口から import する。
+- **`utils/env.ts`（コミット 2）**: `config/` から `utils/` を import する最初の例。`utils/env.ts` は他に import しない葉のモジュールだが、§4.1 の「config は config と型だけを import」との関係は、利用者の確認が必要。
+- **フロントエンドの有効・無効（コミット 4）**: `frontend/enabledSites.ts` の `enabledBuiltSites()` が、`isFeatureEnabled(cloud, "frontend") && build` を判定し、無効なら合成時に警告してスキップする。LB とゲートウェイは、このリストが空なら作られない（既存の早期 return）。公開名は、無効なクラウドの部分を警告してスキップし、どのクラウドも残らないときだけエラーにする。
+
+### 9.2 検証
+
+- `tsc --noEmit`: 各コミットで成功。
+- `jest`: 開始時 22 スイート・387 テスト。最終 24 スイート・395 テスト（`env.test.ts` と `frontend-switch.test.ts` を追加）。DB パラメータファイルのテストは通過。
+- 合成（base・backend・frontend、各 32 ケース）: 各コミットで、ベースラインと byte 一致（パスは正規化）。段階 2・段階 3 でも一致。`ALERT_EMAILS` などのリスト系の環境変数を設定した場合も一致。
+- 既存のテストで変更したもの: `jest.mock` のパス、`buildstage.test.ts`（関数の呼び出しに変更）、`apicontainer.test.ts`（フラグをテスト内で関数に変換するヘルパー）、`frontend-publicname.test.ts`（直接呼ぶ 2 件で AWS を有効にする）。テストの期待値は変えていない。
+
+### 9.3 コミット 5（保留）
+
+- 状態: 未実施。`feweb` の公開名は AWS のみを参照している（`config/frontend/sites.ts`）。AWS は `clouds.aws.enabled: false`。
+- 問題: `build: true` にすると、公開名を配信するクラウドがない。合成時に `no enabled cloud serves publicName` で止まり、`app.ts` は 3 つのスタックをまとめて合成するため、dev の `cdktn` の全コマンド（`deploy base` を含む）が止まる。
+- 試算（メモリ上のみ。リポジトリは変更していない）: AWS を `enabled` にし `features.dns: true` にして `feweb` を `build: true` にすると、フロントエンドのスタックに 18 リソース（14 種類）が追加される。内訳: `aws_acm_certificate` 1、`aws_acm_certificate_validation` 1、`aws_cloudfront_distribution` 1、`aws_cloudfront_origin_access_control` 1、`aws_cloudwatch_metric_alarm` 1、`aws_route53_health_check` 1、`aws_route53_record` 5、`aws_route53_zone` 1、`aws_s3_bucket` 1、`aws_s3_bucket_ownership_controls` 1、`aws_s3_bucket_policy` 1、`aws_s3_bucket_public_access_block` 1、`aws_s3_bucket_server_side_encryption_configuration` 1、`aws_sns_topic` 1。
+- 選択肢:
+  - A: dev だけ AWS を有効にする（`clouds.aws.enabled` と `features.dns` を `byEnv`）。AWS のクラウドを作るため、費用とバックエンドへの影響が大きい。承認が必要。
+  - B: `feweb` を Azure（有効）から配信する。Azure の静的サイトの定義と、Application Gateway の費用が要る。設定の変更なので承認が必要。
+  - C: 例は `build: false` のまま保留する。
+- 前提（AWS の例を選ぶ場合）: `features.dns`（AWS の公開ゾーンを base が作る）、`publiczones.ts` の AWS の公開ゾーン（`build: true`）、`feweb.tohonokai.com` の親ゾーンへの NS 委任（`state/dev/parent-dns.json`、またはゾーンの NS を手で登録。なければ警告）、AWS の認証情報（`accounts.dev`）。
+
+### 9.4 未解決
+
+- `AGENTS.md` §6.1 と §7 の config の一覧（`loaders/`、`config/backend/crosscloud.ts`）は、PR-b で docs と一緒に直す。
+- `crosscloud.ts` は名前付きの再エクスポートで、barrel に近い。PR-b で残すか決める。
