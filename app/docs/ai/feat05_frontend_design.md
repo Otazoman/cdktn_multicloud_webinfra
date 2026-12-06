@@ -188,7 +188,7 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 | `frontend` | 新規 | フロントエンドだけ・バックエンドだけは、スタックの選び方で |
 
 - state はスタックごと（例: `state/<env>/<stack>.tfstate`）。
-- フロントエンドのオーケストレーター（例: `frontend/<cloud>/`）が constructs を使い回す。設定は `config/frontend/`。
+- フロントエンドのオーケストレーター（例: `src/stacks/frontend/<cloud>/`）が constructs を使い回す。設定は `src/config/frontend/`。
 - 今の作りから変えること:
   - 公開ゾーンは、今は API の LB の設定から作っている。base で、ゾーンの設定から作る形に変える。
   - スタックのクラス `MultiCloudBackendStack` を組み替える。
@@ -204,7 +204,7 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 - 配置（2026-12-05 決定）:
 
 ```
-config/frontend/
+src/config/frontend/
  ├ sites.ts            … サイトのリスト（公開の名前・ゾーン・各クラウドの項目への参照・重み・ヘルスチェック）
  ├ aws/staticsites.ts  … CloudFront＋S3 のリスト（1 件 = 1 サイト分）
  ├ google/loadbalancers.ts … 共有するグローバル LB のリスト（entry.type = "shared" のとき）
@@ -230,7 +230,7 @@ config/frontend/
 
 ### 9.2 例（イメージ。確定ではない）
 
-(1) `config/frontend/sites.ts`（2 クラウド以上の例と、1 クラウドだけの例）:
+(1) `src/config/frontend/sites.ts`（2 クラウド以上の例と、1 クラウドだけの例）:
 
 ```ts
 export const frontendSiteConfigs: FrontendSiteConfig[] = [
@@ -259,7 +259,7 @@ export const frontendSiteConfigs: FrontendSiteConfig[] = [
 
 既定値（`weight: 1`・`healthCheck` の値）は 2026-12-05 に決定（§11）。
 
-(2) `config/frontend/azure/staticsites.ts`:
+(2) `src/config/frontend/azure/staticsites.ts`:
 
 ```ts
 export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
@@ -282,7 +282,7 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 
 - 公開の名前が 2 クラウド以上にあるとき、その各クラウドは `certificateConfig.enabled: true` が必要。
 - 参照（`staticSite`・`lbName` など）は、存在して `build: true` のものだけ。
-- ホスト名（各クラウドの名前・公開の名前）は、全体で一意（`shared/hostnames.ts` と同じ考え方）。
+- ホスト名（各クラウドの名前・公開の名前）は、全体で一意（`src/shared/hostnames.ts` と同じ考え方）。
 - Azure の Basic SKU: 1 つの入り口のリスナーとルールは、それぞれ 5 件まで（§12 の制限）。
 
 ### 9.4 既定値（2026-12-05 決定）
@@ -391,20 +391,20 @@ Azure の入り口の比較（Japan East・従量課金。Azure Retail Prices AP
 
 ### 15.1 今のコードの状況（2026-12-05 調査）
 
-- （2026-12-06 に修正。調査時点の記述は古い）スタックは `BaseStack`・`MultiCloudBackendStack`・`FrontendStack` の 3 つ（`stacks/`、`app.ts`）。frontend の state は `state/<env>/frontend.tfstate`（`stacks/FrontendStack.ts`）。
+- （2026-12-06 に修正。調査時点の記述は古い）スタックは `BaseStack`・`MultiCloudBackendStack`・`FrontendStack` の 3 つ（`src/stacks/`、`app.ts`）。frontend の state は `state/<env>/frontend.tfstate`（`src/stacks/frontend/FrontendStack.ts`）。
 - スタック id `app` を前提にしている箇所: `scripts/before-destroy.sh:10`、`docs/operations.md:145`、テストの合成ヘルパー `scripts/dev/synthMatrix.ts:95`。
-- （2026-12-06 に構成を変更。以下は変更後の場所）各クラウドの `PUBLIC_DOMAIN` のゾーンは `base/publicZones/<cloud>.ts` が作り、`backend/clouds/<cloud>/dns.ts` は名前で検索するだけ。親ゾーンへの委任（`shared/publicDnsDelegation.ts`）は base スタックで作る。
+- （2026-12-06 に構成を変更。以下は変更後の場所）各クラウドの `PUBLIC_DOMAIN` のゾーンは `src/stacks/base/publicZones/<cloud>.ts` が作り、`src/stacks/backend/clouds/<cloud>/dns.ts` は名前で検索するだけ。親ゾーンへの委任（`src/shared/publicDnsDelegation.ts`）は base スタックで作る。
 - `buildStage()` は環境ごとに 1 つの値（スタックの区別はない）。
 - 使い回せる部品と、足りないところ:
-  - ACM（`constructs/certificates/awsacm.ts`）: ゾーンを名前で探すので、そのまま使える。CloudFront 用は us-east-1 のプロバイダを渡す。
-  - Route 53 のヘルスチェック（`constructs/observability/awshealthcheck.ts`）: そのまま使える。
+  - ACM（`src/constructs/certificates/awsacm.ts`）: ゾーンを名前で探すので、そのまま使える。CloudFront 用は us-east-1 のプロバイダを渡す。
+  - Route 53 のヘルスチェック（`src/constructs/observability/awshealthcheck.ts`）: そのまま使える。
   - Route 53 の重み付けレコード: コードがない。新しく作る。
-  - Google の証明書（`constructs/certificates/googlemanagedssl.ts`）: Certificate Manager は REGIONAL だけ。グローバル LB 用（証明書マップ、DNS 認証）に広げる必要がある。
-  - Google の LB（`constructs/loadbalancer/googlelb.ts`）: リージョンの LB 用で VPC が前提。グローバル LB＋GCS のバックエンドバケットは新しく作る。
-  - Azure の Application Gateway（`constructs/loadbalancer/azureappgw.ts`）: SKU の型が `Standard_v2 | WAF_v2` だけ。`Basic` を足す。
-  - Azure の Key Vault（`constructs/secrets/azurekeyvault.ts:61`）: 公開アクセスなし。プライベートエンドポイントだけで、VNet が必要。
-  - Azure の証明書更新ジョブ（`constructs/container/azurecertjob.ts`、`scripts/azure/cert-renew.sh:84`）: lego は Azure DNS（`--dns azuredns`）だけに対応。Route 53 には書けない。
-  - Azure のパイプライン（`config/shared/azure/cicd.ts`、`backend/clouds/azure/cicd.ts`）: 設定も処理も 1 本だけ（§10）。
+  - Google の証明書（`src/constructs/certificates/googlemanagedssl.ts`）: Certificate Manager は REGIONAL だけ。グローバル LB 用（証明書マップ、DNS 認証）に広げる必要がある。
+  - Google の LB（`src/constructs/loadbalancer/googlelb.ts`）: リージョンの LB 用で VPC が前提。グローバル LB＋GCS のバックエンドバケットは新しく作る。
+  - Azure の Application Gateway（`src/constructs/loadbalancer/azureappgw.ts`）: SKU の型が `Standard_v2 | WAF_v2` だけ。`Basic` を足す。
+  - Azure の Key Vault（`src/constructs/secrets/azurekeyvault.ts:61`）: 公開アクセスなし。プライベートエンドポイントだけで、VNet が必要。
+  - Azure の証明書更新ジョブ（`src/constructs/container/azurecertjob.ts`、`scripts/azure/cert-renew.sh:84`）: lego は Azure DNS（`--dns azuredns`）だけに対応。Route 53 には書けない。
+  - Azure のパイプライン（`src/config/shared/azure/cicd.ts`、`src/stacks/backend/clouds/azure/cicd.ts`）: 設定も処理も 1 本だけ（§10）。
 - cdktn 0.25.1 で複数スタックをどう deploy・destroy するか（スタック名の指定、順番）は未確認。
 
 ### 15.2 決めること（設計の見直し）
@@ -415,7 +415,7 @@ Azure の入り口の比較（Japan East・従量課金。Azure Retail Prices AP
    - Key Vault はプライベートエンドポイントだけなので、VNet のない環境のジョブからは書けない。
    - 提案: フロントエンド専用の VNet（Application Gateway のために作る）に、更新ジョブ用の Container Apps の環境と、Key Vault のプライベートエンドポイントを置く。Key Vault の守り方はバックエンドと同じになる。費用はプライベートエンドポイントの分（月 ≈ 7〜8 ドル）が増える。
    - 別案: フロントエンドの Key Vault だけ公開アクセスを有効にする（RBAC だけで守る）。セキュリティの変更になる。
-   - **決定（2026-12-05）: 別案。フロントエンドの Key Vault は公開アクセスを有効にし、RBAC だけで守る。** バックエンドの Key Vault は今のまま（プライベートエンドポイントだけ）。これで、更新ジョブの Container Apps の環境は VNet なしのままでよい（§8 の決定どおり）。Key Vault の部品（`constructs/secrets/azurekeyvault.ts`）に、公開アクセスを選べる設定を足す。
+   - **決定（2026-12-05）: 別案。フロントエンドの Key Vault は公開アクセスを有効にし、RBAC だけで守る。** バックエンドの Key Vault は今のまま（プライベートエンドポイントだけ）。これで、更新ジョブの Container Apps の環境は VNet なしのままでよい（§8 の決定どおり）。Key Vault の部品（`src/constructs/secrets/azurekeyvault.ts`）に、公開アクセスを選べる設定を足す。
 2. Azure の Let's Encrypt の DNS 検証（§11 の「Route 53 への最小限の書き込み権限」の見直し）
    - 提案: Route 53 の `_acme-challenge.<公開の名前>` に、Azure DNS の `_acme-challenge.<Azure の名前>` を指す CNAME を 1 つ置く（cdktn が作る固定のレコード）。lego は CNAME をたどるので、ジョブは Azure DNS にだけ書けばよい。今の `cert-renew.sh` をほぼそのまま使え、AWS の資格情報を Azure に置かなくてよい。
    - Google は `PER_PROJECT_RECORD`、ACM は別の名前の検証レコードを使うので、この CNAME とぶつからない（構築で確かめる）。
@@ -438,7 +438,7 @@ Azure の入り口の比較（Japan East・従量課金。Azure Retail Prices AP
    - 先に cdktn 0.25.1 の複数スタックの使い方（順番、指定）を確かめる。
    - 確認: 分割の前後でバックエンドのリソースが同じであること（合成結果の比較）、dev で base → backend の deploy と、逆順の destroy。
 2. **PR2: フロントエンドの設定と AWS**
-   - `config/frontend/`（sites と aws の静的サイト）、合成時の検査（§9.3）。
+   - `src/config/frontend/`（sites と aws の静的サイト）、合成時の検査（§9.3）。
    - S3＋CloudFront（OAC）＋ACM（us-east-1）、各クラウドの名前のレコード。
 3. **PR3: Google**
    - Certificate Manager のグローバル版（証明書マップ、DNS 認証）。
@@ -478,11 +478,11 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 
 実装した内容（承認: 公開の名前の設計、ACM の SAN 検証の修正、通知先の設定、Log Analytics の保持 30 日）。
 
-- 設定: `config/frontend/sites.ts` に `publicName`（`byEnv`。dev は `feweb.tohonokai.com`）と `zone`（`createZone`・`delegateFromParent`）。例は `build: false` のままなので、既定の synth は変わらない。通知の宛先は `config/frontend/notifications.ts`（既定は `ALERT_EMAILS`、`FRONTEND_ALERT_EMAILS` で上書き）。
+- 設定: `src/config/frontend/sites.ts` に `publicName`（`byEnv`。dev は `feweb.tohonokai.com`）と `zone`（`createZone`・`delegateFromParent`）。例は `build: false` のままなので、既定の synth は変わらない。通知の宛先は `src/config/frontend/notifications.ts`（既定は `ALERT_EMAILS`、`FRONTEND_ALERT_EMAILS` で上書き）。
 - 検査（synth 時）: 名前の形式、`createZone` は `true` が必要、クラウドの静的サイトは built、重みは 0〜255 の整数、名前の重複。
-- ゾーンと委任: `frontend/publicName.ts`。子アカウントの `Route53Zone`。委任は `createAwsNsDelegation`（親のプロバイダーは `providers.awsParentDns()`）。`stacks/FrontendStack.ts` から呼ぶ（stacks は自分の層のモジュールと `shared/` を import する。`frontend/` は `backend/` を import しない。`frontend/` が使う公開ゾーンの名前は `shared/publicZoneNames.ts`）。
+- ゾーンと委任: `src/stacks/frontend/publicName.ts`。子アカウントの `Route53Zone`。委任は `createAwsNsDelegation`（親のプロバイダーは `providers.awsParentDns()`）。`src/stacks/frontend/FrontendStack.ts` から呼ぶ（stacks は自分の層のモジュールと `src/shared/` を import する。`src/stacks/frontend/` は `src/stacks/backend/` を import しない。`src/stacks/frontend/` が使う公開ゾーンの名前は `src/shared/publicZoneNames.ts`）。
 - 重み付けレコード: クラウドごとに `A`（AWS はエイリアス）、`set_identifier` はクラウド名、`health_check_id` は Route 53 のヘルスチェック（HTTPS、そのクラウド自身のホスト名）。
-- ACM（`constructs/certificates/awsacm.ts`、追加のみの変更）: 名前ごとに検証レコードを 1 つ作る（添字 0 は今の ID `record-${key}`、以降は `record-${key}-<添字>`）。ACM の検証の順番は synth 時に分からないため、各レコードは添字の検証オプションから値を取る。名前が複数のゾーンにまたがるときは、`Fn.lookup` で「オプションの `domain_name` からゾーン ID を選ぶ」形にする。ワイルドカードと親名は同じ検証レコードになるため、2 件以上のときは `allowOverwrite` を付ける（synth 時には重複を除けない）。引数: `zoneId`、`zoneIdOfName`（既存の `zoneName` は変えない）。
+- ACM（`src/constructs/certificates/awsacm.ts`、追加のみの変更）: 名前ごとに検証レコードを 1 つ作る（添字 0 は今の ID `record-${key}`、以降は `record-${key}-<添字>`）。ACM の検証の順番は synth 時に分からないため、各レコードは添字の検証オプションから値を取る。名前が複数のゾーンにまたがるときは、`Fn.lookup` で「オプションの `domain_name` からゾーン ID を選ぶ」形にする。ワイルドカードと親名は同じ検証レコードになるため、2 件以上のときは `allowOverwrite` を付ける（synth 時には重複を除けない）。引数: `zoneId`、`zoneIdOfName`（既存の `zoneName` は変えない）。
 - CloudFront: `aliases` に公開の名前を追加（`extraAliases`）。
 - Google: 証明書の DNS 認証のレコードを Route 53 のゾーンに書くオプション（`route53Zones`・`route53Provider`）。既定の動作は変えない。公開の名前は専用の入り口（`dedicated`）のみ。共有の入り口（`shared`）では synth が止まる（ホストルールの振り分け先が決まらないため）。
 - Azure: 公開の名前は専用のゲートウェイのみ（共有は synth が止まる）。リスナーのホスト名と Let's Encrypt の対象に公開の名前を入れる。`_acme-challenge.<公開の名前>` は Route 53 の CNAME で `_acme-challenge-public.<Azure のホスト名>` を指す。lego v4.35.2 の README は「CNAME support by default」と書いているので、環境変数は要らない（`cert-renew.sh` は変えていない）。
@@ -493,4 +493,4 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
   - Azure の lego が CNAME の先の名前に TXT を書けること（`AZURE_ZONE_NAME` と CNAME の先のゾーンの一致）。
   - Azure のアラート 2 種（コンソールの `[cert-renew]` の失敗行（`returned HTTP` / `ERROR`）と、環境のシステムログの `Error`）が、実際の失敗に一致すること。スクリプトはバックエンドと共用なので変えていない（ERR トラップは、バックエンドの synth も変わるため見送り。承認が要る）。Microsoft のドキュメントには、ジョブ実行の失敗の理由は載っていない（テーブル名と列名は確認済み。docs/configuration/frontend.md）。
   - Google の DNS 認証のレコードを Route 53 に書いたとき、証明書が発行されること。
-- 未実装・残り: Azure の synth テスト（CNAME と App Gateway の名前）は jest にない。`publicName` の既存ゾーン（`createZone: false`）は未対応（§12）。証明書が無効なクラウドに公開の名前があるときの検査は、各クラウドの orchestrator にある（AWS: `frontend/aws/staticsites.ts`、Google: 専用の入り口、Azure: `planGateways`）。`frontend/publicName.ts` の synth 時の検査はクラウドの built と名前の形式だけを見る。
+- 未実装・残り: Azure の synth テスト（CNAME と App Gateway の名前）は jest にない。`publicName` の既存ゾーン（`createZone: false`）は未対応（§12）。証明書が無効なクラウドに公開の名前があるときの検査は、各クラウドの orchestrator にある（AWS: `src/stacks/frontend/aws/staticsites.ts`、Google: 専用の入り口、Azure: `planGateways`）。`src/stacks/frontend/publicName.ts` の synth 時の検査はクラウドの built と名前の形式だけを見る。

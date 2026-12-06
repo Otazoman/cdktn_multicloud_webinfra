@@ -2,13 +2,13 @@
 
 [English](google.md)
 
-ディレクトリ: `config/backend/google/`（`googlesettings.ts` がまとめて export）。`common.ts` と `cloudloadbalancing.ts` は、複数のスタックが使うため `config/shared/google/` にあります。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
+ディレクトリ: `src/config/backend/google/`。`common.ts` と `cloudloadbalancing.ts` は、複数のスタックが使うため `src/config/shared/google/` にあります。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
 
 ## 共通（`common.ts`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
-| `PROJECT_NAME` | 環境の Google Cloud のプロジェクト ID。すべてのリソースの `project` と provider で使う | プロジェクト ID の文字列、`byEnv` | `dev`: `multicloud-sitevpn-project`、`stg`・`prod`: 空 | 環境ごとに**必須**。Google Cloud が有効なのに空だと synth が止まる。`config/naming.ts` の名前の接頭辞 `PROJECT_NAME` とは別物 |
+| `PROJECT_NAME` | 環境の Google Cloud のプロジェクト ID。すべてのリソースの `project` と provider で使う | プロジェクト ID の文字列、`byEnv` | `dev`: `multicloud-sitevpn-project`、`stg`・`prod`: 空 | 環境ごとに**必須**。Google Cloud が有効なのに空だと synth が止まる。`src/config/naming.ts` の名前の接頭辞 `PROJECT_NAME` とは別物 |
 | `LOCATION` | リージョン | リージョンコード | `asia-northeast1` | |
 | `PUBLIC_DOMAIN` | 公開 DNS のドメイン。LB のホスト名（`api.<ドメイン>`）、マネージド証明書のドメイン、公開ゾーンはここから作られる | ドメインの文字列、`byEnv` | すべての環境で `googletest.tohonokai.com` | `features.dns` または HTTPS のパターンを使うときだけ使われる |
 
@@ -158,11 +158,11 @@
 | `githubTrigger.build` | トリガーを作る | `boolean` | — | |
 | `githubTrigger.name`、`key` | トリガーの名前、アドレスのキー | 文字列 | **必須**、key = `name` | |
 | `githubTrigger.connectionName` | Cloud Build の GitHub 接続（第 2 世代） | 名前 | **必須** | deploy の前に gcloud で作って承認する。リージョンは `cloudbuildPrivatePool.location`（[getting-started.ja.md](../getting-started.ja.md)） |
-| `githubTrigger.repositoryName`、`remoteUri` | 接続に登録するリポジトリ | 名前、HTTPS の URL | `appRepository`（`config/backend/cicd.ts`） | |
+| `githubTrigger.repositoryName`、`remoteUri` | 接続に登録するリポジトリ | 名前、HTTPS の URL | `appRepository`（`src/config/backend/cicd.ts`） | |
 | `githubTrigger.filename` | リポジトリ内のビルドの定義 | パス | `cloudbuild.yaml` | |
 | `githubTrigger.serviceAccountId` | ビルドを実行するサービスアカウント（cdktn が作る） | 6〜30 文字 | `cloudbuild-deployer` | `logging.logWriter`、`cloudbuild.workerPoolUser`（プロジェクト）、`artifactregistry.writer`（リポジトリ）が付く |
 | `githubTrigger.deployTarget.cloudRunServiceName` | ビルドがデプロイする Cloud Run のサービス | `cloudrun.ts` のサービスの `name`（`build: true`） | — | `_SERVICE` として渡す。サービスアカウントには、そのサービスへの `run.developer` と、既定の Compute のサービスアカウントへの `iam.serviceAccountUser` が付く。そのサービスのイメージは Terraform が無視する。指定しないと、`cloudbuild.yaml` はデプロイの手順で失敗する |
-| トリガーのブランチ | push でビルドを起動するブランチ | `config/backend/cicd.ts` の `cicdTrigger.branches` | dev `dev`、stg `staging`、prod `prod` | `_REGION`、`_AR_REPOSITORY`、`_WORKER_POOL` は常に渡す |
+| トリガーのブランチ | push でビルドを起動するブランチ | `src/config/backend/cicd.ts` の `cicdTrigger.branches` | dev `dev`、stg `staging`、prod `prod` | `_REGION`、`_AR_REPOSITORY`、`_WORKER_POOL` は常に渡す |
 | `tags` | ラベル | マップ | — | |
 
 ## ログ（`cloudlogging.ts`）
@@ -184,7 +184,7 @@
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
 | `notificationTargets[]` | メールの通知チャネル | `{ key, name?, emails[] }` | `ALERT_EMAILS` を使う `ops` | `name` の既定は `<PROJECT_NAME>-google-alerts-<key>` |
-| `logMetrics[]` | ログベースのメトリクス | `GcpLogMetricDefinition`（`constructs/observability/googlecloudmonitoring.ts` を参照） | `[]` | メトリクスの種類は `logging.googleapis.com/user/<name>` |
+| `logMetrics[]` | ログベースのメトリクス | `GcpLogMetricDefinition`（`src/constructs/observability/googlecloudmonitoring.ts` を参照） | `[]` | メトリクスの種類は `logging.googleapis.com/user/<name>` |
 | `alertPolicies[]` | アラートポリシー | `notificationChannels` を除いた `GcpAlertPolicyDefinition` に、`notify?: string[]`、`loadBalancer?: string`、`cicd?: boolean`、`dbs?: boolean`、`fromStage?`、`enabled?: boolean` を加えたもの | Cloud SQL のディスク使用率が 80 % 超（`dbs`）、レプリケーションの確認ジョブの失敗、API のエラー、削除ジョブの失敗、各リージョンのロードバランサーの 5xx と応答の時間（`total_latencies` の p95 が 1 秒超）、Cloud Build の結果（`cloud-build-succeeded`、`cloud-build-failed`） | `notify`：`notificationTargets` のキー。`loadBalancer`：`cloudloadbalancing.ts` の名前。そのロードバランサーが作られているときだけ作る。`cicd`：`cicd` が有効なときだけ作る。`logMatchFilter`：しきい値の代わりにログ一致の条件（一致するログごとに 1 通、最短 5 分に 1 通）。`enabled: false`：作らない |
 | `uptimeCheck` | 作られているロードバランサーごとに `/readyz` の稼働時間チェックとアラートポリシー（構築の段階 3 から） | `{ enabled, period, timeout, selectedRegions?, failedRegionsAbove, duration, notify[] }` | `true`、`60s`、`10s`、すべてのリージョン、`1`、`120s`、`ops` | `failedRegionsAbove` より多いリージョンで `duration` の間失敗すると通知する（Google の推奨の条件）。`period`：`60s`、`300s`、`600s`、`900s` |
 

@@ -47,7 +47,7 @@ For another environment use its own project name, for example
 `DEPLOY_ENV=prod docker compose -p cdktn-prod up -d`. All containers share
 `app/`, so do not synthesize or deploy two environments at the same time
 (`cdktf.out/` is shared). The environment names are listed in
-`config/environment.ts` (`ENVIRONMENTS`); to add one, add it there and create
+`src/config/environment.ts` (`ENVIRONMENTS`); to add one, add it there and create
 its `.env.<env>`.
 
 ## 2. Cloud credentials
@@ -69,19 +69,19 @@ The tool versions used to build the image (`NODE_VERSION`,
 `TERRAFORM_VERSION`, `OPENTOFU_VERSION`) stay in `.env` (from `.env.sample`).
 
 Regions, the Azure location and the Google Cloud project are set in
-`config/shared/aws/common.ts`, `config/shared/azure/common.ts` and `config/shared/google/common.ts`.
+`src/config/shared/aws/common.ts`, `src/config/shared/azure/common.ts` and `src/config/shared/google/common.ts`.
 The Google Cloud project ID (`PROJECT_NAME`) is set per environment and is
 required for every environment where Google Cloud is enabled.
 
 To stop the credentials of one environment from changing another, set the
-account IDs of each environment in `accounts` (`config/commonsettings.ts`):
+account IDs of each environment in `accounts` (`src/config/commonsettings.ts`):
 the AWS provider then refuses other accounts (`allowed_account_ids`) and the
 Azure provider uses that subscription.
 
 ## 3. Application secrets
 
 Set these values in the same `.env.<env>` file as the credentials (section 2;
-`config/.env` is no longer read).
+`src/config/.env` is no longer read).
 
 | Variable | Used by |
 |---|---|
@@ -256,7 +256,7 @@ Enable the APIs for the features you use:
 | Secret Manager (with Cloud SQL) | Secret Manager API |
 | Journal pruning job (`apiContainerConfig.journalPrune.enabled`) | Cloud Scheduler API (without it the deploy fails with `Cloud Scheduler API has not been used in project ... or it is disabled`), Cloud Run Admin API |
 | HTTPS load balancer with `managedSsl.mode: "CERTIFICATE_MANAGER"` | Certificate Manager API (`certificatemanager.googleapis.com`) |
-| Static sites (`config/frontend/google/`) | Compute Engine API (`compute.googleapis.com`), Cloud DNS API (`dns.googleapis.com`), Cloud Storage API (`storage.googleapis.com`), and Certificate Manager API when a site uses `CERTIFICATE_MANAGER` |
+| Static sites (`src/config/frontend/google/`) | Compute Engine API (`compute.googleapis.com`), Cloud DNS API (`dns.googleapis.com`), Cloud Storage API (`storage.googleapis.com`), and Certificate Manager API when a site uses `CERTIFICATE_MANAGER` |
 | CI/CD | Cloud Build API, Secret Manager API (GitHub connection), Artifact Registry API, Cloud Run Admin API, IAM API, Service Networking API (the private pool uses Private Service Access) |
 
 ```bash
@@ -281,7 +281,7 @@ Cloud SQL (the Editor role is not sufficient).
 For CI/CD, cdktn grants roles to the build service account
 (`cloudbuild-deployer`), and for the API it lets the Cloud Run runtime
 service account read the database password secret
-(`config/shared/apicontainer.ts`). Both need permission to change IAM policies (the
+(`src/config/shared/apicontainer.ts`). Both need permission to change IAM policies (the
 Editor role cannot). Grant the service account used by cdktn these roles, as
 the project owner (without them the deploy fails with
 `setIamPolicy ... denied` / `Policy update access denied` /
@@ -342,7 +342,7 @@ public zones are created, delegate them from the parent zone.
 
 When the parent zone is in Route 53 (usually of another AWS account), cdktn
 writes the NS records of every public zone into it during the deploy
-(`shared/publicDnsDelegation.ts`), so no manual registration is needed,
+(`src/shared/publicDnsDelegation.ts`), so no manual registration is needed,
 also after a destroy and a new deploy (the name servers may change). cdktn
 assumes an IAM role of the parent account with its own AWS credentials. Set
 it up once:
@@ -851,11 +851,11 @@ name and the country shown can differ) and separate lists of organizations.
 
 | Value | File | Item |
 |---|---|---|
-| `$GITHUB_OWNER`, `$GITHUB_REPO` | `config/backend/cicd.ts` | `appRepository` (shared by every cloud) |
-| Branches that start the build | `config/backend/cicd.ts` | `cicdTrigger.branches` (`byEnv`: dev `dev`, stg `staging`, prod `prod`) |
-| `$AWS_CONNECTION_NAME` | `config/backend/aws/cicd/cicdsettings.ts` | `codebuild.codeConnectionName` (`byEnv`; default `multicloud-github`). The ARN is looked up by name at plan time |
-| `$GCP_CONNECTION_NAME` | `config/backend/google/cicdsettings.ts` | `githubTrigger.connectionName` (the connection must be in the region of `cloudbuildPrivatePool.location`, `$GCP_REGION`) |
-| `$ADO_ORG`, `$ADO_PROJECT`, the service connection name from step 7 (`github.com_$GITHUB_OWNER`) | `config/shared/azure/cicd.ts` | `organization`, `project`, `githubServiceConnectionName` (`byEnv`). The service principal of step 8 needs no config value (cdktn signs in with `ARM_CLIENT_ID` / `ARM_CLIENT_SECRET` / `ARM_TENANT_ID`) |
+| `$GITHUB_OWNER`, `$GITHUB_REPO` | `src/config/backend/cicd.ts` | `appRepository` (shared by every cloud) |
+| Branches that start the build | `src/config/backend/cicd.ts` | `cicdTrigger.branches` (`byEnv`: dev `dev`, stg `staging`, prod `prod`) |
+| `$AWS_CONNECTION_NAME` | `src/config/backend/aws/cicd/cicdsettings.ts` | `codebuild.codeConnectionName` (`byEnv`; default `multicloud-github`). The ARN is looked up by name at plan time |
+| `$GCP_CONNECTION_NAME` | `src/config/backend/google/cicdsettings.ts` | `githubTrigger.connectionName` (the connection must be in the region of `cloudbuildPrivatePool.location`, `$GCP_REGION`) |
+| `$ADO_ORG`, `$ADO_PROJECT`, the service connection name from step 7 (`github.com_$GITHUB_OWNER`) | `src/config/shared/azure/cicd.ts` | `organization`, `project`, `githubServiceConnectionName` (`byEnv`). The service principal of step 8 needs no config value (cdktn signs in with `ARM_CLIENT_ID` / `ARM_CLIENT_SECRET` / `ARM_TENANT_ID`) |
 | Object ID of step 10 | `.env.<env>` | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` |
 
 Without `codeConnectionName`, synth prints a warning and the CodeBuild
@@ -867,7 +867,7 @@ repository).
 Every setting is described in [configuration/](configuration/README.md) (common, AWS, Google Cloud, Azure).
 
 Values that differ per environment are written with `byEnv()`
-(`config/environment.ts`) where they are set, for example:
+(`src/config/environment.ts`) where they are set, for example:
 
 ```ts
 instanceType: byEnv({ dev: "t3.micro", stg: "t3.small", prod: "t3.medium" }),
@@ -878,7 +878,7 @@ Names that must be unique across all environments (Key Vault, ACR, Azure
 Database servers, storage accounts) use `envScopedName()`: `dev` keeps the
 name and other environments get the environment name appended.
 
-Global switches are in `config/commonsettings.ts`:
+Global switches are in `src/config/commonsettings.ts`:
 
 | Setting | Description |
 |---|---|
@@ -891,22 +891,22 @@ Global switches are in `config/commonsettings.ts`:
 | `clouds.<cloud>.features` | Per-cloud features: `vms`, `dbs` (managed databases), `storage` (file storage), `containers` (managed containers and their load balancers), `cicd`, `dns` (public DNS zones and records), `alerting` (notification targets and alarms), `logArchive` (archive container logs to object storage) |
 
 BGP inside addresses (APIPA) of each VPN pair, used with `haBgp`, are set in
-`config/backend/vpn/addressPlan.ts`; `npx jest __tests__/addressPlan.test.ts` checks
-them. ASNs are set per cloud in `config/backend/<cloud>/vpn.ts`.
+`src/config/backend/vpn/addressPlan.ts`; `npx jest __tests__/backend/addressPlan.test.ts` checks
+them. ASNs are set per cloud in `src/config/backend/<cloud>/vpn.ts`.
 
 Features do not depend on VPN connections: a feature is created whenever its
 cloud and the feature are enabled, even with `useVpn = false`.
 
 Per-cloud settings (networks, VM sizes, database engines, container images,
-load balancers, VPN parameters, ...) are in `config/backend/aws/`, `config/backend/azure/` and
-`config/backend/google/`.
+load balancers, VPN parameters, ...) are in `src/config/backend/aws/`, `src/config/backend/azure/` and
+`src/config/backend/google/`.
 
 ### Resource names
 
 Every resource name — including the names of sub-resources such as
 Application Gateway listeners or IP configurations — is set in the config file
 of the feature that creates it (for example VPN names in
-`config/backend/<cloud>/vpn.ts`, subnet names in `config/backend/<cloud>/vpc*/subnets.ts`).
+`src/config/backend/<cloud>/vpn.ts`, subnet names in `src/config/backend/<cloud>/vpc*/subnets.ts`).
 
 - Where an entry's `name` is a logical key referenced from other settings,
   the actual cloud-side name is set separately (`resourceName`, or a `names`
@@ -914,7 +914,7 @@ of the feature that creates it (for example VPN names in
 - When a name is omitted, a default name is generated:
   `<PROJECT_NAME>-<cloud>-<resource type>[-<key>]`, adjusted to the naming
   rules of the resource (allowed characters, maximum length).
-  `PROJECT_NAME` is set in `config/naming.ts`.
+  `PROJECT_NAME` is set in `src/config/naming.ts`.
 - Names fixed by the cloud provider (e.g. Azure `GatewaySubnet`,
   `AzureBastionSubnet`, `privatelink.file.core.windows.net`) cannot be changed.
 

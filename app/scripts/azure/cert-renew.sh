@@ -1,6 +1,6 @@
 #!/bin/bash
 # Let's Encrypt certificate of the Application Gateway, run by the renewal
-# job (config/shared/azure/certrenewal.ts) in the Container Apps environment.
+# job (src/config/shared/azure/certrenewal.ts) in the Container Apps environment.
 #
 # When the certificate is missing in the Key Vault or expires within
 # RENEW_BEFORE_DAYS, request a new one with lego (DNS-01 on the Azure public

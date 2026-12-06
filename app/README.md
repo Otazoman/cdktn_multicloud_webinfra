@@ -17,22 +17,23 @@ For the design, see [docs/architecture.md](docs/architecture.md),
 | Path | Description |
 |---|---|
 | `app.ts` | Entry point |
-| `stacks/` | `BaseStack` (public DNS zones), `MultiCloudBackendStack` (everything else) and `FrontendStack` (static sites). Each stack only wires the modules of its layer below |
-| `base/` | Public DNS zones of the clouds (`publicZoneResources.ts`, `publicZones/<cloud>.ts`); created by `BaseStack` |
-| `backend/` | Everything of the backend stack: `clouds/` (see below), `vpnResources.ts` + `vpn/` (VPN, one module per cloud pair) and `privateZoneResources.ts` + `privatezone/` (private DNS, one module per cloud) |
-| `frontend/` | Static sites per cloud (`<cloud>/staticsites.ts`), the public names (`publicName.ts`) and their monitoring (`monitoring.ts`); created by `FrontendStack` |
-| `shared/` | Used by more than one stack: host names (`hostnames.ts`), the public DNS delegation (`publicDnsDelegation.ts`), the public zone names (`publicZoneNames.ts`) and the `PublicZones` type (`types.ts`) |
-| `providers/` | Terraform provider declarations (the only place providers are created) |
-| `backend/clouds/` | Cloud registry (`registry.ts`), shared types (`types.ts`: per-cloud outputs and the `CloudContext` passed to cross-cloud modules) and one module per cloud (`aws/`, `azure/`, `google/`: `index.ts` for the foundations, one file per feature, `dns.ts` for the lookup of the public zones, `types.ts` for the cloud's types) |
-| `config/` | All settings (reference: [docs/configuration/](docs/configuration/README.md)). `commonsettings.ts` and the other top-level files hold the global settings (switches read through `features.ts` / `connections.ts`). `base/`, `shared/`, `backend/` and `frontend/` hold the settings of each stack; `shared/<cloud>/` holds the settings used by more than one stack (regions and names in `common.ts`) |
-| `constructs/` | Resource definitions grouped by category (network, VPN, DB, storage, containers, ...) |
-| `utils/` | Shared helpers (e.g. `addTerraformDependency`) |
+| `src/stacks/` | `BaseStack` (public DNS zones), `MultiCloudBackendStack` (everything else) and `FrontendStack` (static sites). Each stack only wires the modules of its layer below |
+| `src/stacks/base/` | Public DNS zones of the clouds (`publicZoneResources.ts`, `publicZones/<cloud>.ts`); created by `BaseStack` |
+| `src/stacks/backend/` | Everything of the backend stack: `clouds/` (see below), `vpnResources.ts` + `vpn/` (VPN, one module per cloud pair) and `privateZoneResources.ts` + `privatezone/` (private DNS, one module per cloud) |
+| `src/stacks/frontend/` | Static sites per cloud (`<cloud>/staticsites.ts`), the public names (`publicName.ts`) and their monitoring (`monitoring.ts`); created by `FrontendStack` |
+| `src/shared/` | Used by more than one stack: host names (`hostnames.ts`), the public DNS delegation (`publicDnsDelegation.ts`), the public zone names (`publicZoneNames.ts`) and the `PublicZones` type (`types.ts`) |
+| `src/providers/` | Terraform provider declarations (the only place providers are created) |
+| `src/loaders/` | State files (`parent-dns.json`, `build-stage.json`), read when a function is called |
+| `src/stacks/backend/clouds/` | Cloud registry (`registry.ts`), shared types (`types.ts`: per-cloud outputs and the `CloudContext` passed to cross-cloud modules) and one module per cloud (`aws/`, `azure/`, `google/`: `index.ts` for the foundations, one file per feature, `dns.ts` for the lookup of the public zones, `types.ts` for the cloud's types) |
+| `src/config/` | All settings (reference: [docs/configuration/](docs/configuration/README.md)). `commonsettings.ts` and the other top-level files hold the global settings (switches read through `features.ts` / `connections.ts`). `base/`, `backend/` and `frontend/` (and `shared/`) hold the settings of each stack; `shared/<cloud>/` holds the settings used by more than one stack (regions and names in `common.ts`) |
+| `src/constructs/` | Resource definitions grouped by category (network, VPN, DB, storage, containers, ...) |
+| `src/utils/` | Shared helpers (e.g. `addTerraformDependency`) |
 | `scripts/` | VM startup script and development tools (`scripts/dev/`) |
-| `__tests__/` | Tests |
+| `__tests__/` | Tests, grouped by area (`base/`, `backend/`, `frontend/`, `config/`, `shared/`, `regression/`) |
 | `docs/` | Documentation (`docs/ai/` contains internal working notes) |
 
 Data flows in one direction: `config` → `base` / `backend` / `frontend` / `shared` → `constructs`.
-The `base` and `frontend` stacks do not import from `backend/`; `shared/` is the only place both sides use.
+The `base` and `frontend` stacks do not import from `src/stacks/backend/`; `src/shared/` is the only place both sides use.
 
 ## Supported services
 
@@ -62,7 +63,7 @@ Run inside the container from this directory.
 | `cdktn deploy base backend frontend` | Apply (`base` first; see [docs/operations.md](docs/operations.md), "Stacks") |
 | `cdktn destroy frontend backend base` | Delete all resources (see [docs/operations.md](docs/operations.md)) |
 | `npx tsc --noEmit -p .` | Type check |
-| `npx jest __tests__/synth-matrix.test.ts` | Regression test: synthesizes every env × VPN connection pattern and checks invariants |
+| `npx jest __tests__/regression/synth-matrix.test.ts` | Regression test: synthesizes every env × VPN connection pattern and checks invariants |
 
 ### Comparing synthesized output (refactoring)
 

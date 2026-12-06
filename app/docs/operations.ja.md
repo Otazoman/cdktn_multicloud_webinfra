@@ -6,7 +6,7 @@ deploy / destroy の手順と既知の問題です。コマンドはすべて、
 
 ## 環境
 
-各コンテナは 1 つの環境（コンテナの起動時に指定した `DEPLOY_ENV`）を扱います。その環境の認証情報（`.env.<環境名>`）、設定（`config/` の `byEnv`）、state（`state/<環境名>/base.tfstate`、`backend.tfstate`、`frontend.tfstate`。「スタック」を参照）を使います。
+各コンテナは 1 つの環境（コンテナの起動時に指定した `DEPLOY_ENV`）を扱います。その環境の認証情報（`.env.<環境名>`）、設定（`src/config/` の `byEnv`）、state（`state/<環境名>/base.tfstate`、`backend.tfstate`、`frontend.tfstate`。「スタック」を参照）を使います。
 
 ```bash
 # ホストで
@@ -24,9 +24,9 @@ echo "$DEPLOY_ENV"   # diff / deploy / destroy の前に環境を確認する
 
 | スタック | 内容 | state |
 |---|---|---|
-| `base` | クラウドの公開ゾーン（`config/publiczones.ts`、features.dns）と、親ゾーンへの NS レコード | `state/<環境名>/base.tfstate` |
+| `base` | クラウドの公開ゾーン（`src/config/publiczones.ts`、features.dns）と、親ゾーンへの NS レコード | `state/<環境名>/base.tfstate` |
 | `backend` | それ以外すべて：ネットワーク、データベース、基盤、ロードバランサー、DNS の A レコード、プライベート DNS | `state/<環境名>/backend.tfstate` |
-| `frontend` | フロントエンドのサイト（`config/frontend/`）：AWS の静的サイト（S3 バケット、CloudFront、証明書、サイトの DNS レコード）と Google の静的サイト（Cloud Storage バケット、グローバルのロードバランサー、証明書、サイトの DNS レコード） | `state/<環境名>/frontend.tfstate` |
+| `frontend` | フロントエンドのサイト（`src/config/frontend/`）：AWS の静的サイト（S3 バケット、CloudFront、証明書、サイトの DNS レコード）と Google の静的サイト（Cloud Storage バケット、グローバルのロードバランサー、証明書、サイトの DNS レコード） | `state/<環境名>/frontend.tfstate` |
 
 backend と frontend はゾーンを名前で探すため、`base` を先に deploy し、最後に destroy します。frontend は backend に依存しません。この手順書のコマンドは 3 つのスタックすべてを指定します：
 
@@ -43,15 +43,15 @@ cdktn deploy base frontend
 cdktn destroy frontend base
 ```
 
-Google の静的サイト（`config/frontend/google/`）の注意：
+Google の静的サイト（`src/config/frontend/google/`）の注意：
 
 - 中身のあるバケットは、`forceDestroy` が `true` でなければ削除されません。例の設定では dev だけ `true` にしています（`byEnv`）。ほかの環境では、`cdktn destroy` の前にバケットを空にしないと destroy が失敗します。
 - Google 管理の証明書（`CERTIFICATE_MANAGER`）は、DNS レコードがあり Google がその検証を終えたあとに発行されます。最初の deploy は、証明書が有効になる前に終わることがあり、それまで HTTPS は失敗します。発行にかかる時間は、まだ測っていません。
 
-Azure の静的サイト（`config/frontend/azure/`）の注意：
+Azure の静的サイト（`src/config/frontend/azure/`）の注意：
 
 - フロントエンドのリソースグループは、最初の deploy の前に存在している必要があります。cdktn は作りません。
-  `az group create --name rg_multicloud --location "Japan East"`（名前は `config/frontend/azure/network.ts` の `frontendAzureNetworkConfig.resourceGroupName`）。
+  `az group create --name rg_multicloud --location "Japan East"`（名前は `src/config/frontend/azure/network.ts` の `frontendAzureNetworkConfig.resourceGroupName`）。
 - Basic の SKU は preview です。サブスクリプションごとに一度、機能を登録し、`Registered` になるまで待ち、リソースプロバイダーを登録します：
   `az feature register --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku`、
   `az feature show --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku --query properties.state`、
@@ -75,7 +75,7 @@ mv terraform.app.tfstate "state/$ENV/backend.tfstate"
 cdktn diff backend   # その環境のコンテナで: 変更がないことを確認する
 ```
 
-あわせて、認証情報（リポジトリ直下の `.env`）と秘密の値（`config/.env`）を `.env.<環境名>`（テンプレート: `.env.ENV.sample`）に移し、`.env` にはツールのバージョンだけを残します。
+あわせて、認証情報（リポジトリ直下の `.env`）と秘密の値（`src/config/.env`）を `.env.<環境名>`（テンプレート: `.env.ENV.sample`）に移し、`.env` にはツールのバージョンだけを残します。
 
 ## 環境を構築する
 
@@ -83,11 +83,11 @@ cdktn diff backend   # その環境のコンテナで: 変更がないことを�
 （そのリポジトリの getting-started の「全体の流れ」）。
 
 `cdktn deploy` は 3 回実行します。2 つの設定は、cdktn の外の作業が終わってからでないと有効にできないためです。
-環境の**構築の段階**がそれらを決めます（`config/buildstage.ts`）。cdktn のコンテナで `npm run build-stage -- <段階>` で
+環境の**構築の段階**がそれらを決めます（`src/config/buildstage.ts`）。cdktn のコンテナで `npm run build-stage -- <段階>` で
 設定し、`npm run build-stage` で表示します。段階は Terraform の state と同じ `state/<環境名>/build-stage.json` に
 記録されます（Git の管理外）。ファイルがなければ段階 1 です。
 
-| 段階 | deploy | API コンテナの設定（`config/shared/apicontainer.ts`） | 先に有効にできない理由 |
+| 段階 | deploy | API コンテナの設定（`src/config/shared/apicontainer.ts`） | 先に有効にできない理由 |
 |---|---|---|---|
 | 1 | 1 回目（手順 3） | `azureSecretReady`・`readinessProbe`・`journalPrune.enabled`・`replicationMonitoringConfig.job.enabled` を無効 | — |
 | 2 | 2 回目（手順 5）、シークレットを入れた後 | `azureSecretReady` を有効 | Azure の Container App は Key Vault のシークレットがないと起動できず、シークレットは 1 回目で Key Vault ができた後にしか入れられない（VNet の中から。AWS と Google Cloud のダミーの値と違い、cdktn は作れない） |
@@ -106,7 +106,7 @@ CI/CD が API のイメージに切り替えます。ただ、API のデプロ�
 | 4 | すべてのクラウドにパスワードを入れる：`scripts/secrets-set.sh <cloud>`（アプリのリポジトリ。下の「シークレット」） | AWS と Google Cloud は Cloud Shell か VM、Azure は VM |
 | 5 | `npm run build-stage -- 2` の後、`cdktn deploy base backend frontend`。プライベート DNS の無いクラスタ（`hostZones` が無効）は `npm run build-stage -- 2 --azure-db-ip <IP>`（下記） | cdktn のコンテナ |
 | 6 | データベースのセットアップ（アプリのリポジトリの getting-started）：クラスタはどれか1台の VM で `scripts/cluster-setup.sh <cloud>`、クラウド単体は各クラウドの VM で `scripts/node-setup.sh <cloud>`。プライベート DNS が無いときは、deploy が表示した 1 行（出力 `cluster-setup-hosts`）をコマンドの前に付ける | VM |
-| 7 | API のデプロイ：インフラを構築した直後はマージする新しいコミットがなく、レジストリも空なので、各クラウドのパイプラインを 1 回実行する（アプリのリポジトリの getting-started の「デプロイ」）。パイプライン：`api-service-cicd`（`config/backend/aws/cicd/cicdsettings.ts`）、`github-push-trigger`（`config/backend/google/cicdsettings.ts`）、`multicloud-api-deploy`（`config/shared/azure/cicd.ts`）。ビルドの結果はメールで届く（Azure DevOps は実行した人に、AWS と Google Cloud は `ALERT_EMAILS` に。下の「アラート」） | Cloud Shell、Azure DevOps |
+| 7 | API のデプロイ：インフラを構築した直後はマージする新しいコミットがなく、レジストリも空なので、各クラウドのパイプラインを 1 回実行する（アプリのリポジトリの getting-started の「デプロイ」）。パイプライン：`api-service-cicd`（`src/config/backend/aws/cicd/cicdsettings.ts`）、`github-push-trigger`（`src/config/backend/google/cicdsettings.ts`）、`multicloud-api-deploy`（`src/config/shared/azure/cicd.ts`）。ビルドの結果はメールで届く（Azure DevOps は実行した人に、AWS と Google Cloud は `ALERT_EMAILS` に。下の「アラート」） | Cloud Shell、Azure DevOps |
 | 8 | `npm run build-stage -- 3` の後、`cdktn deploy base backend frontend`：ロードバランサーとコンテナ基盤が `/readyz`・`/healthz` を使い、変更履歴の削除ジョブが作られる。deploy のたびに、各ロードバランサーの API のヘルスチェック用の URL が表示される（出力 `api-health-urls`。`cdktn output` でも表示できる） | cdktn のコンテナ |
 
 構築の後の API のリリースでは `cdktn deploy` は不要です（環境のブランチへのマージだけ）。段階は 3 のままです。
@@ -170,7 +170,7 @@ terraform destroy $(terraform state list | grep -E '^(azurerm_|azuredevops_)' | 
 
 | # | 対象 | 理由・方法 |
 |---|---|---|
-| 1 | Google Cloud：Cloud SQL のインスタンスの `name` を変える（`config/backend/google/cloudsql/cloudsql.ts`） | 削除したインスタンス名は約1週間再利用できません。末尾の日時を新しくします（例：`cloudsql-postgres-instance-2026-1018-1500`）。この名前を参照している設定は他にありません（API は deploy のときにインスタンスのアドレスを受け取り、プライベート DNS の名前 `aRecordName` は変わりません）。インスタンス名を指定するコマンド（`gcloud sql instances describe` など）は新しい名前で実行します |
+| 1 | Google Cloud：Cloud SQL のインスタンスの `name` を変える（`src/config/backend/google/cloudsql/cloudsql.ts`） | 削除したインスタンス名は約1週間再利用できません。末尾の日時を新しくします（例：`cloudsql-postgres-instance-2026-1018-1500`）。この名前を参照している設定は他にありません（API は deploy のときにインスタンスのアドレスを受け取り、プライベート DNS の名前 `aRecordName` は変わりません）。インスタンス名を指定するコマンド（`gcloud sql instances describe` など）は新しい名前で実行します |
 | 2 | Google Cloud：ログのバケットの ID（`googleUseLogBuckets` が `true` のときだけ） | 削除したバケットの ID は 7 日間再利用できません（上の「ログ」）。dev は `false` のままにしています |
 | 3 | Azure：Key Vault の名前（既にあるというエラーで deploy が失敗したときだけ） | provider は destroy のときに論理削除された Key Vault を完全に削除（purge）します。されなかった場合（purge の権限がないなど）は、`az keyvault purge --name <Key Vault の名前>` を実行します |
 | 4 | 構築の段階を 1 にする：destroy の前の `npm run before-destroy` が 1 に戻す（`npm run build-stage` で確認） | 新しい Key Vault にはまだシークレットがなく（参照する Container App は起動できません）、CI/CD が API をデプロイするまでコンテナは仮のイメージで動くためです |
@@ -183,23 +183,23 @@ deploy の後は、初回と同じく、シークレットを入れ直し（下�
 
 | クラウド | リソース | 切り替え | 保存先 | 保存期間 |
 |---|---|---|---|---|
-| AWS | VPN のトンネル | `customerGateways.<peer>.logs`（`config/backend/aws/vpn.ts`） | ロググループ（`logGroupName`） | ロググループごと（`config/backend/aws/cloudwatchlogs.ts`） |
+| AWS | VPN のトンネル | `customerGateways.<peer>.logs`（`src/config/backend/aws/vpn.ts`） | ロググループ（`logGroupName`） | ロググループごと（`src/config/backend/aws/cloudwatchlogs.ts`） |
 | AWS | ECS | 常に ON | ロググループ（`cloudwatchLogGroupName`） | ロググループごと |
-| Google Cloud | VPN ゲートウェイと Cloud Router | `logs` / `logBucket`（`config/backend/google/vpn.ts`） | ログバケット（`config/backend/google/cloudlogging.ts`） | ログバケットごと（`retentionDays`） |
-| Google Cloud | Cloud Run | サービスごとの `logs` / `logBucket`（`config/backend/google/cloudrun.ts`） | ログバケット | ログバケットごと |
-| Azure | VPN ゲートウェイ | `logs`（`config/backend/azure/vpn.ts`） | Log Analytics ワークスペースの `AzureDiagnostics` テーブル | テーブルごと（`azureMonitorConfig.deferredTableRetention`。構築の段階 3 から） |
-| Azure | Container Apps の環境 | `azureAcaEnvironmentDefaults` / `azureAcaEnvironmentSettings`（`config/backend/azure/containerapps.ts`） | Log Analytics ワークスペースの `ContainerAppConsoleLogs` / `ContainerAppSystemLogs` | テーブルごと |
+| Google Cloud | VPN ゲートウェイと Cloud Router | `logs` / `logBucket`（`src/config/backend/google/vpn.ts`） | ログバケット（`src/config/backend/google/cloudlogging.ts`） | ログバケットごと（`retentionDays`） |
+| Google Cloud | Cloud Run | サービスごとの `logs` / `logBucket`（`src/config/backend/google/cloudrun.ts`） | ログバケット | ログバケットごと |
+| Azure | VPN ゲートウェイ | `logs`（`src/config/backend/azure/vpn.ts`） | Log Analytics ワークスペースの `AzureDiagnostics` テーブル | テーブルごと（`azureMonitorConfig.deferredTableRetention`。構築の段階 3 から） |
+| Azure | Container Apps の環境 | `azureAcaEnvironmentDefaults` / `azureAcaEnvironmentSettings`（`src/config/backend/azure/containerapps.ts`） | Log Analytics ワークスペースの `ContainerAppConsoleLogs` / `ContainerAppSystemLogs` | テーブルごと |
 
 - Google Cloud: `logs: true` では、ログはログバケットに送られ、`_Default` バケットからは除外されます。そのため、保存（と課金）は 1 回だけです。`logs: false` では除外だけが行われます（保存されません）。
 - Google Cloud: 削除したログバケットは 7 日間 `DELETE_REQUESTED` の状態になり、その ID は再利用できません。destroy から 7 日以内にもう一度 deploy するには、次のどれかを行います。
-  - `config/backend/google/cloudlogging.ts` で別の `bucketId` を指定する。
+  - `src/config/backend/google/cloudlogging.ts` で別の `bucketId` を指定する。
   - 7 日以内にバケットを復元する（`gcloud logging buckets undelete <バケット ID> --location=<ロケーション>`。失敗した deploy でバケットが tainted になっていれば、`terraform untaint` も行う）。
   - destroy と deploy を頻繁に繰り返す環境では、`googleUseLogBuckets` を `false` にする（`dev` は既定で `false`）。ログは `_Default` バケット（30 日）に残り、ログバケットは作られません。
 
   バケットのロケーションは作成後に変えられません。30 日を超える保存は課金されます。
 - Azure: VPN ゲートウェイのログは、共有の `AzureDiagnostics` テーブルにしか送れません。そのため、このテーブルの保存期間は、「Azure 診断」モードでログを送るすべてのリソースに適用されます。`tableRetention` から項目を削除すると、そのテーブルはワークスペースの保存期間に戻ります。
 - Azure: `AzureDiagnostics` テーブルは、最初のログが届いたときに Azure が作ります。それより前には保存期間を設定できません（deploy が `ResourceNotFound: The specified table: 'AzureDiagnostics' was not found` で失敗します）。そのため、このテーブルの保存期間は `deferredTableRetention` に書き、Azure の VPN ゲートウェイを `logs` 付きで作り、構築の段階が 3 のときだけ設定します。それまでは、ワークスペースの保存期間が使われます。ゲートウェイは、ゲートウェイと接続を作ったとき（段階 1）に設定のログを出し、ログは数分後に届きます。段階 3 になってから初めて VPN を有効にすると、ゲートウェイと保存期間が同じ deploy で作られ、このエラーで失敗します。ゲートウェイのログが届くまで待って（数分。もっとかかることもあります）、もう一度 `cdktn deploy` を実行してください。
-- AWS: 既存の VPN トンネルの `logOutputFormat`（`text` / `json`）を変えると、各トンネルが数分間切断されます。ECS の Container Insights（`config/backend/aws/ecs.ts` の `awsEcsClusterSettings`）と awslogs のモード（サービスごとの `logMode` / `logMaxBufferSize`）は、指定しなければアカウントの設定を使います。
+- AWS: 既存の VPN トンネルの `logOutputFormat`（`text` / `json`）を変えると、各トンネルが数分間切断されます。ECS の Container Insights（`src/config/backend/aws/ecs.ts` の `awsEcsClusterSettings`）と awslogs のモード（サービスごとの `logMode` / `logMaxBufferSize`）は、指定しなければアカウントの設定を使います。
 
 ## オートスケーリング
 
@@ -207,9 +207,9 @@ deploy の後は、初回と同じく、シークレットを入れ直し（下�
 
 | クラウド | 設定 | 内容 |
 |---|---|---|
-| AWS ECS | サービスごとの `autoScaling`（`config/backend/aws/ecs.ts`） | `minCapacity` / `maxCapacity`、`cpuThreshold` / `memoryThreshold`（%）と `requestCountPerTarget`（タスクあたりの ALB のリクエスト数。ROLLING のデプロイで、ALB の `targetGroupName` がある場合のみ）によるターゲット追跡、クールダウン |
-| Google Cloud Run | サービスごと（`config/backend/google/cloudrun.ts`） | `minInstances` / `maxInstances`、`maxInstanceRequestConcurrency`（既定値 80）。Cloud Run は CPU 使用率と同時リクエスト数でスケールします。CPU の目標値は設定できません |
-| Azure Container Apps | アプリごと（`config/backend/azure/containerapps.ts`） | `minReplicas` / `maxReplicas`、`scaleRules`（`http` / `tcp`: 同時リクエスト数、`cpu` / `memory`: 使用率 %）。ルールがなければ HTTP で、レプリカあたり同時リクエスト 10。CPU / メモリのルールでは 0 までスケールインできません。API は最低 1 台を動かします（`minReplicas: 1`）。0 台だと、しばらくアクセスがなかった後の最初のリクエストが、レプリカの起動を待ちます |
+| AWS ECS | サービスごとの `autoScaling`（`src/config/backend/aws/ecs.ts`） | `minCapacity` / `maxCapacity`、`cpuThreshold` / `memoryThreshold`（%）と `requestCountPerTarget`（タスクあたりの ALB のリクエスト数。ROLLING のデプロイで、ALB の `targetGroupName` がある場合のみ）によるターゲット追跡、クールダウン |
+| Google Cloud Run | サービスごと（`src/config/backend/google/cloudrun.ts`） | `minInstances` / `maxInstances`、`maxInstanceRequestConcurrency`（既定値 80）。Cloud Run は CPU 使用率と同時リクエスト数でスケールします。CPU の目標値は設定できません |
+| Azure Container Apps | アプリごと（`src/config/backend/azure/containerapps.ts`） | `minReplicas` / `maxReplicas`、`scaleRules`（`http` / `tcp`: 同時リクエスト数、`cpu` / `memory`: 使用率 %）。ルールがなければ HTTP で、レプリカあたり同時リクエスト 10。CPU / メモリのルールでは 0 までスケールインできません。API は最低 1 台を動かします（`minReplicas: 1`）。0 台だと、しばらくアクセスがなかった後の最初のリクエストが、レプリカの起動を待ちます |
 
 ## ログのアーカイブ
 
@@ -217,9 +217,9 @@ deploy の後は、初回と同じく、シークレットを入れ直し（下�
 
 | クラウド | 設定 | 方法 | 対象のログ |
 |---|---|---|---|
-| AWS | `awsLogArchiveConfig`（`config/backend/aws/monitoring.ts`） | `mode: "firehose"`: サブスクリプションフィルター → Firehose → S3（継続的、`<prefix>/YYYY/MM/DD/HH/`、gzip）。`mode: "export"`: EventBridge Scheduler → Lambda（`assets/lambda/cwl-export`）→ エクスポートタスク → S3（1 日 1 回、`<prefix>/YYYY/MM/DD/`） | `logGroups`（`cloudwatchlogs.ts` の名前） |
-| Google Cloud | `googleLogArchiveConfig`（`config/backend/google/monitoring.ts`） | ログシンク → Cloud Storage（1 時間ごとにまとめて） | Cloud Run のサービス（`cloudRunServices`。既定は作成したすべて）、または `filter` |
-| Azure | `azureLogArchiveConfig`（`config/backend/azure/azuremonitor.ts`） | Container Apps の環境の診断設定 → ストレージアカウント（`insights-logs-<カテゴリ>`、1 時間ごと） | `logs: true` の環境（`acaEnvironments`。既定はすべて） |
+| AWS | `awsLogArchiveConfig`（`src/config/backend/aws/monitoring.ts`） | `mode: "firehose"`: サブスクリプションフィルター → Firehose → S3（継続的、`<prefix>/YYYY/MM/DD/HH/`、gzip）。`mode: "export"`: EventBridge Scheduler → Lambda（`assets/lambda/cwl-export`）→ エクスポートタスク → S3（1 日 1 回、`<prefix>/YYYY/MM/DD/`） | `logGroups`（`cloudwatchlogs.ts` の名前） |
+| Google Cloud | `googleLogArchiveConfig`（`src/config/backend/google/monitoring.ts`） | ログシンク → Cloud Storage（1 時間ごとにまとめて） | Cloud Run のサービス（`cloudRunServices`。既定は作成したすべて）、または `filter` |
+| Azure | `azureLogArchiveConfig`（`src/config/backend/azure/azuremonitor.ts`） | Container Apps の環境の診断設定 → ストレージアカウント（`insights-logs-<カテゴリ>`、1 時間ごと） | `logs: true` の環境（`acaEnvironments`。既定はすべて） |
 
 - `deleteOnDestroy: true`（既定）では、destroy のときにアーカイブを中身ごと削除します。`false` では、S3 / Cloud Storage は `force_destroy = false` のままになり、Azure のストレージアカウントには `prevent_destroy` が付きます。そのため destroy は失敗します（AWS / Google Cloud では、バケットが空でない間）。アーカイブを残す場合は、destroy の前に state から外してください。
 - AWS の `export` モード: 毎回、終わってから 12 時間以上たった直近の UTC の 1 日分をエクスポートします（ログはエクスポートできるようになるまで最大 12 時間かかります）。エクスポートタスクはアカウントごとに 1 つずつしか動かず、Lambda は 15 分で止まります。ロググループの数を少なくするか、`firehose` を使ってください。
@@ -228,7 +228,7 @@ deploy の後は、初回と同じく、シークレットを入れ直し（下�
 
 ## Azure — Application Gateway の Let's Encrypt の証明書
 
-`mode: "LETS_ENCRYPT"`（`config/shared/azure/applicationgateway.ts`）では、deploy が更新ジョブを 1 回起動して証明書を待ちます（`[cert-job-wait]` の行）。その後はジョブが毎日動き、期限の 30 日前に更新します。作業は不要です。
+`mode: "LETS_ENCRYPT"`（`src/config/shared/azure/applicationgateway.ts`）では、deploy が更新ジョブを 1 回起動して証明書を待ちます（`[cert-job-wait]` の行）。その後はジョブが毎日動き、期限の 30 日前に更新します。作業は不要です。
 
 ```bash
 # ホストの Azure CLI: ジョブの実行の一覧と、今すぐ実行する
@@ -240,8 +240,8 @@ az containerapp job start -n <ジョブ名> -g <リソースグループ>
 
 ## アラート
 
-`config/commonsettings.ts` で `clouds.<cloud>.features.alerting` を有効にすると、クラウドごとにアラートを作ります。
-通知先は `.env.<環境名>` の `ALERT_EMAILS`（カンマ区切り。公開リポジトリに入れないため。`config/shared/notifications.ts`）の
+`src/config/commonsettings.ts` で `clouds.<cloud>.features.alerting` を有効にすると、クラウドごとにアラートを作ります。
+通知先は `.env.<環境名>` の `ALERT_EMAILS`（カンマ区切り。公開リポジトリに入れないため。`src/config/shared/notifications.ts`）の
 アドレスで、各クラウドの通知先 `ops` がこれを使います。
 
 ### 監視している内容
@@ -264,7 +264,7 @@ AWS では、ジョブは API と同じロググループに出力します。`a
 
 ### レプリケーションの監視
 
-レプリケーションの確認ジョブ（`node dist/replication-check.js`、アプリの `src/replication-check.ts`）は、データベースのあるすべてのクラウドで、段階 3 から 5 分ごとに、API のイメージと設定で動きます。自分のノードのレプリケーションの状態（`ops.replication_health()`）を読みます：スロットが保持する WAL、サブスクリプションの状態、最後にメッセージを受け取ってからの時間。問題があると `Replication check failed: ...` を出して終了コード 1 になり、`replication-check-failed` のアラートが一致します。閾値は `config/backend/replicationmonitoring.ts`（`replicationMonitoringConfig.thresholds`：保持する WAL 1 GiB、メッセージが途絶えた 10 分、データベースのアラートのディスク使用率 80 %）にあり、`REPLICATION_MAX_SLOT_WAL_BYTES` と `REPLICATION_MAX_RECEIVE_DELAY_MINUTES` としてジョブに渡します。ジョブのイメージも、削除ジョブと同じく CI/CD が API と一緒に更新します（Google Cloud Build は `_REPLICATION_CHECK_JOB`、Azure Pipelines は `REPLICATION_CHECK_JOB_NAME`）。アプリのパイプラインが先にこれらに対応している必要があります（マージの順番：アプリのリポジトリ、その後 cdktn）。
+レプリケーションの確認ジョブ（`node dist/replication-check.js`、アプリの `src/replication-check.ts`）は、データベースのあるすべてのクラウドで、段階 3 から 5 分ごとに、API のイメージと設定で動きます。自分のノードのレプリケーションの状態（`ops.replication_health()`）を読みます：スロットが保持する WAL、サブスクリプションの状態、最後にメッセージを受け取ってからの時間。問題があると `Replication check failed: ...` を出して終了コード 1 になり、`replication-check-failed` のアラートが一致します。閾値は `src/config/backend/replicationmonitoring.ts`（`replicationMonitoringConfig.thresholds`：保持する WAL 1 GiB、メッセージが途絶えた 10 分、データベースのアラートのディスク使用率 80 %）にあり、`REPLICATION_MAX_SLOT_WAL_BYTES` と `REPLICATION_MAX_RECEIVE_DELAY_MINUTES` としてジョブに渡します。ジョブのイメージも、削除ジョブと同じく CI/CD が API と一緒に更新します（Google Cloud Build は `_REPLICATION_CHECK_JOB`、Azure Pipelines は `REPLICATION_CHECK_JOB_NAME`）。アプリのパイプラインが先にこれらに対応している必要があります（マージの順番：アプリのリポジトリ、その後 cdktn）。
 
 ロードバランサーのアラートは、各クラウドの HTTP と HTTPS の両方のロードバランサーについて書いてあり、作られているほうにだけ
 作られます。HTTP と HTTPS を切り替えても、アラートの設定を変える必要はありません。
@@ -282,9 +282,9 @@ AWS では、ジョブは API と同じロググループに出力します。`a
 
 | クラウド | 設定 | 通知先 | アラーム |
 |---|---|---|---|
-| AWS | `config/backend/aws/monitoring.ts`（`awsAlertingConfig`） | `notificationTargets`（通知先ごとに SNS トピック 1 つ、アドレスごとにメールのサブスクリプション 1 つ） | `metricFilters`（`cloudwatchlogs.ts` のロググループ）、`alarms`、`uptimeCheck` |
-| Google Cloud | `config/backend/google/monitoring.ts`（`googleAlertingConfig`） | `notificationTargets`（アドレスごとにメールの通知チャネル 1 つ） | `logMetrics`、`alertPolicies`、`uptimeCheck` |
-| Azure | `config/backend/azure/azuremonitor.ts` | `azureMonitorConfig.actionGroups` | `azureAlertingConfig.logAlerts`（スケジュールされたクエリルール、v2 API）、`azureAlertingConfig.metricAlerts`、`azureAlertingConfig.uptimeCheck` |
+| AWS | `src/config/backend/aws/monitoring.ts`（`awsAlertingConfig`） | `notificationTargets`（通知先ごとに SNS トピック 1 つ、アドレスごとにメールのサブスクリプション 1 つ） | `metricFilters`（`cloudwatchlogs.ts` のロググループ）、`alarms`、`uptimeCheck` |
+| Google Cloud | `src/config/backend/google/monitoring.ts`（`googleAlertingConfig`） | `notificationTargets`（アドレスごとにメールの通知チャネル 1 つ） | `logMetrics`、`alertPolicies`、`uptimeCheck` |
+| Azure | `src/config/backend/azure/azuremonitor.ts` | `azureMonitorConfig.actionGroups` | `azureAlertingConfig.logAlerts`（スケジュールされたクエリルール、v2 API）、`azureAlertingConfig.metricAlerts`、`azureAlertingConfig.uptimeCheck` |
 
 - アラートを止める：`alarms` / `alertPolicies` / `metricAlerts` の項目に `enabled: false` を書くと、その項目を作りません（既定は作る）。`uptimeCheck.enabled: false` で、そのクラウドの死活監視を作りません。クラウドのアラートをすべて止めるには、`commonsettings.ts` の `alerting` を無効にします。
 - 死活監視の設定：AWS は `requestInterval`（30 秒か 10 秒）と `failureThreshold`。Google は `period`、`timeout`、`selectedRegions`、`failedRegionsAbove`、`duration`。Azure は `frequency`（300・600・900 秒）、`timeout`、`locationCount`（候補 `geoLocations` の先頭から使う地点の数。場所のタグ、例 `apac-jp-kaw-edge`。Microsoft は 5 地点以上を推奨）、`failedLocationCount`（Microsoft は `locationCount - 2` を推奨）。Azure は、テストのために Application Insights（`azureMonitorConfig.applicationInsightsName`）を Log Analytics ワークスペースの上に作ります。
@@ -306,9 +306,9 @@ API と論理レプリケーション（FEAT-01）が使う DB のパスワー�
 
 | クラウド | ストア | cdktn が作るもの | 本当の値の入れ方 | 設定 |
 |---|---|---|---|---|
-| AWS | Secrets Manager | 値が `CHANGE_ME` のシークレット | `aws secretsmanager put-secret-value` | `config/backend/aws/secrets.ts` |
-| Google Cloud | Secret Manager | 最初のバージョンが `CHANGE_ME` のシークレット | `gcloud secrets versions add`（新しいバージョン） | `config/backend/google/secrets.ts` |
-| Azure | Key Vault（プライベートエンドポイントのみ） | Key Vault とロールの割り当て。**シークレットは作らない** | `az keyvault secret set`（Azure の VM からのみ） | `config/backend/azure/secrets.ts` |
+| AWS | Secrets Manager | 値が `CHANGE_ME` のシークレット | `aws secretsmanager put-secret-value` | `src/config/backend/aws/secrets.ts` |
+| Google Cloud | Secret Manager | 最初のバージョンが `CHANGE_ME` のシークレット | `gcloud secrets versions add`（新しいバージョン） | `src/config/backend/google/secrets.ts` |
+| Azure | Key Vault（プライベートエンドポイントのみ） | Key Vault とロールの割り当て。**シークレットは作らない** | `az keyvault secret set`（Azure の VM からのみ） | `src/config/backend/azure/secrets.ts` |
 
 シークレットの名前（既定の名前。設定ファイルを参照）:
 
@@ -319,7 +319,7 @@ API と論理レプリケーション（FEAT-01）が使う DB のパスワー�
 
 API のロールのパスワードは**全ノードで同じ**です。すべてのクラウドの `db-api-password` に同じ値を設定します。
 各クラウドの API コンテナは、これを `DB_PASSWORD` とすべての `DB_<NODE>_PASSWORD` に使います
-（`config/shared/apicontainer.ts`。アプリのリポジトリの getting-started）。レプリケーションのパスワードも全ノードで同じです。
+（`src/config/shared/apicontainer.ts`。アプリのリポジトリの getting-started）。レプリケーションのパスワードも全ノードで同じです。
 
 Azure: Container App が Key Vault のシークレットを参照するのは `apiContainerConfig.azureSecretReady` が `true` の
 ときだけです（構築の段階 2 以降）。参照するシークレットがないと Container App は起動できません。段階 1 で deploy し、
@@ -329,7 +329,7 @@ cdktn に渡した値（`CHANGE_ME` と、`.env.<環境名>` の DB の管理者
 
 ### 前提
 
-- 値を入れるクラウドに、作業用の VM があること。`config/commonsettings.ts` の `clouds.<cloud>.features.vms` を有効にして deploy します。Azure の Key Vault にはプライベートエンドポイントからしか接続できないため、Azure の値は Azure の VM（VNet の中）からしか入れられません。作業が終わったら、`vms` を無効に戻してもかまいません。
+- 値を入れるクラウドに、作業用の VM があること。`src/config/commonsettings.ts` の `clouds.<cloud>.features.vms` を有効にして deploy します。Azure の Key Vault にはプライベートエンドポイントからしか接続できないため、Azure の値は Azure の VM（VNet の中）からしか入れられません。作業が終わったら、`vms` を無効に戻してもかまいません。
 - 作業用の VM に、AWS CLI v2、Google Cloud CLI、Azure CLI が入っていること（VM の作成時に `scripts/vm_init.sh` がインストールします）。`aws --version`、`gcloud --version`、`az version` で確認します。
 - 自分のアカウントに、次の権限があること。
   - AWS: シークレットに対する `secretsmanager:PutSecretValue` と `secretsmanager:GetSecretValue`。
@@ -425,7 +425,7 @@ Error 400: The subnetwork resource '.../subnetworks/<vpc>-proxy-subnet' is alrea
 
 Cloud SQL を削除した後に、プライベート サービス アクセス（サービス ネットワーキング）の接続の削除が `Producer services (e.g. CloudSQL, Cloud Memstore, etc.) are still using this connection` で失敗することがあります（[terraform-provider-google#16275](https://github.com/hashicorp/terraform-provider-google/issues/16275)）。
 
-接続は `deletion_policy = "REMOVE_PEERING"`（`config/backend/google/psa.ts` の `deletionPolicy`、google プロバイダー 8）で作ります。API が削除を断ると、destroy が代わりに VPC ピアリングを削除し、ネットワークを削除できるようにします。それでも止まった場合は、手で削除して（Cloud Shell。VPC の名前は `config/backend/google/vpc/vpc.ts`）、`cdktn destroy` をもう一度実行します：
+接続は `deletion_policy = "REMOVE_PEERING"`（`src/config/backend/google/psa.ts` の `deletionPolicy`、google プロバイダー 8）で作ります。API が削除を断ると、destroy が代わりに VPC ピアリングを削除し、ネットワークを削除できるようにします。それでも止まった場合は、手で削除して（Cloud Shell。VPC の名前は `src/config/backend/google/vpc/vpc.ts`）、`cdktn destroy` をもう一度実行します：
 
 ```bash
 VPC=multicloud-gcp-vpc
@@ -464,7 +464,7 @@ unexpected error occured while processing the request"）で失敗すること�
 Error: ECR Repository (<name>) not empty, consider using force_delete: ... RepositoryNotEmptyException
 ```
 
-CI/CD は ECR のリポジトリにイメージを push します。イメージが入っているリポジトリは削除できません。`ecr.forceDelete`（`config/backend/aws/cicd/cicdsettings.ts`、既定は `true`）を指定すると、リポジトリをイメージごと削除します。この設定は `cdktn deploy` の後に有効になります。この設定より前に deploy したリポジトリ（または `false` のもの）は、手で削除してから、もう一度 destroy してください。
+CI/CD は ECR のリポジトリにイメージを push します。イメージが入っているリポジトリは削除できません。`ecr.forceDelete`（`src/config/backend/aws/cicd/cicdsettings.ts`、既定は `true`）を指定すると、リポジトリをイメージごと削除します。この設定は `cdktn deploy` の後に有効になります。この設定より前に deploy したリポジトリ（または `false` のもの）は、手で削除してから、もう一度 destroy してください。
 
 ```bash
 aws ecr delete-repository --repository-name <name> --force --region ap-northeast-1

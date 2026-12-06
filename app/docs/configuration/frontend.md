@@ -2,7 +2,7 @@
 
 [日本語](frontend.ja.md)
 
-Directory: `config/frontend/`. The frontend sites are created by the `frontend` stack (`stacks/FrontendStack.ts`), which depends only on `base`. Conventions (`build`, `key`, `names`, references by name) are in [README.md](README.md). AWS, Google and Azure static sites are implemented.
+Directory: `src/config/frontend/`. The frontend sites are created by the `frontend` stack (`src/stacks/frontend/FrontendStack.ts`), which depends only on `base`. Conventions (`build`, `key`, `names`, references by name) are in [README.md](README.md). AWS, Google and Azure static sites are implemented.
 
 ## Sites (`sites.ts`)
 
@@ -10,12 +10,12 @@ Directory: `config/frontend/`. The frontend sites are created by the `frontend` 
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `build` | Create the site and check it | `boolean` | **Required** | `false`: not checked and not created. `true` creates it only when the cloud is enabled and `clouds.<cloud>.features.frontend` is `true` (`config/commonsettings.ts`); otherwise a warning is printed and the site is skipped |
+| `build` | Create the site and check it | `boolean` | **Required** | `false`: not checked and not created. `true` creates it only when the cloud is enabled and `clouds.<cloud>.features.frontend` is `true` (`src/config/commonsettings.ts`); otherwise a warning is printed and the site is skipped |
 | `name` | Logical name of the site | string | **Required** | |
 | `key` | Terraform address key | string | `name` | Keep it when renaming |
-| `clouds.aws.staticSite` | AWS static site (`config/frontend/aws/staticsites.ts`) that serves the site | name of a built AWS static site | — | Must be `build: true` in `aws/staticsites.ts`, otherwise the synthesis stops |
-| `clouds.google.staticSite` | Google static site (`config/frontend/google/staticsites.ts`) that serves the site | name of a built Google static site | — | Same rules as `clouds.aws.staticSite` |
-| `clouds.azure.staticSite` | Azure static site (`config/frontend/azure/staticsites.ts`) that serves the site | name of a built Azure static site | — | Same rules as `clouds.aws.staticSite` |
+| `clouds.aws.staticSite` | AWS static site (`src/config/frontend/aws/staticsites.ts`) that serves the site | name of a built AWS static site | — | Must be `build: true` in `aws/staticsites.ts`, otherwise the synthesis stops |
+| `clouds.google.staticSite` | Google static site (`src/config/frontend/google/staticsites.ts`) that serves the site | name of a built Google static site | — | Same rules as `clouds.aws.staticSite` |
+| `clouds.azure.staticSite` | Azure static site (`src/config/frontend/azure/staticsites.ts`) that serves the site | name of a built Azure static site | — | Same rules as `clouds.aws.staticSite` |
 | `clouds.aws.weight` | Relative weight of AWS in the public name | integer 0–255 | `1` (`FRONTEND_DEFAULT_WEIGHT`) | Used with `publicName` (per cloud, `clouds.<cloud>.weight`) |
 | `clouds.google.weight`, `clouds.azure.weight` | Same for Google and Azure | integer 0–255 | `1` | Same |
 | `healthCheck.path` | Health check request path | string | `/` (`FRONTEND_DEFAULT_HEALTH_PATH`) | Used with `publicName` (HTTPS check of each cloud's own host name) |
@@ -25,11 +25,11 @@ Directory: `config/frontend/`. The frontend sites are created by the `frontend` 
 | `zone.createZone` | Create the Route 53 public zone of `publicName` (AWS child account) | `true` | — | Must be `true` (an existing zone is not supported yet) |
 | `zone.delegateFromParent` | Add the NS records of that zone to the parent zone | `boolean` | — | Needs `state/<env>/parent-dns.json` (see [../getting-started.md](../getting-started.md)); without it the NS records are registered by hand (a warning is printed) |
 
-A cloud with `enabled: false` in `config/commonsettings.ts` is left out of the weighted records of the public name.
+A cloud with `enabled: false` in `src/config/commonsettings.ts` is left out of the weighted records of the public name.
 
 ### Public name (`publicName`)
 
-Example (`config/frontend/sites.ts`, the dev name per environment):
+Example (`src/config/frontend/sites.ts`, the dev name per environment):
 
 ```ts
 publicName: byEnv({ default: undefined, dev: "feweb.tohonokai.com" }),
@@ -73,7 +73,7 @@ An alias record (AWS) and plain `A` records (Google, Azure) in one weighted set,
 
 ### Certificate expiry and renewal monitoring (`notifications.ts`)
 
-`config/frontend/notifications.ts`: recipients default to `ALERT_EMAILS` (`config/shared/notifications.ts`); set `FRONTEND_ALERT_EMAILS` in `.env.<env>` (comma-separated) to send the frontend alerts elsewhere.
+`src/config/frontend/notifications.ts`: recipients default to `ALERT_EMAILS` (`src/config/shared/notifications.ts`); set `FRONTEND_ALERT_EMAILS` in `.env.<env>` (comma-separated) to send the frontend alerts elsewhere.
 
 | Cloud | What | Threshold setting |
 |---|---|---|
@@ -113,7 +113,7 @@ The table and column names are the ones Microsoft documents for Container Apps w
 | `names.bucket` | S3 bucket name | string | Generated: a prefix of `<PROJECT_NAME>-aws-frontend-bucket-<key>` (at most 37 characters, ending with `-`), and AWS appends a unique suffix | S3 bucket names are globally unique. Set it to use an exact name |
 | `names.distribution` | Name tag of the distribution | string | `<PROJECT_NAME>-aws-frontend-distribution-<key>` | CloudFront has no name; used as the `Name` tag |
 | `names.originAccessControl` | Name of the origin access control | string | `<PROJECT_NAME>-aws-frontend-oac-<key>` | |
-| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`config/shared/aws/common.ts`) | Must lie in a built AWS public zone (`config/publiczones.ts`), otherwise the synthesis stops. Unique among the built sites |
+| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`src/config/shared/aws/common.ts`) | Must lie in a built AWS public zone (`src/config/publiczones.ts`), otherwise the synthesis stops. Unique among the built sites |
 | `certificateConfig.enabled` | Create a certificate for `hostName` | `boolean` | **Required** | `true` needs `clouds.aws.features.dns` (the base stack creates the AWS public zone only then), otherwise the synthesis stops. `false`: the site is served on the CloudFront domain (`xxxx.cloudfront.net`) with the CloudFront default certificate. No alias and no DNS record |
 | `certificateConfig.mode` | How the certificate is obtained | `"AWS_MANAGED"` \| `"IMPORT"` | **Required** | `AWS_MANAGED`: ACM issues it with DNS validation in the zone of `hostName`. `IMPORT`: the files below are uploaded to ACM |
 | `certificateConfig.certificatePath` | `IMPORT`: certificate file | path | — | Read at synthesis |
@@ -138,9 +138,9 @@ Outputs: bucket name, distribution id, distribution domain name (`aws-static-<ke
 | `build` | Create the site and check it | `boolean` | **Required** | |
 | `name` | Logical name, referenced from `sites.ts` | string | **Required** | Unique among the built Google static sites |
 | `key` | Terraform address key | string | `name` | |
-| `names.bucket` | Bucket name | string | `<PROJECT_NAME>-frontend-<key>` (`PROJECT_NAME` of `config/shared/google/common.ts`, i.e. the Google project ID) | Cloud Storage bucket names are global. At most 63 characters and must not contain `google`; the synthesis stops otherwise. Set it when the default is taken |
-| `names.backendBucket` | Name of the backend bucket | string | `<PROJECT_NAME>-google-frontend-backend-bucket-<key>` (`PROJECT_NAME` of `config/naming.ts`) | |
-| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`config/shared/google/common.ts`) | Must lie in a built Google public zone (`config/publiczones.ts`). Unique among the built sites |
+| `names.bucket` | Bucket name | string | `<PROJECT_NAME>-frontend-<key>` (`PROJECT_NAME` of `src/config/shared/google/common.ts`, i.e. the Google project ID) | Cloud Storage bucket names are global. At most 63 characters and must not contain `google`; the synthesis stops otherwise. Set it when the default is taken |
+| `names.backendBucket` | Name of the backend bucket | string | `<PROJECT_NAME>-google-frontend-backend-bucket-<key>` (`PROJECT_NAME` of `src/config/naming.ts`) | |
+| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`src/config/shared/google/common.ts`) | Must lie in a built Google public zone (`src/config/publiczones.ts`). Unique among the built sites |
 | `location` | Bucket location | string, e.g. `ASIA-NORTHEAST1` | **Required** | |
 | `entry` | Load balancer of the site | `{ type: "dedicated", certificateConfig }` \| `{ type: "shared", lbName }` | **Required** | `dedicated`: the site gets its own load balancer, with its certificate for `hostName`. `shared`: `lbName` must be a built entry of `loadbalancers.ts`, otherwise the synthesis stops |
 | `website.mainPageSuffix` | Main page of the bucket | string | `index.html` | |
@@ -157,7 +157,7 @@ The shared load balancers (`loadbalancers.ts`) are listed by `googleFrontendLbCo
 | `build` | Create the load balancer and check it | `boolean` | **Required** | A built load balancer that no built site uses is skipped with a warning (nothing is created for it) |
 | `name` | Logical name, referenced by `entry.lbName` | string | **Required** | |
 | `key` | Terraform address key | string | `name` | |
-| `names.staticIp` / `urlMap` / `httpsProxy` / `httpProxy` / `forwardingRule` / `certificateMap` | Resource names | string | `<PROJECT_NAME>-google-frontend-<type>-<key>` (`PROJECT_NAME` of `config/naming.ts`) | Dedicated sites use the same defaults with their own key |
+| `names.staticIp` / `urlMap` / `httpsProxy` / `httpProxy` / `forwardingRule` / `certificateMap` | Resource names | string | `<PROJECT_NAME>-google-frontend-<type>-<key>` (`PROJECT_NAME` of `src/config/naming.ts`) | Dedicated sites use the same defaults with their own key |
 | `certificateConfig.enabled` | HTTPS on 443 with a certificate for every site host name | `boolean` | **Required** | `true` needs `clouds.google.features.dns`. `false`: HTTP on 80 only, no certificate |
 | `certificateConfig.mode` | `"CERTIFICATE_MANAGER"` \| `"IMPORT"` | **Required** | `CERTIFICATE_MANAGER`: one Google-managed certificate with every site host name. `IMPORT`: one certificate file pair that must cover every site host name |
 | `certificateConfig.certificatePath` / `privateKeyPath` | `IMPORT`: PEM files | path | — | Read at synthesis. Never commit the key |
@@ -185,7 +185,7 @@ Notes:
 
 Several gateways (dedicated sites and shared gateways) share the frontend VNet's gateway subnet (`10.200.0.0/24`, `/24` recommended for v2). Each gateway has its own public IP, identity, certificate, renewal job and listener limits (Basic: 5 listeners and 5 routing rules per gateway). The synthesis stops when two gateways would get the same resource name (for example a dedicated site key equal to a shared gateway key).
 
-Before the first deploy, the **resource group must exist**: it is created by hand, not by cdktn. Its name is `frontendAzureNetworkConfig.resourceGroupName` (default: `RESOURCE_GROUP` of `config/shared/azure/common.ts`). The frontend resources are created in it.
+Before the first deploy, the **resource group must exist**: it is created by hand, not by cdktn. Its name is `frontendAzureNetworkConfig.resourceGroupName` (default: `RESOURCE_GROUP` of `src/config/shared/azure/common.ts`). The frontend resources are created in it.
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -194,7 +194,7 @@ Before the first deploy, the **resource group must exist**: it is created by han
 | `key` | Terraform address key | string | `name` | |
 | `names.storageAccount` | Storage account name | 3-24 lowercase letters and digits | `<PROJECT_NAME>azurefe<key>` | Storage account names are globally unique. A default that is not valid stops the synthesis: set the name |
 | `names.appGateway` | Application Gateway of a dedicated site | string | `<PROJECT_NAME>-azure-fe-appgw-<key>` | |
-| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`config/shared/azure/common.ts`) | Must lie in a built Azure public zone (`config/publiczones.ts`). Unique among the built sites |
+| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`src/config/shared/azure/common.ts`) | Must lie in a built Azure public zone (`src/config/publiczones.ts`). Unique among the built sites |
 | `entry` | Gateway of the site | `{ type: "dedicated", sku, capacity?, certificateConfig }` \| `{ type: "shared", lbName }` | **Required** | `dedicated`: the site gets its own gateway with its certificate for `hostName`. `shared`: `lbName` must be a built entry of `appgateways.ts`, otherwise the synthesis stops |
 | `entry.sku` (dedicated) | Gateway SKU | `"Basic"` \| `"Standard_v2"` | **Required** | See the Basic notes below |
 | `entry.capacity` (dedicated) | Instances | number | `1` | `Basic`: 1 or 2 |
@@ -233,7 +233,7 @@ What the synthesis creates (the frontend VNet, the site's storage and gateway, a
 - VNet `10.200.0.0/16` (`frontendAzureNetworkConfig.vnetAddressSpace`) with the subnet `10.200.0.0/24` for the gateways only. It does not overlap the backend's VNets (`10.0.0.0/16`, `10.1.0.0/16`, `10.2.0.0/16`, `10.100.0.0/16`); the frontend test checks it.
 - Storage account (StorageV2, LRS, TLS 1.2 at least, HTTPS only, no public blob containers) with the static website. The gateway's backend is the account's web endpoint (`primary_web_host`): HTTPS on 443, Host header set to that host name, and the probe uses the same host name.
 - Gateway: static public IP (Standard), HTTPS listener per host name on 443 with the certificate, and an HTTP listener per host name on 80 that redirects to the HTTPS listener (with a certificate), or serves the site (without one). Several sites on one gateway are told apart by Host.
-- `LETS_ENCRYPT` only: a Key Vault `multicloud-fe-kv-001` (`config/frontend/azure/keyvault.ts`, globally unique name, 3-24 characters) with **public network access enabled and RBAC only** (no private endpoint, no private DNS zone). The gateway's user-assigned identity gets "Key Vault Secrets User" on it. A Container Apps environment without a VNet (`frontend-cert-env`) runs the renewal job of each gateway (`constructs/container/azurecertjob.ts`, the backend's script `scripts/azure/cert-renew.sh`): its system identity gets "DNS Zone Contributor" on the Azure public zone and "Key Vault Certificates Officer" on the vault. The deploy starts the job once and waits for it (`scripts/azure-cert-job-wait.sh`), so the certificate exists before the gateway is created. The gateway references the certificate without a version, so renewals are picked up.
+- `LETS_ENCRYPT` only: a Key Vault `multicloud-fe-kv-001` (`src/config/frontend/azure/keyvault.ts`, globally unique name, 3-24 characters) with **public network access enabled and RBAC only** (no private endpoint, no private DNS zone). The gateway's user-assigned identity gets "Key Vault Secrets User" on it. A Container Apps environment without a VNet (`frontend-cert-env`) runs the renewal job of each gateway (`src/constructs/container/azurecertjob.ts`, the backend's script `scripts/azure/cert-renew.sh`): its system identity gets "DNS Zone Contributor" on the Azure public zone and "Key Vault Certificates Officer" on the vault. The deploy starts the job once and waits for it (`scripts/azure-cert-job-wait.sh`), so the certificate exists before the gateway is created. The gateway references the certificate without a version, so renewals are picked up.
 - A record of each host name in the Azure public zone (`features.dns`), pointing to the gateway's public IP.
 
 Outputs: storage account name, web host and gateway public IP (`azure-static-<key>-storage-account-name`, `azure-static-<key>-web-host`, `azure-static-gateway-<gateway key>-ip`).
@@ -248,7 +248,7 @@ Deleting a storage account deletes its content (Azure has no `forceDestroy` sett
 
 ## Example
 
-`feweb` is declared with `build: true` and its certificate enabled in `sites.ts` (public name `feweb.tohonokai.com`; the name is set per environment with `byEnv`), and in `aws/staticsites.ts`, `google/staticsites.ts` and `azure/staticsites.ts`. The three dedicated sites serve it. The examples do not switch anything themselves: each cloud creates its part only when `clouds.<cloud>.enabled` and `features.frontend` are on in `config/commonsettings.ts`. A cloud that is off is skipped with a warning at synthesis.
+`feweb` is declared with `build: true` and its certificate enabled in `sites.ts` (public name `feweb.tohonokai.com`; the name is set per environment with `byEnv`), and in `aws/staticsites.ts`, `google/staticsites.ts` and `azure/staticsites.ts`. The three dedicated sites serve it. The examples do not switch anything themselves: each cloud creates its part only when `clouds.<cloud>.enabled` and `features.frontend` are on in `src/config/commonsettings.ts`. A cloud that is off is skipped with a warning at synthesis.
 
 The shared examples (`google/loadbalancers.ts` `frontend-shared`, `azure/appgateways.ts` `frontend-appgw`) are `build: true`, but no built site uses them yet. Each is skipped with a warning, and nothing is created for it. To use one, add a built site with `entry: { type: "shared", lbName }` that names it.
 
@@ -256,11 +256,11 @@ With the committed settings (AWS and Google disabled, Azure enabled with `featur
 
 ### Prerequisites per cloud
 
-| Cloud | Needs (`config/commonsettings.ts`) | Notes |
+| Cloud | Needs (`src/config/commonsettings.ts`) | Notes |
 |---|---|---|
 | AWS | `clouds.aws.enabled: true`, `features.frontend: true`, `features.dns: true` (the zone of `PUBLIC_DOMAIN` is created only with `dns`) | The public name zone is created in the AWS child account, so AWS credentials are needed even when AWS is otherwise off |
-| Google | `clouds.google.enabled: true`, `features.frontend: true`, `features.dns: true`; the Google project `PROJECT_NAME` (`config/shared/google/common.ts`) | The Google public zone of the host name must be built in `config/publiczones.ts` |
+| Google | `clouds.google.enabled: true`, `features.frontend: true`, `features.dns: true`; the Google project `PROJECT_NAME` (`src/config/shared/google/common.ts`) | The Google public zone of the host name must be built in `src/config/publiczones.ts` |
 | Azure | `clouds.azure.enabled: true`, `features.frontend: true`, `features.dns: true`; Application Gateway Basic SKU; Let's Encrypt for the dedicated certificate | |
 | `feweb.tohonokai.com` (public name) | The parent zone delegation (`state/<env>/parent-dns.json`, or the NS records added by hand) | Without the file a warning is printed. |
 
-Each cloud's host name `feweb.<PUBLIC_DOMAIN>` needs that cloud's public zone, built in `config/publiczones.ts`.
+Each cloud's host name `feweb.<PUBLIC_DOMAIN>` needs that cloud's public zone, built in `src/config/publiczones.ts`.

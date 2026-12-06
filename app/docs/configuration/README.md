@@ -2,17 +2,17 @@
 
 [日本語](README.ja.md)
 
-All settings live in `config/`. Nothing else needs to be edited to change what is deployed.
+All settings live in `src/config/`. Nothing else needs to be edited to change what is deployed.
 
-The settings are grouped by the stack that uses them: `config/backend/` (backend stack), `config/frontend/` (frontend stack), `config/base/` (base stack), `config/shared/<cloud>/` (used by more than one stack) and the global files at the top of `config/`. See [AGENTS.md](../../AGENTS.md) (section 6.1).
+The settings are grouped by the stack that uses them: `src/config/backend/` (backend stack), `src/config/frontend/` (frontend stack), `src/config/base/` (base stack), `src/config/shared/<cloud>/` (used by more than one stack) and the global files at the top of `src/config/`. See [AGENTS.md](../../AGENTS.md) (section 6.1).
 
 | Document | Covers |
 |---|---|
 | [common.md](common.md) | Environments, accounts, feature switches, VPN connections, naming, address plan, credentials and secrets (`.env.<env>`) |
-| [frontend.md](frontend.md) | `config/frontend/` (frontend sites, AWS and Google static sites) |
-| [aws.md](aws.md) | `config/backend/aws/` |
-| [google.md](google.md) | `config/backend/google/` |
-| [azure.md](azure.md) | `config/backend/azure/` |
+| [frontend.md](frontend.md) | `src/config/frontend/` (frontend sites, AWS and Google static sites) |
+| [aws.md](aws.md) | `src/config/backend/aws/` |
+| [google.md](google.md) | `src/config/backend/google/` |
+| [azure.md](azure.md) | `src/config/backend/azure/` |
 
 ## How to read the tables
 
@@ -34,7 +34,7 @@ The settings are grouped by the stack that uses them: `config/backend/` (backend
 | `key` | Optional. Fixes the Terraform address (construct ID) of a resource. Defaults to `name`. To rename a resource without replacing it, set `key` to the **old** name |
 | References by name | Subnets, security groups, IAM roles, log groups, target groups, etc. are referenced by `name` (or `key`). A name that does not exist stops synth with an error |
 | Secrets | Values that must not be committed are read from environment variables (`process.env.X`). They are set in `.env.<env>` |
-| Features | Whether a feature is created at all is decided in `config/commonsettings.ts` (`clouds.<cloud>.features`). The per-feature config files are only read when the feature is on |
+| Features | Whether a feature is created at all is decided in `src/config/commonsettings.ts` (`clouds.<cloud>.features`). The per-feature config files are only read when the feature is on |
 
 ## How names are specified
 

@@ -6,7 +6,7 @@
 #   npm run build-stage -- 2 --azure-db-ip <ip>       ...and record the Azure
 #       database's private IP (a cluster without the private DNS, hostZones
 #       off; kept at stage 3, cleared at stage 1)
-# See config/buildstage.ts and docs/operations.md ("Build an environment").
+# See src/config/buildstage.ts and docs/operations.md ("Build an environment").
 # Takes effect at the next cdktn diff / deploy. Kept in
 # state/<env>/build-stage.json.
 
@@ -83,7 +83,7 @@ if [[ "$stage" != 1 ]]; then
   fi
   # A cluster without the private DNS needs the Azure database's IP
   if [[ -z "$ip" ]] &&
-    grep -qE '^export const hostZones: boolean = false;' "$APP_DIR/config/commonsettings.ts"; then
+    grep -qE '^export const hostZones: boolean = false;' "$APP_DIR/src/config/commonsettings.ts"; then
     echo "Note: hostZones is off. A cluster without the private DNS needs the Azure database's"
     echo "      private IP: npm run build-stage -- $stage --azure-db-ip <ip>"
     echo "      (docs/operations.md, \"A cluster without the private DNS\")"

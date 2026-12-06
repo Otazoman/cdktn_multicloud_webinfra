@@ -2,17 +2,17 @@
 
 [English](README.md)
 
-設定はすべて `config/` にあります。deploy する内容を変えるために、ほかのファイルを編集する必要はありません。
+設定はすべて `src/config/` にあります。deploy する内容を変えるために、ほかのファイルを編集する必要はありません。
 
-設定はそれを使うスタックごとに分かれています: `config/backend/`（バックエンドのスタック）、`config/frontend/`（フロントエンドのスタック）、`config/base/`（base のスタック）、`config/shared/<cloud>/`（複数のスタックが使う）、`config/` 直下の全体の設定ファイル。[AGENTS.md](../../AGENTS.md)（6.1 節）を参照してください。
+設定はそれを使うスタックごとに分かれています: `src/config/backend/`（バックエンドのスタック）、`src/config/frontend/`（フロントエンドのスタック）、`src/config/base/`（base のスタック）、`src/config/shared/<cloud>/`（複数のスタックが使う）、`src/config/` 直下の全体の設定ファイル。[AGENTS.md](../../AGENTS.md)（6.1 節）を参照してください。
 
 | ドキュメント | 対象 |
 |---|---|
 | [common.ja.md](common.ja.md) | 環境、アカウント、機能の切り替え、VPN の接続、命名、アドレスの割り当て、認証情報と秘密の値（`.env.<環境名>`） |
-| [frontend.ja.md](frontend.ja.md) | `config/frontend/`（フロントエンドのサイト、AWS と Google の静的サイト） |
-| [aws.ja.md](aws.ja.md) | `config/backend/aws/` |
-| [google.ja.md](google.ja.md) | `config/backend/google/` |
-| [azure.ja.md](azure.ja.md) | `config/backend/azure/` |
+| [frontend.ja.md](frontend.ja.md) | `src/config/frontend/`（フロントエンドのサイト、AWS と Google の静的サイト） |
+| [aws.ja.md](aws.ja.md) | `src/config/backend/aws/` |
+| [google.ja.md](google.ja.md) | `src/config/backend/google/` |
+| [azure.ja.md](azure.ja.md) | `src/config/backend/azure/` |
 
 ## 表の読み方
 
@@ -34,7 +34,7 @@
 | `key` | 任意。リソースの Terraform のアドレス（construct ID）を固定します。既定は `name`。リソースを作り直さずに名前を変えるときは、`key` に**古い**名前を書きます |
 | 名前での参照 | サブネット、セキュリティグループ、IAM ロール、ロググループ、ターゲットグループなどは、`name`（または `key`）で参照します。存在しない名前があると、synth がエラーで止まります |
 | 秘密の値 | コミットしてはいけない値は、環境変数（`process.env.X`）から読みます。`.env.<環境名>` に書きます |
-| 機能 | 機能をそもそも作るかどうかは、`config/commonsettings.ts`（`clouds.<cloud>.features`）で決めます。機能ごとの設定ファイルは、その機能が有効なときだけ読まれます |
+| 機能 | 機能をそもそも作るかどうかは、`src/config/commonsettings.ts`（`clouds.<cloud>.features`）で決めます。機能ごとの設定ファイルは、その機能が有効なときだけ読まれます |
 
 ## 名前の書き方
 

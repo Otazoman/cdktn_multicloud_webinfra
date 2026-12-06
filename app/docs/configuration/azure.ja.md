@@ -2,7 +2,7 @@
 
 [English](azure.md)
 
-ディレクトリ: `config/backend/azure/`（`azuresettings.ts` がまとめて export）。`common.ts`、`applicationgateway.ts`、`cicd.ts`、`certrenewal.ts` は、複数のスタックが使うため `config/shared/azure/` にあります。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
+ディレクトリ: `src/config/backend/azure/`。`common.ts`、`applicationgateway.ts`、`cicd.ts`、`certrenewal.ts` は、複数のスタックが使うため `src/config/shared/azure/` にあります。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
 
 ## 共通（`common.ts`）
 
@@ -206,7 +206,7 @@ Azure 全体で一意である必要がある名前は `envScopedName()` を使�
 
 ## CI/CD: Azure Pipelines（`cicd.ts`、`azureDevOpsConfig`、機能 `cicd`）
 
-パイプラインは、アプリのリポジトリ（`config/backend/cicd.ts`）の `azure-pipelines.yml` を、Managed DevOps Pool（Microsoft が必要なときに作り、VNet に接続するビルドのエージェント）で実行し、イメージを ACR に push して Container Apps を更新します。手作業（組織、プロジェクト、GitHub の接続、サービスプリンシパルのメンバー登録、リソースプロバイダー、DevOpsInfrastructure のオブジェクト ID）は [getting-started.ja.md](../getting-started.ja.md) にあります。`cdktn get`（`.gen/` の Azure DevOps の provider）が必要です。
+パイプラインは、アプリのリポジトリ（`src/config/backend/cicd.ts`）の `azure-pipelines.yml` を、Managed DevOps Pool（Microsoft が必要なときに作り、VNet に接続するビルドのエージェント）で実行し、イメージを ACR に push して Container Apps を更新します。手作業（組織、プロジェクト、GitHub の接続、サービスプリンシパルのメンバー登録、リソースプロバイダー、DevOpsInfrastructure のオブジェクト ID）は [getting-started.ja.md](../getting-started.ja.md) にあります。`cdktn get`（`.gen/` の Azure DevOps の provider）が必要です。
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -221,7 +221,7 @@ Azure 全体で一意である必要がある名前は `envScopedName()` を使�
 | `pool.standbyAgents` | 待機させておくエージェントの数 | 数値 | `0` | `0`: ジョブの実行中だけ VM があり、課金される |
 | `pool.identityName` | エージェントのユーザー割り当てマネージド ID | 文字列 | `multicloud-devops-pool-identity` | ACR への AcrPush と、デプロイ先の Container Apps への共同作成者が付く。`AZURE_CLIENT_ID` として渡す |
 | `pipeline.build` | パイプライン（とプール）を作る | `boolean` | `true` | |
-| `pipeline.name`、`pipeline.ymlPath` | パイプラインの名前、リポジトリ内のビルドの定義 | 文字列 | `multicloud-api-deploy`、`azure-pipelines.yml` | `cicdTrigger.branches`（`config/backend/cicd.ts`）への push で起動する |
+| `pipeline.name`、`pipeline.ymlPath` | パイプラインの名前、リポジトリ内のビルドの定義 | 文字列 | `multicloud-api-deploy`、`azure-pipelines.yml` | `cicdTrigger.branches`（`src/config/backend/cicd.ts`）への push で起動する |
 | `pipeline.deployTarget.containerAppName` | パイプラインがデプロイする Container Apps | `containerapps.ts` の `name`（`build: true`） | `backend-api-service` | そのイメージは Terraform が無視する。ACR からは専用の ID で取得する |
 | `pipeline.deployTarget.acrName` | レジストリ | `devops_acr_config.ts` の `name` | `mycompanyacr001`（`envScopedName` で作る） | |
 | `pipeline.deployTarget.pullIdentityName` | Container Apps がイメージを取得する ID | 文字列 | `backend-api-service-acr-pull` | AcrPull のみ |
