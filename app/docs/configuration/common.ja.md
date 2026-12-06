@@ -2,7 +2,7 @@
 
 [English](common.md)
 
-ファイル: `config/commonsettings.ts`、`config/environment.ts`、`config/naming.ts`、`config/vpn/addressPlan.ts`、リポジトリ直下の `.env`、`.env.<環境名>`。
+ファイル: `config/commonsettings.ts`、`config/environment.ts`、`config/naming.ts`、`config/backend/vpn/addressPlan.ts`、リポジトリ直下の `.env`、`.env.<環境名>`。
 
 コードでは `commonsettings.ts` の値を直接 import せず、`config/features.ts`（`isCloudEnabled`、`isFeatureEnabled`）と `config/connections.ts`（`vpnConnections`、`isConnected`）を使います。
 
@@ -16,7 +16,7 @@
 | `ENVIRONMENTS` | 環境名の一覧 | 文字列の配列 | `["dev", "stg", "prod"]` | 環境を増やすとき: ここに追加し、`.env.<環境名>` を作り、`default` のない `byEnv` をすべて埋める（型エラーで場所が分かる） |
 | `byEnv({...})` | 環境ごとの値 | すべての環境（`{ dev, stg, prod }`）、または `{ default, <環境名>?: ... }` | — | 設定ファイルの読み込み時に評価される |
 | `envScopedName(base, { hyphen })` | 環境ごとに一意である必要がある名前 | `-` を使えない名前は `hyphen: false` | `hyphen: true` | `dev` は `base` のまま。ほかの環境は `-<環境名>`（または `<環境名>`）が付く。Key Vault、ACR、Azure DB のサーバー、Azure Files のアカウントで使う |
-| state のファイル | Terraform の state | `state/<環境名>/base.tfstate`、`state/<環境名>/backend.tfstate` | — | ローカル、Git の管理外。秘密の値が平文で含まれる |
+| state のファイル | Terraform の state | `state/<環境名>/base.tfstate`、`state/<環境名>/backend.tfstate`、`state/<環境名>/frontend.tfstate` | — | ローカル、Git の管理外。秘密の値が平文で含まれる |
 
 ## アカウント（`accounts`）
 
@@ -26,7 +26,7 @@
 |---|---|---|---|---|
 | `accounts.awsAccountId` | AWS のアカウント ID | 12 桁の文字列 | —（確認しない） | AWS の provider に `allowedAccountIds` として渡す |
 | `accounts.azureSubscriptionId` | Azure のサブスクリプション ID | GUID の文字列 | —（`ARM_SUBSCRIPTION_ID` を使う） | azurerm の provider に `subscriptionId` として渡す |
-| Google Cloud のプロジェクト | 環境のプロジェクト | `config/google/common.ts` の `PROJECT_NAME`（[google.ja.md](google.ja.md) を参照） | Google Cloud を有効にする環境では**必須** | 空だと synth が止まる |
+| Google Cloud のプロジェクト | 環境のプロジェクト | `config/shared/google/common.ts` の `PROJECT_NAME`（[google.ja.md](google.ja.md) を参照） | Google Cloud を有効にする環境では**必須** | 空だと synth が止まる |
 
 例: `byEnv({ default: {}, stg: { awsAccountId: "123456789012", azureSubscriptionId: "..." } })`。
 
@@ -46,7 +46,7 @@
 
 機能は、クラウドとその機能の両方が有効なときに作られます。VPN の接続は、これらの切り替えに影響しません。
 
-### 親ゾーンからの委任（`config/parentdns.ts`）
+### 親ゾーンからの委任（`config/base/parentdns.ts`）
 
 | 項目 | 説明 | 指定できる値 | 既定値 | 備考 |
 |---|---|---|---|---|
@@ -64,7 +64,7 @@
 | `vpnMode` | VPN の方式 | `"singleTunnel"`: 接続ごとにトンネル 1 本、静的ルート（Google Cloud は Classic VPN）。`"haBgp"`: 接続ごとにトンネル 2 本、BGP（HA VPN） | `byEnv`: `dev` `singleTunnel`、`stg` `singleTunnel`、`prod` `haBgp` | [VPN](../networking/vpn.ja.md) を参照 |
 | `hostZones` | プライベート DNS ゾーンと、クラウド間の DNS 転送 | `boolean` | `false` | 無くてもクラスタは動く（費用を抑えるときなど）。その場合データベースには接続先のエンドポイントと、記録した Azure のデータベースのプライベート IP で接続する（下の `topology`） |
 
-### VPN のアドレスの割り当て（`config/vpn/addressPlan.ts`、`haBgp` のみ）
+### VPN のアドレスの割り当て（`config/backend/vpn/addressPlan.ts`、`haBgp` のみ）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@
 
 ASN は、各クラウドの `vpn.ts` に書きます。
 
-## CI/CD（`config/cicd.ts`）
+## CI/CD（`config/backend/cicd.ts`）
 
 すべてのクラウドの CI/CD（機能 `cicd`）で共通です。ビルドの定義は、アプリのリポジトリ（`buildspec.yml`、`cloudbuild.yaml`）にあります。
 
@@ -83,7 +83,7 @@ ASN は、各クラウドの `vpn.ts` に書きます。
 | `appRepository.owner`、`appRepository.name` | アプリの GitHub のリポジトリ | 文字列 | `Otazoman`、`multipleclouds-api-app` | `appRepositoryUrl` はこれから作られる |
 | `cicdTrigger.branches` | push（マージされたプルリクエスト）でビルドを起動するブランチ | ブランチ名そのもの、`byEnv` | dev `["dev"]`、stg `["staging"]`、prod `["prod"]` | クラウドごとに正規表現に変換される |
 
-## API コンテナ（`config/apicontainer.ts`）
+## API コンテナ（`config/shared/apicontainer.ts`）
 
 API コンテナの設定（FEAT-01 §9 #5）。各クラウドの CI/CD のデプロイ先（ECS サービス、Cloud Run サービス、Container App）に、そのクラウドの `dbs` 機能が有効なときに適用します。`topology` が `cluster` ならノードは `dbs` が有効なクラウド、`independent` なら各クラウドが単体のノードです（`PEER_NODES` は空）。各 API には `CLOUD_ID`、`DB_HOST`、`DB_NAME`、`DB_USER`、`DB_SSLMODE`、`PEER_NODES`、`DB_<NODE>_HOST` を平文の変数として、`DB_PASSWORD` とすべての `DB_<NODE>_PASSWORD` を自クラウドのシークレット `db-api-password` から渡します。`DB_HOST` は自クラウドの PostgreSQL の接続先です（Aurora のクラスタのエンドポイント、Cloud SQL のプライベート IP、Azure の FQDN。そのクラウドで作る PostgreSQL はちょうど1つであること）。このため、クラウド単体では VPN もプライベート DNS も不要です。`DB_<NODE>_HOST` は他ノードのプライベート DNS 名です（ECS は `secrets` と実行ロールへの読み取り権限、Cloud Run はシークレットの参照と既定の Compute サービスアカウントへの読み取り権限、Container Apps は Key Vault の参照とユーザー割り当てのマネージド ID への「Key Vault Secrets User」）。
 
@@ -95,7 +95,7 @@ API コンテナの設定（FEAT-01 §9 #5）。各クラウドの CI/CD のデ�
 | `topology` | `cluster`：データベースのあるクラウドで1つのクラスタになる（2つ以上なら `useVpn` とそれらの間の VPN 接続が必要。無ければ合成が失敗する）。`hostZones` があれば API とデータベースはプライベート DNS の名前で接続し、無ければ（費用を抑えるとき）Aurora のクラスタのエンドポイント、Cloud SQL のプライベート IP、構築の段階と一緒に記録した Azure のデータベースのプライベート IP（`npm run build-stage -- 2 --azure-db-ip <IP>`。段階 2 から必須。変わったら記録し直す）で接続し、deploy の最後にアプリの `scripts/cluster-setup.sh` 用の接続先を表示する（出力 `cluster-setup-hosts`）。`independent`：各クラウドが自分のデータで単体で動く | `cluster`、`independent`、`byEnv` | `cluster`。dev は `independent` | 単体のクラウドを後からクラスタにすると、データが残るのは1つのクラウドだけ |
 | `database.privateDnsNames.<cloud>` | 各ノードのデータベースのプライベート DNS 名。他のクラウドの API が使う（`DB_<NODE>_HOST`） | プライベート DNS 名 | `aurora-postgres.aws.inner`、`cloudsql-postgres.google.inner`、`postgres-prod.azure.inner` | クラスタのみ。プライベート DNS のレコードと合わせる |
 | `database.azurePrivateIp` | プライベート DNS の無いクラスタでの Azure のデータベースのプライベート IP | 構築の段階と一緒に記録：`npm run build-stage -- 2 --azure-db-ip <IP>`（`state/<環境名>/build-stage.json`。合成のたびに読む。コンテナの環境変数 `AZURE_DB_PRIVATE_IP` があればそちらが優先） | — | 最初の deploy の後に調べる：`az network private-dns record-set a list -g <リソースグループ> --zone-name privatelink.postgres.database.azure.com --query '[].aRecords[0].ipv4Address' -o tsv` |
-| `passwordSecretKey` | `app_api` のパスワードのシークレット | `config/<cloud>/secrets.ts` のキー | `db-api-password` | すべてのクラウドで同じ値 |
+| `passwordSecretKey` | `app_api` のパスワードのシークレット | `config/backend/<cloud>/secrets.ts` のキー | `db-api-password` | すべてのクラウドで同じ値 |
 | `azureSecretReady` | Container App から Key Vault のシークレットを参照する | 構築の段階 | 段階 2 から有効 | 構築の段階で決まる（`config/buildstage.ts`。Azure の VM からシークレットを設定した後に `npm run build-stage -- 2`。[operations.ja.md](../operations.ja.md) の「環境を構築する」） |
 | `readinessProbe` | `/readyz` を readiness（ALB のターゲットグループ、Cloud Run の startup probe、Container Apps の readiness probe）、`/healthz` を liveness に使う | 構築の段階 | 段階 3 で有効 | 仮のイメージは `/` にしか応答しない。CI/CD が API をデプロイした後に `npm run build-stage -- 3` |
 
@@ -104,7 +104,7 @@ API コンテナの設定（FEAT-01 §9 #5）。各クラウドの CI/CD のデ�
 | `journalPrune.schedules.<cloud>` | クラウドごとの毎日の実行時刻（各クラウドの書式） | cron | AWS `cron(0 3 * * ? *)`、Google `20 3 * * *`（`timeZone`）、Azure `40 18 * * *`（UTC） | クラウドごとに時刻をずらす。削除するのはプライマリだけ |
 | `journalPrune.timeZone` | AWS と Google Cloud のスケジュールのタイムゾーン | IANA の名前 | `Asia/Tokyo` | Container Apps のジョブは UTC |
 | `journalPrune.names.<cloud>` | ジョブの名前 | 文字列 | `<PROJECT_NAME>-<cloud>-journal-prune` | |
-| `replicationMonitoringConfig.job.enabled` | レプリケーションの確認ジョブ（アプリの `node dist/replication-check.js`）と `replication-check-failed` のアラート。データベースのあるすべてのクラウド | 構築の段階 | 段階 3 で有効 | `journalPrune.enabled` と同じ理由。`config/replicationmonitoring.ts` |
+| `replicationMonitoringConfig.job.enabled` | レプリケーションの確認ジョブ（アプリの `node dist/replication-check.js`）と `replication-check-failed` のアラート。データベースのあるすべてのクラウド | 構築の段階 | 段階 3 で有効 | `journalPrune.enabled` と同じ理由。`config/backend/replicationmonitoring.ts` |
 | `replicationMonitoringConfig.schedules.<cloud>` | 確認ジョブの実行間隔（各クラウドの書式） | cron | AWS `cron(0/5 * * * ? *)`、Google `*/5 * * * *`（`timeZone`）、Azure `*/5 * * * *`（UTC） | 5 分ごと |
 | `replicationMonitoringConfig.timeZone` | AWS と Google Cloud のスケジュールのタイムゾーン | IANA の名前 | `Etc/UTC` | Container Apps のジョブは UTC |
 | `replicationMonitoringConfig.thresholds.maxSlotWalBytes` | スロットが保持する WAL。ジョブの `REPLICATION_MAX_SLOT_WAL_BYTES`、Aurora と Azure のデータベースのアラート | バイト | `1073741824`（1 GiB） | 仮の値。最初の構築で実測する |
@@ -120,7 +120,7 @@ ECS サービスはタスク定義の変更を無視します（CI/CD が新し�
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
-| `PROJECT_NAME`（`config/naming.ts`） | 既定の名前の接頭辞 | 文字列 | `multicloud` | 既定の名前: `<PROJECT_NAME>-<cloud>-<リソースの種類>[-<key>]`。リソースの命名規則（文字、長さ）に合わせて調整される。`config/google/common.ts` の Google Cloud の `PROJECT_NAME` とは別物 |
+| `PROJECT_NAME`（`config/naming.ts`） | 既定の名前の接頭辞 | 文字列 | `multicloud` | 既定の名前: `<PROJECT_NAME>-<cloud>-<リソースの種類>[-<key>]`。リソースの命名規則（文字、長さ）に合わせて調整される。`config/shared/google/common.ts` の Google Cloud の `PROJECT_NAME` とは別物 |
 
 ## 認証情報と秘密の値（リポジトリ直下）
 
@@ -134,14 +134,14 @@ ECS サービスはタスク定義の変更を無視します（CI/CD が新し�
 | `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` | AWS の認証情報 | AWS の provider | `accounts.awsAccountId` を設定したときは、そのアカウントと一致すること |
 | `ARM_SUBSCRIPTION_ID`、`ARM_CLIENT_ID`、`ARM_CLIENT_SECRET`、`ARM_TENANT_ID`、`ARM_ENVIRONMENT` | Azure のサービスプリンシパル | azurerm の provider | `ARM_ENVIRONMENT`: `public` など |
 | `GOOGLE_CLOUD_KEYFILE_JSON` | コンテナ内のサービスアカウントキーのファイルのパス | Google の provider | 環境ごとに 1 つのキー |
-| `GOOGLE_CLOUD_PROJECT` | プロジェクト ID | Google の provider | 実際に使うプロジェクトは `config/google/common.ts` の `PROJECT_NAME` |
-| `AWSDB_ROOT_USER`、`AWSDB_ROOT_PASSWORD` | RDS / Aurora のマスターユーザー | `config/aws/aurorards/aurorards.ts` | |
-| `GOOGLEDB_ROOT_USER`、`GOOGLEDB_ROOT_PASSWORD` | Cloud SQL の管理者ユーザー | `config/google/cloudsql/cloudsql.ts` | |
-| `AZUREDB_ROOT_USER`、`AZUREDB_ROOT_PASSWORD` | Azure Database for PostgreSQL の管理者ユーザー | `config/azure/azuredatabase/databases.ts` | |
-| `AZURE_APPGW_SSL_CERT_PASSWORD` | PFX 証明書のパスワード | `config/azure/applicationgateway.ts` | PFX を取り込む HTTPS のパターンのときだけ |
-| `GOOGLE_AZURE_VPN_PRESHARED_KEY` | 事前共有鍵 | `config/vpn/addressPlan.ts` | |
-| `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | サービスプリンシパル DevOpsInfrastructure のオブジェクト ID | `config/azure/cicd.ts` | Azure の CI/CD のみ。秘密の値ではないが、テナントごとの値なので Git に入れない |
-| `ALERT_EMAILS` | アラートの通知先のアドレス（カンマ区切り） | `config/notifications.ts`（各クラウドの通知先 `ops`） | Git に入れない |
-| `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Key Vault のシークレットを設定できるオブジェクト ID（カンマ区切り） | `config/azure/secrets.ts`（`secretsOfficerPrincipalIds`） | 秘密の値ではないが、テナントごとの値なので Git に入れない |
+| `GOOGLE_CLOUD_PROJECT` | プロジェクト ID | Google の provider | 実際に使うプロジェクトは `config/shared/google/common.ts` の `PROJECT_NAME` |
+| `AWSDB_ROOT_USER`、`AWSDB_ROOT_PASSWORD` | RDS / Aurora のマスターユーザー | `config/backend/aws/aurorards/aurorards.ts` | |
+| `GOOGLEDB_ROOT_USER`、`GOOGLEDB_ROOT_PASSWORD` | Cloud SQL の管理者ユーザー | `config/backend/google/cloudsql/cloudsql.ts` | |
+| `AZUREDB_ROOT_USER`、`AZUREDB_ROOT_PASSWORD` | Azure Database for PostgreSQL の管理者ユーザー | `config/backend/azure/azuredatabase/databases.ts` | |
+| `AZURE_APPGW_SSL_CERT_PASSWORD` | PFX 証明書のパスワード | `config/shared/azure/applicationgateway.ts` | PFX を取り込む HTTPS のパターンのときだけ |
+| `GOOGLE_AZURE_VPN_PRESHARED_KEY` | 事前共有鍵 | `config/backend/vpn/addressPlan.ts` | |
+| `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | サービスプリンシパル DevOpsInfrastructure のオブジェクト ID | `config/shared/azure/cicd.ts` | Azure の CI/CD のみ。秘密の値ではないが、テナントごとの値なので Git に入れない |
+| `ALERT_EMAILS` | アラートの通知先のアドレス（カンマ区切り） | `config/shared/notifications.ts`（各クラウドの通知先 `ops`） | Git に入れない |
+| `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Key Vault のシークレットを設定できるオブジェクト ID（カンマ区切り） | `config/backend/azure/secrets.ts`（`secretsOfficerPrincipalIds`） | 秘密の値ではないが、テナントごとの値なので Git に入れない |
 
 引用符: `.env.<環境名>` は Docker Compose が読みます。`$` を含む値は**シングルクォート**で囲みます（囲まないと、ダブルクォートの中でも `$...` が展開されます）。` #` を含む値も引用符で囲みます。

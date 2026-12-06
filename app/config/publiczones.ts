@@ -8,13 +8,13 @@
 //
 // Every load balancer whose dnsConfig.subdomain is used (build: true, with
 // features.dns) needs a build: true zone of the same cloud here; the
-// synthesis stops otherwise (clouds/hostnames.ts).
+// synthesis stops otherwise (shared/hostnames.ts).
 // ---------------------------------------------------------------------------
 
 import type { CloudId } from "./commonsettings";
-import { PUBLIC_DOMAIN as AWS_PUBLIC_DOMAIN } from "./aws/common";
-import { PUBLIC_DOMAIN as AZURE_PUBLIC_DOMAIN } from "./azure/common";
-import { PUBLIC_DOMAIN as GOOGLE_PUBLIC_DOMAIN } from "./google/common";
+import { PUBLIC_DOMAIN as AWS_PUBLIC_DOMAIN } from "./shared/aws/common";
+import { PUBLIC_DOMAIN as AZURE_PUBLIC_DOMAIN } from "./shared/azure/common";
+import { PUBLIC_DOMAIN as GOOGLE_PUBLIC_DOMAIN } from "./shared/google/common";
 
 export interface PublicZoneSettings {
   /** false: the zone is not created */

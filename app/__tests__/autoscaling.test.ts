@@ -2,9 +2,9 @@
  * Autoscaling (FEAT-03 step 6): ECS target tracking (CPU / memory / ALB
  * requests per target), Cloud Run concurrency and Container Apps scale rules.
  */
-import { AwsEcsSettings, awsEcsConfigs } from "../config/aws/ecs";
-import { azureAcaConfigs } from "../config/azure/containerapps";
-import { gcpRunConfigs } from "../config/google/cloudrun";
+import { AwsEcsSettings, awsEcsConfigs } from "../config/backend/aws/ecs";
+import { azureAcaConfigs } from "../config/backend/azure/containerapps";
+import { gcpRunConfigs } from "../config/backend/google/cloudrun";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
 
 const resourcesOf = (synth: any, type: string): any[] =>

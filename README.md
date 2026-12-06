@@ -35,15 +35,15 @@ docker compose -p cdktn-dev exec cdktn-webinfra bash
 
 # inside the container (working directory: /app)
 npm install
-cdktn diff base backend        # review the plan
-cdktn deploy base backend       # create resources
+cdktn diff base backend frontend        # review the plan
+cdktn deploy base backend frontend       # create resources
 ```
 
 Before the first deploy, complete the cloud-side preparation (required APIs,
 IAM permissions, certificates and keys) described in
 [app/docs/getting-started.md](app/docs/getting-started.md).
 
-To delete everything, run `cdktn destroy backend base`. Some services need extra steps or a
+To delete everything, run `cdktn destroy frontend backend base`. Some services need extra steps or a
 second run; see [app/docs/operations.md](app/docs/operations.md).
 
 ## Documentation

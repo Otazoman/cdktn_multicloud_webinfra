@@ -5,15 +5,15 @@
  * googlecloudrun.ts).
  */
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
-import { azureAppGwConfigs } from "../config/azure/applicationgateway";
-import { albConfigs } from "../config/aws/alb";
-import { gcpLbConfigs } from "../config/google/cloudloadbalancing";
+import { azureAppGwConfigs } from "../config/shared/azure/applicationgateway";
+import { albConfigs } from "../config/shared/aws/alb";
+import { gcpLbConfigs } from "../config/shared/google/cloudloadbalancing";
 
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});
 
 // These tests expect the plain HTTP Application Gateway, whatever the dev
-// config builds (config/azure/applicationgateway.ts)
+// config builds (config/shared/azure/applicationgateway.ts)
 // The AWS and Google tests likewise expect their HTTP load balancers
 const appGwBuild = azureAppGwConfigs.map((c) => c.build);
 const albBuild = albConfigs.map((c) => c.build);

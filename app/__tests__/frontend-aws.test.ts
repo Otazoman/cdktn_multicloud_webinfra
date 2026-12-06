@@ -1,6 +1,6 @@
 /**
  * AWS static sites (FEAT-05 PR2): config/frontend/aws/staticsites.ts, built
- * by frontends/aws/staticsites.ts into the frontend stack. The config arrays
+ * by frontend/aws/staticsites.ts into the frontend stack. The config arrays
  * are changed in memory for each test and restored afterwards.
  */
 import * as fs from "fs";
@@ -10,7 +10,7 @@ jest.mock("fs", () => {
   const actual = jest.requireActual("fs");
   return { ...actual, readFileSync: jest.fn((...args: any[]) => (actual.readFileSync as any)(...args)) };
 });
-import { PUBLIC_DOMAIN } from "../config/aws/common";
+import { PUBLIC_DOMAIN } from "../config/shared/aws/common";
 import { clouds } from "../config/commonsettings";
 import {
   AwsStaticSiteSettings,

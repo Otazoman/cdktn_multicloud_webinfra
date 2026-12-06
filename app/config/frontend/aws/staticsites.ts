@@ -19,7 +19,7 @@ export interface AwsStaticSiteSettings {
     distribution?: string;
     originAccessControl?: string;
   };
-  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of config/aws/common.ts) */
+  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of config/shared/aws/common.ts) */
   hostName?: string;
   /** Certificate for hostName (us-east-1, the CloudFront certificate region) */
   certificateConfig: {

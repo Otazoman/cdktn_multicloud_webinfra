@@ -2,7 +2,7 @@
 // Naming
 //
 // Resource names are set in each feature's config file (e.g. VPN names in
-// config/<cloud>/vpn.ts). When a name is omitted there, a default name is
+// config/backend/<cloud>/vpn.ts). When a name is omitted there, a default name is
 // generated as:
 //
 //   <PROJECT_NAME>-<cloud>-<resource type>[-<key>]

@@ -1,9 +1,9 @@
 /**
  * Azure static sites (FEAT-05 PR4): config/frontend/azure/*.ts, built by
- * frontends/azure/staticsites.ts into the frontend stack. The config arrays
+ * frontend/azure/staticsites.ts into the frontend stack. The config arrays
  * are changed in memory for each test and restored afterwards.
  */
-import { PUBLIC_DOMAIN } from "../config/azure/common";
+import { PUBLIC_DOMAIN } from "../config/shared/azure/common";
 import { clouds } from "../config/commonsettings";
 import {
   AzureFrontendAppGwSettings,

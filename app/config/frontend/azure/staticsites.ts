@@ -29,7 +29,7 @@ export interface AzureStaticSiteSettings {
     /** Application Gateway of a dedicated site */
     appGateway?: string;
   };
-  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of config/azure/common.ts) */
+  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of config/shared/azure/common.ts) */
   hostName?: string;
   /**
    * dedicated: the site has its own Application Gateway (sku, capacity and

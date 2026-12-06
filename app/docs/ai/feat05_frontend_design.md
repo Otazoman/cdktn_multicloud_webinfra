@@ -88,11 +88,11 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 
 | 項目 | 今の作り | 根拠（ファイル） |
 |---|---|---|
-| 書き込みの方法 | `state/<env>/parent-dns.json` があるとき、親アカウントの IAM ロールを AssumeRole して、親ゾーンに NS レコードを書く。ファイルがなければ何も作らず、NS は手動で登録する（synth で警告） | `app/config/parentdns.ts`、`app/resources/publicDnsDelegation.ts` |
-| ファイルの中身 | ロールの ARN と親ゾーンの ID（Git 管理外。ARN にアカウント ID が含まれる）。合成のたびに読む | `app/config/parentdns.ts`（`parentDnsFile`、`parentDnsSettings`） |
+| 書き込みの方法 | `state/<env>/parent-dns.json` があるとき、親アカウントの IAM ロールを AssumeRole して、親ゾーンに NS レコードを書く。ファイルがなければ何も作らず、NS は手動で登録する（synth で警告） | `app/config/base/parentdns.ts`、`app/shared/publicDnsDelegation.ts` |
+| ファイルの中身 | ロールの ARN と親ゾーンの ID（Git 管理外。ARN にアカウント ID が含まれる）。合成のたびに読む | `app/config/base/parentdns.ts`（`parentDnsFile`、`parentDnsSettings`） |
 | プロバイダー | alias `parent-dns` の AWS プロバイダーを作る。`assumeRole` でロールを引き受け、`allowedAccountIds` に親アカウントだけを許可する（ほかのアカウントには書けない） | `app/providers/providers.ts`（`awsParentDns`） |
 | 作るレコード | 公開ゾーンごとに NS レコード 1 つ（TTL 60 秒）。`allowOverwrite: true` で、手動で登録していた同じ名前のレコードを上書きする。destroy で消える | `app/constructs/dns/delegation/awsnsdelegation.ts` |
-| 順序 | 証明書の検証を待つ Azure の Let's Encrypt のジョブは、委任のレコードの後に動くように依存を付ける | `app/resources/publicDnsDelegation.ts`（`addTerraformDependency`） |
+| 順序 | 証明書の検証を待つ Azure の Let's Encrypt のジョブは、委任のレコードの後に動くように依存を付ける | `app/shared/publicDnsDelegation.ts`（`addTerraformDependency`） |
 
 ### 5.2 ロールとポリシーの場所（cdktn の外。手で作る）
 
@@ -188,7 +188,7 @@ Route 53（検証: ゾーン feweb.tohonokai.com。親 tohonokai.com から NS �
 | `frontend` | 新規 | フロントエンドだけ・バックエンドだけは、スタックの選び方で |
 
 - state はスタックごと（例: `state/<env>/<stack>.tfstate`）。
-- フロントエンドのオーケストレーター（例: `frontends/<cloud>/`）が constructs を使い回す。設定は `config/frontend/`。
+- フロントエンドのオーケストレーター（例: `frontend/<cloud>/`）が constructs を使い回す。設定は `config/frontend/`。
 - 今の作りから変えること:
   - 公開ゾーンは、今は API の LB の設定から作っている。base で、ゾーンの設定から作る形に変える。
   - スタックのクラス `MultiCloudBackendStack` を組み替える。
@@ -282,7 +282,7 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 
 - 公開の名前が 2 クラウド以上にあるとき、その各クラウドは `certificateConfig.enabled: true` が必要。
 - 参照（`staticSite`・`lbName` など）は、存在して `build: true` のものだけ。
-- ホスト名（各クラウドの名前・公開の名前）は、全体で一意（`clouds/hostnames.ts` と同じ考え方）。
+- ホスト名（各クラウドの名前・公開の名前）は、全体で一意（`shared/hostnames.ts` と同じ考え方）。
 - Azure の Basic SKU: 1 つの入り口のリスナーとルールは、それぞれ 5 件まで（§12 の制限）。
 
 ### 9.4 既定値（2026-12-05 決定）
@@ -393,7 +393,7 @@ Azure の入り口の比較（Japan East・従量課金。Azure Retail Prices AP
 
 - （2026-12-06 に修正。調査時点の記述は古い）スタックは `BaseStack`・`MultiCloudBackendStack`・`FrontendStack` の 3 つ（`stacks/`、`app.ts`）。frontend の state は `state/<env>/frontend.tfstate`（`stacks/FrontendStack.ts`）。
 - スタック id `app` を前提にしている箇所: `scripts/before-destroy.sh:10`、`docs/operations.md:145`、テストの合成ヘルパー `scripts/dev/synthMatrix.ts:95`。
-- 各クラウドの `PUBLIC_DOMAIN` のゾーンは、バックエンドの LB の設定から作っている（`clouds/aws/dns.ts:17-21` など）。親ゾーンへの委任（`resources/publicDnsDelegation.ts`）も同じスタックの中だけを見る。
+- （2026-12-06 に構成を変更。以下は変更後の場所）各クラウドの `PUBLIC_DOMAIN` のゾーンは `base/publicZones/<cloud>.ts` が作り、`backend/clouds/<cloud>/dns.ts` は名前で検索するだけ。親ゾーンへの委任（`shared/publicDnsDelegation.ts`）は base スタックで作る。
 - `buildStage()` は環境ごとに 1 つの値（スタックの区別はない）。
 - 使い回せる部品と、足りないところ:
   - ACM（`constructs/certificates/awsacm.ts`）: ゾーンを名前で探すので、そのまま使える。CloudFront 用は us-east-1 のプロバイダを渡す。
@@ -404,7 +404,7 @@ Azure の入り口の比較（Japan East・従量課金。Azure Retail Prices AP
   - Azure の Application Gateway（`constructs/loadbalancer/azureappgw.ts`）: SKU の型が `Standard_v2 | WAF_v2` だけ。`Basic` を足す。
   - Azure の Key Vault（`constructs/secrets/azurekeyvault.ts:61`）: 公開アクセスなし。プライベートエンドポイントだけで、VNet が必要。
   - Azure の証明書更新ジョブ（`constructs/container/azurecertjob.ts`、`scripts/azure/cert-renew.sh:84`）: lego は Azure DNS（`--dns azuredns`）だけに対応。Route 53 には書けない。
-  - Azure のパイプライン（`config/azure/cicd.ts`、`clouds/azure/cicd.ts`）: 設定も処理も 1 本だけ（§10）。
+  - Azure のパイプライン（`config/shared/azure/cicd.ts`、`backend/clouds/azure/cicd.ts`）: 設定も処理も 1 本だけ（§10）。
 - cdktn 0.25.1 で複数スタックをどう deploy・destroy するか（スタック名の指定、順番）は未確認。
 
 ### 15.2 決めること（設計の見直し）
@@ -480,7 +480,7 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 
 - 設定: `config/frontend/sites.ts` に `publicName`（`byEnv`。dev は `feweb.tohonokai.com`）と `zone`（`createZone`・`delegateFromParent`）。例は `build: false` のままなので、既定の synth は変わらない。通知の宛先は `config/frontend/notifications.ts`（既定は `ALERT_EMAILS`、`FRONTEND_ALERT_EMAILS` で上書き）。
 - 検査（synth 時）: 名前の形式、`createZone` は `true` が必要、クラウドの静的サイトは built、重みは 0〜255 の整数、名前の重複。
-- ゾーンと委任: `resources/frontendPublicName.ts`。子アカウントの `Route53Zone`。委任は `createAwsNsDelegation`（親のプロバイダーは `providers.awsParentDns()`）。`stacks/FrontendStack.ts` から呼ぶ（stacks は resources を import してよい。frontends/ から resources/ を呼ばない）。
+- ゾーンと委任: `frontend/publicName.ts`。子アカウントの `Route53Zone`。委任は `createAwsNsDelegation`（親のプロバイダーは `providers.awsParentDns()`）。`stacks/FrontendStack.ts` から呼ぶ（stacks は自分の層のモジュールと `shared/` を import する。`frontend/` は `backend/` を import しない。`frontend/` が使う公開ゾーンの名前は `shared/publicZoneNames.ts`）。
 - 重み付けレコード: クラウドごとに `A`（AWS はエイリアス）、`set_identifier` はクラウド名、`health_check_id` は Route 53 のヘルスチェック（HTTPS、そのクラウド自身のホスト名）。
 - ACM（`constructs/certificates/awsacm.ts`、追加のみの変更）: 名前ごとに検証レコードを 1 つ作る（添字 0 は今の ID `record-${key}`、以降は `record-${key}-<添字>`）。ACM の検証の順番は synth 時に分からないため、各レコードは添字の検証オプションから値を取る。名前が複数のゾーンにまたがるときは、`Fn.lookup` で「オプションの `domain_name` からゾーン ID を選ぶ」形にする。ワイルドカードと親名は同じ検証レコードになるため、2 件以上のときは `allowOverwrite` を付ける（synth 時には重複を除けない）。引数: `zoneId`、`zoneIdOfName`（既存の `zoneName` は変えない）。
 - CloudFront: `aliases` に公開の名前を追加（`extraAliases`）。
@@ -493,4 +493,4 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
   - Azure の lego が CNAME の先の名前に TXT を書けること（`AZURE_ZONE_NAME` と CNAME の先のゾーンの一致）。
   - Azure のアラート 2 種（コンソールの `[cert-renew]` の失敗行（`returned HTTP` / `ERROR`）と、環境のシステムログの `Error`）が、実際の失敗に一致すること。スクリプトはバックエンドと共用なので変えていない（ERR トラップは、バックエンドの synth も変わるため見送り。承認が要る）。Microsoft のドキュメントには、ジョブ実行の失敗の理由は載っていない（テーブル名と列名は確認済み。docs/configuration/frontend.md）。
   - Google の DNS 認証のレコードを Route 53 に書いたとき、証明書が発行されること。
-- 未実装・残り: Azure の synth テスト（CNAME と App Gateway の名前）は jest にない。`publicName` の既存ゾーン（`createZone: false`）は未対応（§12）。証明書が無効なクラウドに公開の名前があるときの検査は、各クラウドの orchestrator にある（AWS: `frontends/aws/staticsites.ts`、Google: 専用の入り口、Azure: `planGateways`）。`resources/frontendPublicName.ts` の synth 時の検査はクラウドの built と名前の形式だけを見る。
+- 未実装・残り: Azure の synth テスト（CNAME と App Gateway の名前）は jest にない。`publicName` の既存ゾーン（`createZone: false`）は未対応（§12）。証明書が無効なクラウドに公開の名前があるときの検査は、各クラウドの orchestrator にある（AWS: `frontend/aws/staticsites.ts`、Google: 専用の入り口、Azure: `planGateways`）。`frontend/publicName.ts` の synth 時の検査はクラウドの built と名前の形式だけを見る。

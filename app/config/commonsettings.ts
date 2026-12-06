@@ -13,7 +13,7 @@ export type CloudId = "aws" | "google" | "azure";
  * Accounts of the current environment (DEPLOY_ENV). When set, the providers
  * refuse to run against another account, so that the credentials of one
  * environment cannot change another. The Google Cloud project is
- * PROJECT_NAME in config/google/common.ts.
+ * PROJECT_NAME in config/shared/google/common.ts.
  */
 export interface EnvAccounts {
   /** AWS account ID (12 digits) */

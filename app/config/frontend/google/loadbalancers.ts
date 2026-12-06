@@ -4,7 +4,7 @@
 // Storage buckets, config/frontend/google/staticsites.ts) can share with
 // `entry: { type: "shared", lbName }`. Its static IP and URL map host the
 // sites by host name. Global LBs are separate from the backend's regional LBs
-// (config/google/cloudloadbalancing.ts), which are never shared.
+// (config/shared/google/cloudloadbalancing.ts), which are never shared.
 // ---------------------------------------------------------------------------
 
 /**

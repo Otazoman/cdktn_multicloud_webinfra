@@ -2,7 +2,7 @@
 
 [日本語](azure.ja.md)
 
-Directory: `config/azure/` (re-exported by `azuresettings.ts`). Feature switches are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
+Directory: `config/backend/azure/` (re-exported by `azuresettings.ts`). `common.ts`, `applicationgateway.ts`, `cicd.ts` and `certrenewal.ts` are in `config/shared/azure/`, because more than one stack uses them. Feature switches are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
 
 ## Common (`common.ts`)
 
@@ -218,7 +218,7 @@ every new environment uses one.
 
 ## CI/CD: Azure Pipelines (`cicd.ts`, `azureDevOpsConfig`, feature `cicd`)
 
-The pipeline runs `azure-pipelines.yml` of the application repository (`config/cicd.ts`) on a Managed DevOps Pool (build agents created by Microsoft on demand, joined to the VNet), pushes the image to the ACR and updates the Container App. The manual steps (organization, project, GitHub connection, service principal membership, resource providers, DevOpsInfrastructure object ID) are in [getting-started.md](../getting-started.md). Requires `cdktn get` (Azure DevOps provider in `.gen/`).
+The pipeline runs `azure-pipelines.yml` of the application repository (`config/backend/cicd.ts`) on a Managed DevOps Pool (build agents created by Microsoft on demand, joined to the VNet), pushes the image to the ACR and updates the Container App. The manual steps (organization, project, GitHub connection, service principal membership, resource providers, DevOpsInfrastructure object ID) are in [getting-started.md](../getting-started.md). Requires `cdktn get` (Azure DevOps provider in `.gen/`).
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -233,7 +233,7 @@ The pipeline runs `azure-pipelines.yml` of the application repository (`config/c
 | `pool.standbyAgents` | Agents kept ready while idle | number | `0` | `0`: VMs exist (and are billed) only while a job runs |
 | `pool.identityName` | User-assigned identity of the agents | string | `multicloud-devops-pool-identity` | Gets AcrPush on the ACR and Contributor on the target Container App; passed as `AZURE_CLIENT_ID` |
 | `pipeline.build` | Create the pipeline (and the pool) | `boolean` | `true` | |
-| `pipeline.name`, `pipeline.ymlPath` | Pipeline name; build definition in the repository | strings | `multicloud-api-deploy`, `azure-pipelines.yml` | Starts on pushes to `cicdTrigger.branches` (`config/cicd.ts`) |
+| `pipeline.name`, `pipeline.ymlPath` | Pipeline name; build definition in the repository | strings | `multicloud-api-deploy`, `azure-pipelines.yml` | Starts on pushes to `cicdTrigger.branches` (`config/backend/cicd.ts`) |
 | `pipeline.deployTarget.containerAppName` | Container App the pipeline deploys to | `name` in `containerapps.ts` (`build: true`) | `backend-api-service` | Terraform ignores its image; it pulls from the ACR with its own identity |
 | `pipeline.deployTarget.acrName` | Registry | `name` in `devops_acr_config.ts` | `mycompanyacr001` (via `envScopedName`) | |
 | `pipeline.deployTarget.pullIdentityName` | Identity the Container App pulls with | string | `backend-api-service-acr-pull` | AcrPull only |

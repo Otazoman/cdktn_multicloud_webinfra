@@ -4,13 +4,15 @@
 
 設定はすべて `config/` にあります。deploy する内容を変えるために、ほかのファイルを編集する必要はありません。
 
+設定はそれを使うスタックごとに分かれています: `config/backend/`（バックエンドのスタック）、`config/frontend/`（フロントエンドのスタック）、`config/base/`（base のスタック）、`config/shared/<cloud>/`（複数のスタックが使う）、`config/` 直下の全体の設定ファイル。[AGENTS.md](../../AGENTS.md)（6.1 節）を参照してください。
+
 | ドキュメント | 対象 |
 |---|---|
 | [common.ja.md](common.ja.md) | 環境、アカウント、機能の切り替え、VPN の接続、命名、アドレスの割り当て、認証情報と秘密の値（`.env.<環境名>`） |
 | [frontend.ja.md](frontend.ja.md) | `config/frontend/`（フロントエンドのサイト、AWS と Google の静的サイト） |
-| [aws.ja.md](aws.ja.md) | `config/aws/` |
-| [google.ja.md](google.ja.md) | `config/google/` |
-| [azure.ja.md](azure.ja.md) | `config/azure/` |
+| [aws.ja.md](aws.ja.md) | `config/backend/aws/` |
+| [google.ja.md](google.ja.md) | `config/backend/google/` |
+| [azure.ja.md](azure.ja.md) | `config/backend/azure/` |
 
 ## 表の読み方
 

@@ -2,7 +2,7 @@
 
 [English](aws.md)
 
-ディレクトリ: `config/aws/`（`awssettings.ts` がまとめて export）。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
+ディレクトリ: `config/backend/aws/`（`awssettings.ts` がまとめて export）。`common.ts` と `alb.ts` は、複数のスタックが使うため `config/shared/aws/` にあります。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
 
 ## 共通（`common.ts`）
 
@@ -180,7 +180,7 @@
 | `ecr.forceDelete` | destroy のときに、リポジトリをイメージごと削除する | `boolean` | `true` | `false`: リポジトリにイメージがある間は destroy が失敗する（CI/CD がイメージを push する） |
 | `codebuild.computeType`、`image`、`type`、`privilegedMode` | ビルドの環境 | 例: `BUILD_GENERAL1_SMALL`、イメージ、`LINUX_CONTAINER`、`boolean` | **必須** | Docker のビルドには `privilegedMode` が必要 |
 | `codebuild.securityGroupNames`、`subnetNames` | VPC 内の配置 | 名前 | **必須** | |
-| `codebuild.repositoryUrl` | ソースのリポジトリ | URL | `appRepositoryUrl`（`config/cicd.ts`） | |
+| `codebuild.repositoryUrl` | ソースのリポジトリ | URL | `appRepositoryUrl`（`config/backend/cicd.ts`） | |
 | `codebuild.codeConnectionName` | GitHub への CodeConnections の接続の名前（`AVAILABLE` のもの） | 名前、`byEnv` | `multicloud-github` | deploy の前に作って承認する（[getting-started.ja.md](../getting-started.ja.md)）。ARN は plan のときに名前から引く（その名前の接続がなければ plan が失敗する）。設定すると、ソースをその接続で読み、`cicdTrigger.branches` への push で webhook がビルドを起動し、サービスロールにその接続への `codeconnections:*` が付く。空のときは警告が出て、webhook は作られない |
 | `codebuild.environmentVariables` | 平文の変数 | `{ name, value }[]` | — | |
 | `codebuild.serviceRoleName` | IAM ロール | `iam.ts` の名前 | **必須** | |

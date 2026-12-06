@@ -3,11 +3,11 @@
  * sink) and Azure Storage (diagnostic settings), switched by
  * `features.logArchive`.
  */
-import { awsLogArchiveConfig } from "../config/aws/monitoring";
-import { azureLogArchiveConfig } from "../config/azure/azuremonitor";
-import { azureAcaEnvironmentSettings } from "../config/azure/containerapps";
-import { gcpRunConfigs } from "../config/google/cloudrun";
-import { googleLogArchiveConfig } from "../config/google/monitoring";
+import { awsLogArchiveConfig } from "../config/backend/aws/monitoring";
+import { azureLogArchiveConfig } from "../config/backend/azure/azuremonitor";
+import { azureAcaEnvironmentSettings } from "../config/backend/azure/containerapps";
+import { gcpRunConfigs } from "../config/backend/google/cloudrun";
+import { googleLogArchiveConfig } from "../config/backend/google/monitoring";
 import {
   FEATURE_SETS,
   buildDependencyGraph,
@@ -143,7 +143,7 @@ describe("enabled (defaults: firehose, deleteOnDestroy)", () => {
       s.destination.startsWith("storage.googleapis.com/"),
     );
     expect(sink.unique_writer_identity).toBe(true);
-    // Every Cloud Run service that is built (config/google/cloudrun.ts)
+    // Every Cloud Run service that is built (config/backend/google/cloudrun.ts)
     expect(sink.filter).toBe(
       'resource.type="cloud_run_revision" AND (' +
         gcpRunConfigs

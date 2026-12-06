@@ -2,23 +2,23 @@ import { LocalBackend, TerraformStack } from "cdktn";
 import { Construct } from "constructs";
 import * as path from "path";
 import { currentEnv } from "../config/environment";
-import { createAwsStaticSites } from "../frontends/aws/staticsites";
-import { createAzureStaticSites } from "../frontends/azure/staticsites";
-import { createGoogleStaticSites } from "../frontends/google/staticsites";
+import { createAwsStaticSites } from "../frontend/aws/staticsites";
+import { createAzureStaticSites } from "../frontend/azure/staticsites";
+import { createGoogleStaticSites } from "../frontend/google/staticsites";
 import { createProviders } from "../providers/providers";
 import {
   createFrontendAwsCertAlarms,
   createFrontendCertJobAlert,
   createFrontendGoogleSslMonitoring,
   createFrontendLogWorkspace,
-} from "../resources/frontendMonitoring";
+} from "../frontend/monitoring";
 import {
   createFrontendPublicRecords,
   createFrontendPublicZones,
   frontendCloudEndpoints,
   frontendPublicNameSpecs,
   publicNamesByCloud,
-} from "../resources/frontendPublicName";
+} from "../frontend/publicName";
 
 /**
  * FrontendStack

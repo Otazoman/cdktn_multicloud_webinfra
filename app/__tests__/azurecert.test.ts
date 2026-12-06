@@ -3,7 +3,7 @@
  * issues the certificate into the Key Vault (started and waited for during
  * the deploy), and the gateway references it with its own identity.
  */
-import { azureAppGwConfigs } from "../config/azure/applicationgateway";
+import { azureAppGwConfigs } from "../config/shared/azure/applicationgateway";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
 
 const mockParentDns = {
@@ -11,8 +11,8 @@ const mockParentDns = {
     | { roleArn: string; hostedZoneId: string; accountId: string }
     | undefined,
 };
-jest.mock("../config/parentdns", () => ({
-  ...jest.requireActual("../config/parentdns"),
+jest.mock("../config/base/parentdns", () => ({
+  ...jest.requireActual("../config/base/parentdns"),
   parentDnsSettings: () => mockParentDns.current,
 }));
 

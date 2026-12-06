@@ -14,18 +14,22 @@
 | パス | 内容 |
 |---|---|
 | `app.ts` | エントリーポイント |
-| `stacks/` | 公開ゾーンの `BaseStack` と、それ以外の `MultiCloudBackendStack` |
+| `stacks/` | 公開ゾーンの `BaseStack`、それ以外の `MultiCloudBackendStack`、静的サイトの `FrontendStack`。各スタックは下の自分の層のモジュールをつなぐだけ |
+| `base/` | クラウドの公開ゾーン（`publicZoneResources.ts`、`publicZones/<cloud>.ts`）。`BaseStack` が作る |
+| `backend/` | backend スタックのすべて: `clouds/`（下記）、`vpnResources.ts` + `vpn/`（VPN、クラウドのペアごとに 1 モジュール）、`privateZoneResources.ts` + `privatezone/`（プライベート DNS、クラウドごとに 1 モジュール） |
+| `frontend/` | クラウドごとの静的サイト（`<cloud>/staticsites.ts`）、公開の名前（`publicName.ts`）とその監視（`monitoring.ts`）。`FrontendStack` が作る |
+| `shared/` | 複数のスタックで使うもの: ホスト名（`hostnames.ts`）、公開 DNS の委任（`publicDnsDelegation.ts`）、公開ゾーンの名前（`publicZoneNames.ts`）、`PublicZones` の型（`types.ts`） |
 | `providers/` | Terraform の provider の宣言（provider を作る唯一の場所） |
-| `clouds/` | クラウドの登録（`registry.ts`）、共通の型（`types.ts`: クラウドごとの出力と、クラウドをまたぐモジュールに渡す `CloudContext`）、クラウドごとのモジュール（`aws/`、`azure/`、`google/`: 基盤の `index.ts`、機能ごとに 1 ファイル、クラウドの型の `types.ts`） |
-| `config/` | すべての設定（リファレンス: [docs/configuration/](docs/configuration/README.ja.md)）。`commonsettings.ts` は全体の切り替え（`features.ts` / `connections.ts` を通して読む）。`aws/`、`azure/`、`google/` はクラウドごとの設定（リージョンは `common.ts`） |
-| `resources/` | クラウドをまたぐ処理: VPN（`vpnResources.ts` + `vpn/`、クラウドのペアごとに 1 モジュール）とプライベート DNS（`privateZoneResources.ts` + `privatezone/`、クラウドごとに 1 モジュール） |
+| `backend/clouds/` | クラウドの登録（`registry.ts`）、共通の型（`types.ts`: クラウドごとの出力と、クラウドをまたぐモジュールに渡す `CloudContext`）、クラウドごとのモジュール（`aws/`、`azure/`、`google/`: 基盤の `index.ts`、機能ごとに 1 ファイル、公開ゾーンを探す `dns.ts`、クラウドの型の `types.ts`） |
+| `config/` | すべての設定（リファレンス: [docs/configuration/](docs/configuration/README.ja.md)）。`commonsettings.ts` などの直下のファイルは全体の設定（切り替えは `features.ts` / `connections.ts` を通して読む）。`base/`、`shared/`、`backend/`、`frontend/` はスタックごとの設定。`shared/<cloud>/` は複数のスタックで使う設定（リージョンと名前は `common.ts`） |
 | `constructs/` | 種類ごと（ネットワーク、VPN、DB、ストレージ、コンテナなど）のリソース定義 |
 | `utils/` | 共通の補助関数（`addTerraformDependency` など） |
 | `scripts/` | VM の起動スクリプトと開発用のツール（`scripts/dev/`） |
 | `__tests__/` | テスト |
 | `docs/` | ドキュメント（`docs/ai/` は内部の作業メモ） |
 
-データは一方向に流れます: `config` → `clouds` / `resources` → `constructs`。
+データは一方向に流れます: `config` → `base` / `backend` / `frontend` / `shared` → `constructs`。
+`base` と `frontend` は `backend/` を import しません。両方が使うものは `shared/` に置きます。
 
 ## 対応しているサービス
 
@@ -51,9 +55,9 @@
 | `npm install` | 依存パッケージをインストールする |
 | `cdktn get` | `cdktf.json` の provider のコードを `.gen/` に生成する（Azure DevOps）。`npm install` の後と、`cdktf.json` を変えた後に実行する |
 | `cdktn synth` | Terraform の設定を `cdktf.out/` に生成する |
-| `cdktn diff base backend` | 両方のスタックの plan を表示する |
-| `cdktn deploy base backend` | 適用する（`base` を先に。[docs/operations.ja.md](docs/operations.ja.md) の「スタック」を参照） |
-| `cdktn destroy backend base` | すべてのリソースを削除する（[docs/operations.ja.md](docs/operations.ja.md) を参照） |
+| `cdktn diff base backend frontend` | 3 つのスタックの plan を表示する |
+| `cdktn deploy base backend frontend` | 適用する（`base` を先に。[docs/operations.ja.md](docs/operations.ja.md) の「スタック」を参照） |
+| `cdktn destroy frontend backend base` | すべてのリソースを削除する（[docs/operations.ja.md](docs/operations.ja.md) を参照） |
 | `npx tsc --noEmit -p .` | 型チェック |
 | `npx jest __tests__/synth-matrix.test.ts` | 回帰テスト: 環境 × VPN の接続のすべてのパターンを合成し、守るべき条件を確認する |
 
@@ -70,6 +74,6 @@ npx ts-node scripts/dev/synth-matrix.ts compare cdktf.out/before.json cdktf.out/
 
 ## Terraform の state
 
-state は環境ごとにローカルに保存します（`state/<環境名>/base.tfstate` と `state/<環境名>/backend.tfstate`、Git の管理外。古い `terraform.app.tfstate` を移す手順は docs/operations.ja.md を参照）。state には秘密の値が平文で含まれます。バージョン管理に入れず、安全な場所にバックアップしてください。
+state は環境ごとにローカルに保存します（`state/<環境名>/base.tfstate`、`backend.tfstate`、`frontend.tfstate`、Git の管理外。古い `terraform.app.tfstate` を移す手順は docs/operations.ja.md を参照）。state には秘密の値が平文で含まれます。バージョン管理に入れず、安全な場所にバックアップしてください。
 
 同じディレクトリに、環境の設定ファイルが 2 つあります（合成のたびに読む）。`build-stage.json`（`npm run build-stage`、docs/operations.ja.md）と `parent-dns.json`（cdktn が NS レコードを書き込む親ゾーン。docs/getting-started.ja.md の「公開 DNS のサブドメインの委任」）です。

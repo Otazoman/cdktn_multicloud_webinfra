@@ -2,7 +2,7 @@
 
 [日本語](google.ja.md)
 
-Directory: `config/google/` (re-exported by `googlesettings.ts`). Feature switches are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
+Directory: `config/backend/google/` (re-exported by `googlesettings.ts`). `common.ts` and `cloudloadbalancing.ts` are in `config/shared/google/`, because more than one stack uses them. Feature switches are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
 
 ## Common (`common.ts`)
 
@@ -158,11 +158,11 @@ One peering connection with several non-overlapping reserved ranges.
 | `githubTrigger.build` | Create the trigger | `boolean` | — | |
 | `githubTrigger.name`, `key` | Trigger name; address key | string | **Required**; key = `name` | |
 | `githubTrigger.connectionName` | Cloud Build GitHub connection (2nd gen) | name | **Required** | Created and approved with gcloud before the deploy, in the region of `cloudbuildPrivatePool.location` ([getting-started.md](../getting-started.md)) |
-| `githubTrigger.repositoryName`, `remoteUri` | Repository linked to the connection | name; HTTPS URL | `appRepository` (`config/cicd.ts`) | |
+| `githubTrigger.repositoryName`, `remoteUri` | Repository linked to the connection | name; HTTPS URL | `appRepository` (`config/backend/cicd.ts`) | |
 | `githubTrigger.filename` | Build definition in the repository | path | `cloudbuild.yaml` | |
 | `githubTrigger.serviceAccountId` | Service account the build runs as (created) | 6–30 characters | `cloudbuild-deployer` | Gets `logging.logWriter`, `cloudbuild.workerPoolUser` (project), `artifactregistry.writer` (repository) |
 | `githubTrigger.deployTarget.cloudRunServiceName` | Cloud Run service the build deploys to | service `name` in `cloudrun.ts` (`build: true`) | — | Passed as `_SERVICE`; the service account gets `run.developer` on the service and `iam.serviceAccountUser` on the default compute service account. Terraform ignores the service's image. Without it, `cloudbuild.yaml` fails at its deploy step |
-| Trigger branches | Pushes to these branches start the build | `cicdTrigger.branches` in `config/cicd.ts` | dev `dev`, stg `staging`, prod `prod` | `_REGION`, `_AR_REPOSITORY`, `_WORKER_POOL` are always passed |
+| Trigger branches | Pushes to these branches start the build | `cicdTrigger.branches` in `config/backend/cicd.ts` | dev `dev`, stg `staging`, prod `prod` | `_REGION`, `_AR_REPOSITORY`, `_WORKER_POOL` are always passed |
 | `tags` | Labels | map | — | |
 
 ## Logging (`cloudlogging.ts`)

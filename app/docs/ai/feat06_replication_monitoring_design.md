@@ -66,7 +66,7 @@
 
 **作り**
 
-- 削除ジョブと同じ型にする。削除ジョブは、アプリの `src/prune.ts`、cdktn の `app/config/apicontainer.ts` の journalPrune 設定、各クラウドのスケジュール実行で動く。
+- 削除ジョブと同じ型にする。削除ジョブは、アプリの `src/prune.ts`、cdktn の `app/config/shared/apicontainer.ts` の journalPrune 設定、各クラウドのスケジュール実行で動く。
 - 実行するもの: API のイメージ、各クラウドのスケジューラー、5 分ごと。
 - 各クラウドのジョブは、自クラウドの DB だけを見る。
 - 1 クラウドが丸ごと止まっても、他の 2 クラウドからは、そのクラウドのスロットのたまり・受信の途絶として見える。
@@ -118,7 +118,7 @@
 
 ## 5. 閾値の設定
 
-- 閾値と間隔は、cdktn の設定ファイルで定義する。新しく `app/config/replicationmonitoring.ts` を作る（設定はデータだけ。既存の config と同じ）。
+- 閾値と間隔は、cdktn の設定ファイルで定義する。新しく `app/config/backend/replicationmonitoring.ts` を作る（設定はデータだけ。既存の config と同じ）。
 - 共通の値を 1 か所に書き、必要ならクラウドごとに上書きできる。環境ごと（dev・stg・prod）は `byEnv` で変えられる（`app/config/environment.ts`）。
 
 | 項目 | 使う場所 | 初期値（仮） |
@@ -141,7 +141,7 @@
 | 方針 | 案 C（標準のメトリクス ＋ 定期チェックのジョブ）で進める |
 | Azure のストレージ | 自動拡張を有効にする（費用が増える） |
 | 閾値 | 仮の値で始める。最初の構築で実測して見直す |
-| 閾値の定義 | cdktn の設定ファイル（`app/config/replicationmonitoring.ts`）で定義する。ジョブには環境変数で渡す |
+| 閾値の定義 | cdktn の設定ファイル（`app/config/backend/replicationmonitoring.ts`）で定義する。ジョブには環境変数で渡す |
 | 設計書の置き場所 | cdktn（`app/docs/ai/`）に置く |
 
 ## 7. 未確認・構築で確かめること
@@ -166,7 +166,7 @@
 
 **cdktn（`cdktn_multicloud_webinfra`）**
 
-- 閾値の設定ファイル（`app/config/replicationmonitoring.ts`）。
+- 閾値の設定ファイル（`app/config/backend/replicationmonitoring.ts`）。
 - 標準メトリクスのアラーム（3 クラウド）。
 - チェックジョブとスケジュール（3 クラウド）。
 - ログのアラート（`replication-check-failed`）。
@@ -184,11 +184,11 @@
 
 **cdktn（`app/`）**
 
-- `config/replicationmonitoring.ts`: 閾値、ジョブの有効化（段階 3）、スケジュール（5 分ごと）、ジョブ名。環境変数として渡す（`clouds/apicontainer.ts` の `replicationCheckEnvironment`）。
-- §4: 3 クラウドのジョブ（`clouds/aws/container.ts`、`clouds/google/container.ts`、`clouds/azure/container.ts`）。AWS は API のタスク定義を EventBridge Scheduler で、Google は Cloud Scheduler から Cloud Run のジョブを、Azure はスケジュール実行の Container Apps のジョブを起動する。
+- `config/backend/replicationmonitoring.ts`: 閾値、ジョブの有効化（段階 3）、スケジュール（5 分ごと）、ジョブ名。環境変数として渡す（`backend/clouds/apicontainer.ts` の `replicationCheckEnvironment`）。
+- §4: 3 クラウドのジョブ（`backend/clouds/aws/container.ts`、`backend/clouds/google/container.ts`、`backend/clouds/azure/container.ts`）。AWS は API のタスク定義を EventBridge Scheduler で、Google は Cloud Scheduler から Cloud Run のジョブを、Azure はスケジュール実行の Container Apps のジョブを起動する。
 - §4: ログのアラート `replication-check-failed`（3 クラウド、段階 3 から）。
 - §3: 標準メトリクスのアラーム: Azure（`logical_replication_delay_in_bytes` > 1 GiB、`storage_percent` > 80）、AWS（Aurora `TransactionLogsDiskUsage` > 1 GiB）、Google（Cloud SQL `disk/utilization` > 0.8）。
-- §3: Azure のストレージ自動拡張（`config/azure/azuredatabase/databases.ts` の `autoGrowEnabled: true`。既存サーバーの in-place 更新）。
+- §3: Azure のストレージ自動拡張（`config/backend/azure/azuredatabase/databases.ts` の `autoGrowEnabled: true`。既存サーバーの in-place 更新）。
 
 **未実装・残り（逸脱と未確定）**
 
