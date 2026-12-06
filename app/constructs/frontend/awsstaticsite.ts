@@ -28,6 +28,8 @@ export interface AwsStaticSiteParams {
   certificateArn?: string;
   /** Alternate domain name; used only with certificateArn */
   hostName?: string;
+  /** More alternate domain names (the public name); used only with certificateArn */
+  extraAliases?: string[];
   priceClass?: string;
   defaultRootObject?: string;
   /** 403 and 404 answers are served as /index.html with status 200 */
@@ -94,7 +96,10 @@ export function createAwsStaticSite(
     comment: params.distributionName,
     defaultRootObject: params.defaultRootObject ?? DEFAULT_ROOT_OBJECT,
     priceClass: params.priceClass ?? DEFAULT_PRICE_CLASS,
-    aliases: useCertificate && params.hostName ? [params.hostName] : undefined,
+    aliases:
+      useCertificate && params.hostName
+        ? [params.hostName, ...(params.extraAliases ?? [])]
+        : undefined,
     origin: [
       {
         domainName: bucket.bucketRegionalDomainName,

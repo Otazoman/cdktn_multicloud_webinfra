@@ -104,12 +104,19 @@ export function createAzureFrontendNetwork(
 export function createAzureCertEnvironment(
   scope: Construct,
   provider: AzurermProvider,
-  params: { name: string; resourceGroupName: string; location: string }
+  params: {
+    name: string;
+    resourceGroupName: string;
+    location: string;
+    /** Log Analytics workspace of the renewal job's logs (FEAT-05 PR5) */
+    logAnalyticsWorkspaceId?: string;
+  }
 ): ContainerAppEnvironment {
   return new ContainerAppEnvironment(scope, "azure-frontend-cert-env", {
     provider,
     name: params.name,
     location: params.location,
     resourceGroupName: params.resourceGroupName,
+    logAnalyticsWorkspaceId: params.logAnalyticsWorkspaceId,
   });
 }

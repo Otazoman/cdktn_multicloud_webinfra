@@ -16,12 +16,90 @@
 | `clouds.aws.staticSite` | サイトを配信する AWS の静的サイト（`config/frontend/aws/staticsites.ts`） | 作成対象の AWS 静的サイトの名前 | — | `aws/staticsites.ts` で `build: true` でなければ、synth がエラーで止まる |
 | `clouds.google.staticSite` | サイトを配信する Google の静的サイト（`config/frontend/google/staticsites.ts`） | 作成対象の Google 静的サイトの名前 | — | AWS の `clouds.aws.staticSite` と同じ決まり |
 | `clouds.azure.staticSite` | サイトを配信する Azure の静的サイト（`config/frontend/azure/staticsites.ts`） | 作成対象の Azure 静的サイトの名前 | — | AWS の `clouds.aws.staticSite` と同じ決まり |
-| `clouds.aws.weight` | 公開の名前での AWS の重み | 数値 | `1`（`FRONTEND_DEFAULT_WEIGHT`） | まだ使わない（公開の名前：PR5） |
-| `healthCheck.path` | ヘルスチェックのパス | 文字列 | `/`（`FRONTEND_DEFAULT_HEALTH_PATH`） | まだ使わない（PR5） |
-| `healthCheck.requestInterval` | ヘルスチェックの間隔（秒） | 数値 | `30`（`FRONTEND_DEFAULT_REQUEST_INTERVAL`） | まだ使わない（PR5） |
-| `healthCheck.failureThreshold` | 外すまでの失敗回数 | 数値 | `3`（`FRONTEND_DEFAULT_FAILURE_THRESHOLD`） | まだ使わない（PR5） |
+| `clouds.aws.weight` | 公開の名前での AWS の重み | 0〜255 の整数 | `1`（`FRONTEND_DEFAULT_WEIGHT`） | `publicName` と一緒に使う（クラウドごと） |
+| `clouds.google.weight`、`clouds.azure.weight` | Google、Azure も同じ | 0〜255 の整数 | `1` | 同上 |
+| `healthCheck.path` | ヘルスチェックのパス | 文字列 | `/`（`FRONTEND_DEFAULT_HEALTH_PATH`） | `publicName` と一緒に使う（各クラウド自身のホスト名を HTTPS で確認） |
+| `healthCheck.requestInterval` | ヘルスチェックの間隔（秒） | 数値 | `30`（`FRONTEND_DEFAULT_REQUEST_INTERVAL`） | `publicName` と一緒に使う |
+| `healthCheck.failureThreshold` | 外すまでの失敗回数 | 数値 | `3`（`FRONTEND_DEFAULT_FAILURE_THRESHOLD`） | `publicName` と一緒に使う |
+| `publicName` | サイトを有効な全クラウドで提供する 1 つの名前（環境ごと、`byEnv`） | DNS 名 | なし（公開の名前なし） | 各クラウドに証明書が要る（`certificateConfig.enabled: true`）。Google・Azure は専用の入り口のみ。AWS はどの静的サイトでも可 |
+| `zone.createZone` | `publicName` の Route 53 公開ゾーンを作る（AWS の子アカウント） | `true` | なし | `true` が必要（既存のゾーンは未対応） |
+| `zone.delegateFromParent` | そのゾーンの NS レコードを親ゾーンに追加する | 真偽値 | なし | `state/<env>/parent-dns.json` が要る（[../getting-started.ja.md](../getting-started.ja.md)）。ない場合は NS を手で登録する（警告が出る） |
 
-公開の名前（`publicName`）とそのゾーンは、このファイルにはまだありません。公開の名前を追加するとき（FEAT-05 PR5）に追加します。
+`config/commonsettings.ts` で `enabled: false` のクラウドは、公開の名前の重み付けレコードに入りません。
+
+### 公開の名前（`publicName`）
+
+例（`config/frontend/sites.ts`、環境ごとの dev の名前）：
+
+```ts
+publicName: byEnv({ default: undefined, dev: "feweb.tohonokai.com" }),
+zone: { createZone: true, delegateFromParent: true },
+```
+
+`publicName` を持つ built サイトで作るもの：
+
+- **ゾーン**：子の AWS アカウント（フロントエンドのプロバイダー）に、名前の Route 53 公開ホストゾーン。`delegateFromParent` のとき、その NS レコードを親ゾーンに書きます（`ns-delegation-<名前>`、UPSERT）。
+- **証明書**：公開の名前は各クラウドの証明書の SAN になります。ACM（AWS）は新しいゾーンで検証します。Google は DNS 認証のレコードを Route 53 のゾーンに書きます。Azure の Let's Encrypt ジョブは公開の名前を要求し、`_acme-challenge.<公開の名前>` は（Route 53 の）`_acme-challenge-public.<Azure のホスト名>` への CNAME です。lego はこれをたどります（lego v4.35.2 は既定で CNAME に対応）。
+- **重み付けレコード**：名前のゾーンに、クラウドごとの `A` レコードを 1 つずつ。`set_identifier` はクラウド、`weight` と、そのクラウド自身のホスト名に対する Route 53 ヘルスチェック（HTTPS、`healthCheck.*`）。AWS は CloudFront へのエイリアス、Google と Azure はロードバランサー・Application Gateway の IP への `A` レコードです。
+
+**運用者の作業（親アカウント、`delegateFromParent` を使う最初のデプロイの前）**：`parent-dns.json` のロールが新しい名前の NS レコードを変更できるように、ポリシーの Route 53 の条件に名前を足します（既存の名前は残す）。
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "route53:ChangeResourceRecordSets",
+      "Resource": "arn:aws:route53:::hostedzone/<親のホストゾーン ID>",
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
+            "<既存の名前>",
+            "feweb.tohonokai.com"
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+`cdktn deploy` の前に、親アカウントのポリシーを確認してください（デプロイは利用者が行います）。`ForAllValues` の一覧には、ロールが変更する名前をすべて入れます。
+
+### 重み付けレコードの混在（dev で確認）
+
+エイリアスレコード（AWS）と通常の `A` レコード（Google、Azure）を、それぞれヘルスチェック付きで 1 つの重み付けセットに混ぜる構成は未確認です。dev で、Route 53 がエイリアスレコードにヘルスチェックを付けられること、ヘルスチェックが失敗したクラウドが答えから外れることを確認してください（FEAT-05 §12）。
+
+### 証明書の期限と更新の監視（`notifications.ts`）
+
+`config/frontend/notifications.ts`：宛先の既定は `ALERT_EMAILS`（`config/notifications.ts`）。フロントエンドの通知だけ別の宛先にするには `.env.<env>` に `FRONTEND_ALERT_EMAILS`（カンマ区切り）を設定します。
+
+| クラウド | 内容 | 閾値の設定 |
+|---|---|---|
+| AWS | CloudFront の証明書ごとの `DaysToExpiry` アラーム（メトリクスと SNS トピックは us-east-1） | `aws.expiryThresholdDays`（30） |
+| Google | 専用の入り口のサイトのホスト名を `validateSsl` で監視する稼働監視と、SSL 証明書の残り期間のアラート（宛先ごとのメールチャネル） | `google.expiryThresholdDays`（30） |
+| Azure | フロントエンドの Log Analytics ワークスペース（更新ジョブのログ、保持 `azure.logAnalytics.retentionInDays`、既定 30 日）と、更新失敗時のスケジュールされたクエリのアラート（アクショングループ） | `azure.logAnalytics.retentionInDays` |
+
+Azure の更新アラートは、スケジュールされたクエリのルールが 2 つ（同じアクショングループ、15 分の時間枠、一致すれば通知）です。
+
+1. **コンソールの行**（ジョブ自身の失敗）。`scripts/azure/cert-renew.sh` の `[cert-renew]` の行のうち、失敗を報告するもの：`returned HTTP`（Key Vault）または `ERROR`（lego）。テーブルは `ContainerAppConsoleLogs_CL`：
+
+   ```kusto
+   ContainerAppConsoleLogs_CL
+   | where Log_s has "[cert-renew]" and (Log_s has "returned HTTP" or Log_s has "ERROR")
+   ```
+
+   このスクリプトはバックエンドの更新ジョブと共用なので、このアラートのために変更していません。これらの行を出さない失敗は、Container Apps が `Error` のシステムメッセージを書く場合にだけルール 2 で拾えます。
+
+2. **ジョブの環境のシステムエラー**（スクリプトには見えない失敗：イメージの取得、コンテナの起動、リビジョンのエラー）。テーブルは `ContainerAppSystemLogs_CL`。環境名（`EnvironmentName_s`）と、Container Apps が書く `Error` のメッセージで絞り込みます：
+
+   ```kusto
+   ContainerAppSystemLogs_CL
+   | where EnvironmentName_s == "<フロントエンドの証明書用環境の名前>" and Log_s has "Error"
+   ```
+
+テーブル名と列名は、Log Analytics を送り先にした Container Apps で Microsoft が文書化しているもの（`ContainerAppSystemLogs_CL`、`ContainerAppConsoleLogs_CL`、`ContainerAppName_s`、`EnvironmentName_s`、`Log_s`）です。Microsoft のログ監視のページには、ジョブの実行が失敗したときの理由は載っていません。そのためルール 2 は、文書化された `Error` のメッセージに一致させています（ジョブ実行の理由には一致しません）。失敗した実行がどのメッセージを書くかは、dev で更新を失敗させ、ジョブ名で `ContainerAppSystemLogs_CL` を検索して確認してください。
 
 ## AWS の静的サイト（`aws/staticsites.ts`）
 

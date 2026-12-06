@@ -16,12 +16,90 @@ Directory: `config/frontend/`. The frontend sites are created by the `frontend` 
 | `clouds.aws.staticSite` | AWS static site (`config/frontend/aws/staticsites.ts`) that serves the site | name of a built AWS static site | — | Must be `build: true` in `aws/staticsites.ts`, otherwise the synthesis stops |
 | `clouds.google.staticSite` | Google static site (`config/frontend/google/staticsites.ts`) that serves the site | name of a built Google static site | — | Same rules as `clouds.aws.staticSite` |
 | `clouds.azure.staticSite` | Azure static site (`config/frontend/azure/staticsites.ts`) that serves the site | name of a built Azure static site | — | Same rules as `clouds.aws.staticSite` |
-| `clouds.aws.weight` | Relative weight of AWS in the public name | number | `1` (`FRONTEND_DEFAULT_WEIGHT`) | Not used yet (public name: PR5) |
-| `healthCheck.path` | Health check request path | string | `/` (`FRONTEND_DEFAULT_HEALTH_PATH`) | Not used yet (PR5) |
-| `healthCheck.requestInterval` | Seconds between health checks | number | `30` (`FRONTEND_DEFAULT_REQUEST_INTERVAL`) | Not used yet (PR5) |
-| `healthCheck.failureThreshold` | Failures before a cloud is taken out | number | `3` (`FRONTEND_DEFAULT_FAILURE_THRESHOLD`) | Not used yet (PR5) |
+| `clouds.aws.weight` | Relative weight of AWS in the public name | integer 0–255 | `1` (`FRONTEND_DEFAULT_WEIGHT`) | Used with `publicName` (per cloud, `clouds.<cloud>.weight`) |
+| `clouds.google.weight`, `clouds.azure.weight` | Same for Google and Azure | integer 0–255 | `1` | Same |
+| `healthCheck.path` | Health check request path | string | `/` (`FRONTEND_DEFAULT_HEALTH_PATH`) | Used with `publicName` (HTTPS check of each cloud's own host name) |
+| `healthCheck.requestInterval` | Seconds between health checks | number | `30` (`FRONTEND_DEFAULT_REQUEST_INTERVAL`) | Used with `publicName` |
+| `healthCheck.failureThreshold` | Failures before a cloud is taken out | number | `3` (`FRONTEND_DEFAULT_FAILURE_THRESHOLD`) | Used with `publicName` |
+| `publicName` | One name served by every enabled cloud of the site (per environment, `byEnv`) | DNS name | — (no public name) | Each cloud of the site needs a certificate (`certificateConfig.enabled: true`). Dedicated sites only (Google and Azure); AWS works with any static site |
+| `zone.createZone` | Create the Route 53 public zone of `publicName` (AWS child account) | `true` | — | Must be `true` (an existing zone is not supported yet) |
+| `zone.delegateFromParent` | Add the NS records of that zone to the parent zone | `boolean` | — | Needs `state/<env>/parent-dns.json` (see [../getting-started.md](../getting-started.md)); without it the NS records are registered by hand (a warning is printed) |
 
-The public name (`publicName`) and its zone are not part of this file yet: they are added with the public name (FEAT-05 PR5).
+A cloud with `enabled: false` in `config/commonsettings.ts` is left out of the weighted records of the public name.
+
+### Public name (`publicName`)
+
+Example (`config/frontend/sites.ts`, the dev name per environment):
+
+```ts
+publicName: byEnv({ default: undefined, dev: "feweb.tohonokai.com" }),
+zone: { createZone: true, delegateFromParent: true },
+```
+
+What is created for a built site with `publicName`:
+
+- **Zone**: a Route 53 public hosted zone of the name in the child AWS account (the frontend's provider). With `delegateFromParent`, its NS records are written into the parent zone (`ns-delegation-<name>`, UPSERT).
+- **Certificates**: the public name is a SAN of each cloud's certificate. ACM (AWS) validates it in the new zone; Google writes the DNS authorization record to the Route 53 zone; Azure's Let's Encrypt job requests it, and `_acme-challenge.<publicName>` is a CNAME (Route 53) to `_acme-challenge-public.<the Azure host name>`, which lego follows (lego v4.35.2 supports CNAME by default).
+- **Weighted records**: one `A` record per cloud in the zone of the name, with `set_identifier` = cloud, `weight` and a Route 53 health check of that cloud's own host name (HTTPS, `healthCheck.*`). AWS is an alias to CloudFront; Google and Azure are `A` records to the load balancer / Application Gateway IP.
+
+**Operator step (parent account, before the first deploy with `delegateFromParent`)**: the role in `parent-dns.json` must be allowed to change the NS record of the new name. Add the name to the Route 53 condition of the policy (the list keeps the existing names):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "route53:ChangeResourceRecordSets",
+      "Resource": "arn:aws:route53:::hostedzone/<parent hosted zone ID>",
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
+            "<existing names>",
+            "feweb.tohonokai.com"
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+Check the policy in the parent account before `cdktn deploy` (the user runs the deploy). The `ForAllValues` list must contain every name the role changes.
+
+### Mixed weighted records (verify on dev)
+
+An alias record (AWS) and plain `A` records (Google, Azure) in one weighted set, each with a health check: the combination is not verified yet. Check on dev that Route 53 accepts the health check on the alias record and that a cloud whose health check fails leaves the answer (open FEAT-05 §12).
+
+### Certificate expiry and renewal monitoring (`notifications.ts`)
+
+`config/frontend/notifications.ts`: recipients default to `ALERT_EMAILS` (`config/notifications.ts`); set `FRONTEND_ALERT_EMAILS` in `.env.<env>` (comma-separated) to send the frontend alerts elsewhere.
+
+| Cloud | What | Threshold setting |
+|---|---|---|
+| AWS | `DaysToExpiry` alarm per CloudFront certificate (metric and SNS topic in us-east-1) | `aws.expiryThresholdDays` (30) |
+| Google | Uptime check of each dedicated site's host name with `validateSsl`, and an alert on the SSL certificate lifetime (email channel per recipient) | `google.expiryThresholdDays` (30) |
+| Azure | Log Analytics workspace of the frontend (renewal job logs, `azure.logAnalytics.retentionInDays`, 30), and a scheduled query alert on a failed renewal (action group) | `azure.logAnalytics.retentionInDays` |
+
+Azure renewal alerts (two scheduled query rules, same action group, 15-minute window, any match alerts):
+
+1. **Console lines** (the job's own failure). The `[cert-renew]` lines of `scripts/azure/cert-renew.sh` that report a failure: `returned HTTP` (Key Vault) or `ERROR` (lego). Table `ContainerAppConsoleLogs_CL`:
+
+   ```kusto
+   ContainerAppConsoleLogs_CL
+   | where Log_s has "[cert-renew]" and (Log_s has "returned HTTP" or Log_s has "ERROR")
+   ```
+
+   The script is shared with the backend renewal job, so it is not changed for this alert. A failure that prints none of these lines is caught by rule 2 only if Container Apps writes an `Error` system message for it.
+
+2. **System errors of the job's environment** (failures the script never sees: image pull, container start, revision errors). Table `ContainerAppSystemLogs_CL`, filtered by the environment name (`EnvironmentName_s`) and the `Error` messages Container Apps writes:
+
+   ```kusto
+   ContainerAppSystemLogs_CL
+   | where EnvironmentName_s == "<frontend cert environment name>" and Log_s has "Error"
+   ```
+
+The table and column names are the ones Microsoft documents for Container Apps with a Log Analytics destination (`ContainerAppSystemLogs_CL`, `ContainerAppConsoleLogs_CL`; `ContainerAppName_s`, `EnvironmentName_s`, `Log_s`). Microsoft's log-monitoring page does not list a reason for a failed job execution, so rule 2 matches the documented `Error` messages, not a job-execution reason. To check which messages a failed execution writes, run a failing renewal on dev and query `ContainerAppSystemLogs_CL` for the job name.
 
 ## AWS static sites (`aws/staticsites.ts`)
 

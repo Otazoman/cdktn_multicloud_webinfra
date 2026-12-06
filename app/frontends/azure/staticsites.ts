@@ -12,6 +12,7 @@
  */
 import { DataAzurermDnsZone } from "@cdktn/provider-azurerm/lib/data-azurerm-dns-zone";
 import { DnsARecord } from "@cdktn/provider-azurerm/lib/dns-a-record";
+import { Route53Record } from "@cdktn/provider-aws/lib/route53-record";
 import { ContainerAppEnvironment } from "@cdktn/provider-azurerm/lib/container-app-environment";
 import { KeyVault } from "@cdktn/provider-azurerm/lib/key-vault";
 import { TerraformOutput, TerraformResource } from "cdktn";
@@ -131,6 +132,12 @@ interface GatewayPlan {
   label: string;
   configFile: string;
   names: { gateway?: string; publicIp?: string; identity?: string };
+  /**
+   * Public name of a dedicated site: a listener host name and a certificate
+   * name. Its Let's Encrypt challenge is a CNAME to the Azure DNS name
+   * (_acme-challenge-public.<host>) in the Route 53 zone of the public name
+   */
+  publicName?: { name: string; zoneId: string };
   sku: "Basic" | "Standard_v2";
   capacity: number;
   certificate: AzureFrontendCertificateSettings;
@@ -146,18 +153,28 @@ const plannedSiteOf = (site: AzureStaticSiteSettings): PlannedSite => ({
 });
 
 /** The gateways of the built sites (pure: no resources are created) */
-function planGateways(): GatewayPlan[] {
+function planGateways(
+  publicNames: Record<string, { name: string; zoneId: string }> = {}
+): GatewayPlan[] {
   const built = azureStaticSiteConfigs.filter((site) => site.build);
   const plans: GatewayPlan[] = [];
   for (const site of built) {
     if (site.entry.type !== "dedicated") continue;
     const entry = site.entry;
+    const publicName = publicNames[site.name];
+    if (publicName && !entry.certificateConfig.enabled) {
+      throw new Error(
+        `Azure static site "${site.name}" (${CONFIG_FILE}) has a public name, which needs a certificate ` +
+          `(certificateConfig.enabled: true).`
+      );
+    }
     plans.push({
       id: `site-${idOf(site)}`,
       key: keyOf(site),
       label: `Azure static site "${site.name}"`,
       configFile: CONFIG_FILE,
       names: { gateway: site.names?.appGateway },
+      publicName,
       sku: entry.sku,
       capacity: entry.capacity ?? DEFAULT_CAPACITY,
       certificate: entry.certificateConfig,
@@ -166,6 +183,13 @@ function planGateways(): GatewayPlan[] {
   }
   for (const gw of azureFrontendAppGwConfigs.filter((g) => g.build)) {
     const key = gw.key ?? gw.name;
+    const shared = built.filter((s) => s.entry.type === "shared" && s.entry.lbName === gw.name);
+    if (shared.some((s) => publicNames[s.name])) {
+      throw new Error(
+        `Azure frontend Application Gateway "${gw.name}" (${APPGW_CONFIG_FILE}) serves a site with a public name, ` +
+          `which is supported only on a dedicated gateway (entry: { type: "dedicated" } in ${CONFIG_FILE}).`
+      );
+    }
     plans.push({
       id: `gw-${idPart(key)}`,
       key,
@@ -466,7 +490,11 @@ function createLetsEncryptCertificate(
       scriptPath: path.join(process.cwd(), "scripts", "azure", "cert-renew.sh"),
       environment: {
         keyVaultUri: keyVault.vaultUri,
-        domains: plan.sites.map((p) => p.hostName),
+        // The host name first: lego names the files after the first domain
+        domains: [
+          ...plan.sites.map((p) => p.hostName),
+          ...(plan.publicName ? [plan.publicName.name] : []),
+        ],
         acmeServer:
           azureCertRenewalConfig.acmeDirectories[
             cert.acmeServer ?? "production"
@@ -490,6 +518,24 @@ function createLetsEncryptCertificate(
     }
   );
 
+  // Public name: the challenge of its name is a CNAME (Route 53) to the Azure
+  // DNS name that the job writes the TXT record to (lego follows CNAMEs by default)
+  if (plan.publicName) {
+    const challenge = new Route53Record(
+      scope,
+      `azure-static-${plan.id}-acme-challenge-public`,
+      {
+        provider: providers.aws,
+        zoneId: plan.publicName.zoneId,
+        name: `_acme-challenge.${plan.publicName.name}`,
+        type: "CNAME",
+        ttl: DNS_TTL_SECONDS,
+        records: [`_acme-challenge-public.${plan.sites[0].hostName}`],
+      }
+    );
+    addTerraformDependency(job.job, [challenge]);
+  }
+
   return {
     // Without a version: the gateway picks up renewed versions
     sslCertificate: {
@@ -510,12 +556,15 @@ const listenerNames = (siteId: string, kind: "http" | "https") => ({
 /** Creates the built Azure static sites. Only with Azure enabled; the checks run in every case. */
 export function createAzureStaticSites(
   scope: Construct,
-  providers: Providers
-): void {
+  providers: Providers,
+  publicNames: Record<string, { name: string; zoneId: string }> = {},
+  logAnalyticsWorkspaceId?: string
+): AzureSiteEndpoint[] {
   assertAzureStaticSites();
-  if (!isCloudEnabled("azure")) return;
-  const plans = planGateways();
-  if (plans.length === 0) return;
+  const endpoints: AzureSiteEndpoint[] = [];
+  if (!isCloudEnabled("azure")) return endpoints;
+  const plans = planGateways(publicNames);
+  if (plans.length === 0) return endpoints;
 
   const provider = providers.azure;
   const dnsEnabled = isFeatureEnabled("azure", "dns");
@@ -591,6 +640,7 @@ export function createAzureStaticSites(
       ),
       resourceGroupName: net.resourceGroupName,
       location: net.location,
+      logAnalyticsWorkspaceId,
     });
   }
 
@@ -658,7 +708,10 @@ export function createAzureStaticSites(
             protocol: "Https",
             sslCertificateName: sslName,
             defaultBackendName: p.id,
-            hostNames: [p.hostName],
+            hostNames: [
+              p.hostName,
+              ...(plan.publicName ? [plan.publicName.name] : []),
+            ],
           },
           {
             name: `http-${p.id}`,
@@ -674,7 +727,10 @@ export function createAzureStaticSites(
             port: 80,
             protocol: "Http",
             redirectToListener: `https-${p.id}`,
-            hostNames: [p.hostName],
+            hostNames: [
+              p.hostName,
+              ...(plan.publicName ? [plan.publicName.name] : []),
+            ],
           }
         );
       } else {
@@ -746,5 +802,21 @@ export function createAzureStaticSites(
     new TerraformOutput(scope, `azure-static-gateway-${plan.id}-ip`, {
       value: gateway.publicIp.ipAddress,
     });
+    // Weighted record of the public name: the gateway's public IP
+    if (plan.publicName) {
+      endpoints.push({
+        site: plan.sites[0].site.name,
+        hostName: plan.sites[0].hostName,
+        address: gateway.publicIp.ipAddress,
+      });
+    }
   }
+  return endpoints;
+}
+
+/** Endpoint of an Azure static site (its gateway's public IP), for the weighted records of its public name */
+export interface AzureSiteEndpoint {
+  site: string;
+  hostName: string;
+  address: string;
 }

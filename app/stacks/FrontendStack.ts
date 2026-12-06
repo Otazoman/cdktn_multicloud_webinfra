@@ -6,6 +6,19 @@ import { createAwsStaticSites } from "../frontends/aws/staticsites";
 import { createAzureStaticSites } from "../frontends/azure/staticsites";
 import { createGoogleStaticSites } from "../frontends/google/staticsites";
 import { createProviders } from "../providers/providers";
+import {
+  createFrontendAwsCertAlarms,
+  createFrontendCertJobAlert,
+  createFrontendGoogleSslMonitoring,
+  createFrontendLogWorkspace,
+} from "../resources/frontendMonitoring";
+import {
+  createFrontendPublicRecords,
+  createFrontendPublicZones,
+  frontendCloudEndpoints,
+  frontendPublicNameSpecs,
+  publicNamesByCloud,
+} from "../resources/frontendPublicName";
 
 /**
  * FrontendStack
@@ -27,9 +40,37 @@ export class FrontendStack extends TerraformStack {
     // ── Providers (declared only in providers/providers.ts) ────────────────
     const providers = createProviders(this);
 
+    // ── Public names (FEAT-05 PR5): the zone first, the certificates validate in it
+    const publicZones = createFrontendPublicZones(this, providers, frontendPublicNameSpecs());
+    const publicNames = publicNamesByCloud(publicZones);
+
     // ── Static sites per cloud ──────────────────────────────────────────────
-    createAwsStaticSites(this, providers);
-    createGoogleStaticSites(this, providers);
-    createAzureStaticSites(this, providers);
+    // The renewal job's logs go to the frontend workspace (created before the job's environment)
+    const azureLogs = createFrontendLogWorkspace(this, providers);
+    const aws = createAwsStaticSites(this, providers, publicNames.aws);
+    const google = createGoogleStaticSites(this, providers, publicNames.google);
+    const azure = createAzureStaticSites(
+      this,
+      providers,
+      publicNames.azure,
+      azureLogs?.logAnalyticsWorkspace?.id,
+    );
+
+    // ── Weighted records of the public names (after the clouds' endpoints)
+    const endpoints = frontendCloudEndpoints({ aws, google, azure });
+    publicZones.forEach((zone) => createFrontendPublicRecords(this, providers, zone, endpoints));
+
+    // ── Certificate expiry and renewal monitoring (config/frontend/notifications.ts)
+    createFrontendAwsCertAlarms(
+      this,
+      providers,
+      aws.flatMap((e) => (e.certificateArn ? [{ key: e.site, arn: e.certificateArn }] : [])),
+    );
+    createFrontendGoogleSslMonitoring(
+      this,
+      providers,
+      google.filter((e) => e.certificate).map((e) => ({ key: e.site, hostName: e.hostName })),
+    );
+    createFrontendCertJobAlert(this, providers, azureLogs);
   }
 }

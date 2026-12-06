@@ -5,6 +5,8 @@ import { CertificateManagerDnsAuthorization } from "@cdktn/provider-google/lib/c
 import { ComputeManagedSslCertificate } from "@cdktn/provider-google/lib/compute-managed-ssl-certificate";
 import { ComputeRegionSslCertificate } from "@cdktn/provider-google/lib/compute-region-ssl-certificate";
 import { DnsRecordSet } from "@cdktn/provider-google/lib/dns-record-set";
+import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
+import { Route53Record } from "@cdktn/provider-aws/lib/route53-record";
 import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
 import { Construct } from "constructs";
 import * as fs from "fs";
@@ -246,6 +248,14 @@ export interface GlobalCertificateConfig {
   dnsAuthorizationNames?: Record<string, string>;
   /** CERTIFICATE_MANAGER: Cloud DNS zone per domain that receives the CNAME records */
   dnsZones?: Record<string, { name: string; project: string }>;
+  /**
+   * CERTIFICATE_MANAGER: Route 53 zone ID per domain. Its CNAME record is
+   * written to that zone with route53Provider instead of a Cloud DNS zone
+   * (a domain may be in dnsZones or here, not both)
+   */
+  route53Zones?: Record<string, string>;
+  /** Route 53 provider of route53Zones (the zone's account) */
+  route53Provider?: AwsProvider;
 
   /** IMPORT: PEM certificate file (chain included) */
   certificatePath?: string;
@@ -301,10 +311,14 @@ export function createGoogleGlobalCertificate(
       );
     }
     const dnsZone = config.dnsZones?.[domain];
-    if (!dnsZone) {
+    const route53Zone = config.route53Zones?.[domain];
+    if (!dnsZone && !route53Zone) {
       throw new Error(
-        `Global certificate "${config.name}" requires the Cloud DNS zone of ${domain}.`,
+        `Global certificate "${config.name}" requires the DNS zone (dnsZones or route53Zones) of ${domain}.`,
       );
+    }
+    if (route53Zone && !config.route53Provider) {
+      throw new Error(`Global certificate "${config.name}": route53Zones needs route53Provider.`);
     }
     const authorization = new CertificateManagerDnsAuthorization(
       scope,
@@ -321,6 +335,25 @@ export function createGoogleGlobalCertificate(
 
     // CNAME record that Google checks to issue and renew the certificate
     const record = authorization.dnsResourceRecord.get(0);
+    // Route 53 zone (frontend public name) or Cloud DNS zone of the domain
+    if (route53Zone && config.route53Provider) {
+      const recordSet = new Route53Record(
+        scope,
+        `cert-dnsauth-rec-r53-${config.id}-${idPart(domain)}`,
+        {
+          provider: config.route53Provider,
+          zoneId: route53Zone,
+          name: record.name,
+          type: record.type,
+          ttl: 300,
+          records: [record.data],
+        },
+      );
+      return { authorization, recordSet };
+    }
+    if (!dnsZone) {
+      throw new Error(`Global certificate "${config.name}" requires the Cloud DNS zone of ${domain}.`);
+    }
     const recordSet = new DnsRecordSet(
       scope,
       `cert-dnsauth-rec-${config.id}-${idPart(domain)}`,
