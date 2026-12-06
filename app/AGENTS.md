@@ -316,6 +316,7 @@ The current project structure is approximately:
 │   ├── vpn/addressPlan.ts
 │   └── aws | azure | google
 ├── constructs           one directory per resource category
+├── frontends            frontend orchestrators per cloud (aws/), called from stacks/FrontendStack.ts
 ├── providers            providers.ts (the only place providers are created)
 ├── resources            cross-cloud: vpnResources.ts + vpn/, privateZoneResources.ts + privatezone/
 ├── stacks

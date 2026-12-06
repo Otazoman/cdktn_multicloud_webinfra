@@ -7,6 +7,7 @@ All settings live in `config/`. Nothing else needs to be edited to change what i
 | Document | Covers |
 |---|---|
 | [common.md](common.md) | Environments, accounts, feature switches, VPN connections, naming, address plan, credentials and secrets (`.env.<env>`) |
+| [frontend.md](frontend.md) | `config/frontend/` (frontend sites, AWS static sites) |
 | [aws.md](aws.md) | `config/aws/` |
 | [google.md](google.md) | `config/google/` |
 | [azure.md](azure.md) | `config/azure/` |

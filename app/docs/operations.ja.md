@@ -6,7 +6,7 @@ deploy / destroy の手順と既知の問題です。コマンドはすべて、
 
 ## 環境
 
-各コンテナは 1 つの環境（コンテナの起動時に指定した `DEPLOY_ENV`）を扱います。その環境の認証情報（`.env.<環境名>`）、設定（`config/` の `byEnv`）、state（`state/<環境名>/base.tfstate` と `backend.tfstate`。「スタック」を参照）を使います。
+各コンテナは 1 つの環境（コンテナの起動時に指定した `DEPLOY_ENV`）を扱います。その環境の認証情報（`.env.<環境名>`）、設定（`config/` の `byEnv`）、state（`state/<環境名>/base.tfstate`、`backend.tfstate`、`frontend.tfstate`。「スタック」を参照）を使います。
 
 ```bash
 # ホストで
@@ -20,24 +20,32 @@ echo "$DEPLOY_ENV"   # diff / deploy / destroy の前に環境を確認する
 
 ## スタック
 
-アプリのスタックは 2 つです（`app.ts`）。この順に deploy します：
+アプリのスタックは 3 つです（`app.ts`）。
 
 | スタック | 内容 | state |
 |---|---|---|
 | `base` | クラウドの公開ゾーン（`config/publiczones.ts`、features.dns）と、親ゾーンへの NS レコード | `state/<環境名>/base.tfstate` |
 | `backend` | それ以外すべて：ネットワーク、データベース、基盤、ロードバランサー、DNS の A レコード、プライベート DNS | `state/<環境名>/backend.tfstate` |
+| `frontend` | フロントエンドのサイト（`config/frontend/`）：AWS の静的サイト（S3 バケット、CloudFront、証明書、サイトの DNS レコード） | `state/<環境名>/frontend.tfstate` |
 
-backend はゾーンを名前で探すため、`base` を先に deploy し、最後に destroy します。この手順書のコマンドは両方のスタックを指定します：
+backend と frontend はゾーンを名前で探すため、`base` を先に deploy し、最後に destroy します。frontend は backend に依存しません。この手順書のコマンドは 3 つのスタックすべてを指定します：
 
 ```bash
-cdktn diff base backend      # 両方のスタックの plan を確認する
-cdktn deploy base backend
-cdktn destroy backend base   # backend を先に、次に base
+cdktn diff base backend frontend      # 3 つのスタックの plan を確認する
+cdktn deploy base backend frontend
+cdktn destroy frontend backend base   # frontend と backend を先に、次に base
+```
+
+frontend だけを deploy・destroy するには（base だけが必要です）：
+
+```bash
+cdktn deploy base frontend
+cdktn destroy frontend base
 ```
 
 本文の `cdktn deploy`・`cdktn diff`・`cdktn destroy` は、スタック名を付けない場合も上のコマンドを指します。1 つのスタックだけを実行するには `--ignore-missing-stack-dependencies` を付けます。例：`cdktn deploy backend --ignore-missing-stack-dependencies`。
 
-**既存の deploy：** このスタック分割の前に deploy した環境の公開ゾーンは、古い state にあります。`base` へ移す（state の移行）手順は用意しません。そのような環境は、先に前の版で destroy してから、この構成を deploy してください（`cdktn deploy base backend`）。
+**既存の deploy：** このスタック分割の前に deploy した環境の公開ゾーンは、古い state にあります。`base` へ移す（state の移行）手順は用意しません。そのような環境は、先に前の版で destroy してから、この構成を deploy してください（`cdktn deploy base backend frontend`）。
 
 ### 既存の deploy の state を移す
 
@@ -78,12 +86,12 @@ CI/CD が API のイメージに切り替えます。ただ、API のデプロ�
 |---|---|---|
 | 1 | 事前準備（一度だけ）：`.env.<環境名>`（Key Vault 用の自分のオブジェクト ID `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` を含む）、クラウドの権限と API、親ゾーンからの委任（親ゾーンのアカウントの IAM ロールと `state/<環境名>/parent-dns.json`。ファイルがなければ deploy 中に NS レコードを手動で登録） | [getting-started.ja.md](getting-started.ja.md) の「公開 DNS のサブドメインの委任」 |
 | 2 | `npm run build-stage` で段階 1 であることを確認（`npm run before-destroy` が 1 に戻す。そうでなければ `npm run build-stage -- 1`）。destroy の後は、まだ再利用できない名前も変える（下の「destroy の後にもう一度 deploy する」） | cdktn のコンテナ、設定ファイル |
-| 3 | `cdktn diff base backend` の後、`cdktn deploy base backend`（下の「deploy」） | cdktn のコンテナ |
+| 3 | `cdktn diff base backend frontend` の後、`cdktn deploy base backend frontend`（下の「deploy」） | cdktn のコンテナ |
 | 4 | すべてのクラウドにパスワードを入れる：`scripts/secrets-set.sh <cloud>`（アプリのリポジトリ。下の「シークレット」） | AWS と Google Cloud は Cloud Shell か VM、Azure は VM |
-| 5 | `npm run build-stage -- 2` の後、`cdktn deploy base backend`。プライベート DNS の無いクラスタ（`hostZones` が無効）は `npm run build-stage -- 2 --azure-db-ip <IP>`（下記） | cdktn のコンテナ |
+| 5 | `npm run build-stage -- 2` の後、`cdktn deploy base backend frontend`。プライベート DNS の無いクラスタ（`hostZones` が無効）は `npm run build-stage -- 2 --azure-db-ip <IP>`（下記） | cdktn のコンテナ |
 | 6 | データベースのセットアップ（アプリのリポジトリの getting-started）：クラスタはどれか1台の VM で `scripts/cluster-setup.sh <cloud>`、クラウド単体は各クラウドの VM で `scripts/node-setup.sh <cloud>`。プライベート DNS が無いときは、deploy が表示した 1 行（出力 `cluster-setup-hosts`）をコマンドの前に付ける | VM |
 | 7 | API のデプロイ：インフラを構築した直後はマージする新しいコミットがなく、レジストリも空なので、各クラウドのパイプラインを 1 回実行する（アプリのリポジトリの getting-started の「デプロイ」）。パイプライン：`api-service-cicd`（`config/aws/cicd/cicdsettings.ts`）、`github-push-trigger`（`config/google/cicdsettings.ts`）、`multicloud-api-deploy`（`config/azure/cicd.ts`）。ビルドの結果はメールで届く（Azure DevOps は実行した人に、AWS と Google Cloud は `ALERT_EMAILS` に。下の「アラート」） | Cloud Shell、Azure DevOps |
-| 8 | `npm run build-stage -- 3` の後、`cdktn deploy base backend`：ロードバランサーとコンテナ基盤が `/readyz`・`/healthz` を使い、変更履歴の削除ジョブが作られる。deploy のたびに、各ロードバランサーの API のヘルスチェック用の URL が表示される（出力 `api-health-urls`。`cdktn output` でも表示できる） | cdktn のコンテナ |
+| 8 | `npm run build-stage -- 3` の後、`cdktn deploy base backend frontend`：ロードバランサーとコンテナ基盤が `/readyz`・`/healthz` を使い、変更履歴の削除ジョブが作られる。deploy のたびに、各ロードバランサーの API のヘルスチェック用の URL が表示される（出力 `api-health-urls`。`cdktn output` でも表示できる） | cdktn のコンテナ |
 
 構築の後の API のリリースでは `cdktn deploy` は不要です（環境のブランチへのマージだけ）。段階は 3 のままです。
 
@@ -101,7 +109,7 @@ az network private-dns record-set a list -g rg_multicloud \
   --query '[].aRecords[0].ipv4Address' -o tsv
 # 手順 5、cdktn のコンテナで（段階 3 でも引き継がれる）
 npm run build-stage -- 2 --azure-db-ip <IP>
-cdktn deploy base backend
+cdktn deploy base backend frontend
 ```
 
 deploy の最後に、DB のスクリプト用の接続先が表示されます（出力 `cluster-setup-hosts`。例：`NODE_AWS_HOST=... NODE_GOOGLE_HOST=...
@@ -115,15 +123,15 @@ API のログに接続のエラーが出ます）は、新しい IP を記録し
 ## deploy
 
 ```bash
-cdktn diff base backend     # 必ず先に plan を確認する
-cdktn deploy base backend
+cdktn diff base backend frontend     # 必ず先に plan を確認する
+cdktn deploy base backend frontend
 ```
 
 ## destroy
 
 ```bash
 npm run before-destroy   # 親と一緒に削除されるものを state から外す
-cdktn destroy backend base
+cdktn destroy frontend backend base
 ```
 
 `before-destroy`（`scripts/before-destroy.sh`）は、Azure の PostgreSQL のサーバーのパラメータを Terraform の state から外します。パラメータの destroy はサーバーの値を戻す操作で、データベースに論理レプリケーションのスロットがあると失敗します（下の「Azure — PostgreSQL: サーバーのパラメータを戻せない」）。パラメータはサーバーと一緒に削除されます。クラウドには何も変更しません。
@@ -436,7 +444,7 @@ CI/CD は ECR のリポジトリにイメージを push します。イメージ
 
 ```bash
 aws ecr delete-repository --repository-name <name> --force --region ap-northeast-1
-cdktn destroy backend base
+cdktn destroy frontend backend base
 ```
 
 ### AWS — Aurora / RDS: CloudWatch のロググループが残る
