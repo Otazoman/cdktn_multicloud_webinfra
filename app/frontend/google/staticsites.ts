@@ -30,6 +30,7 @@ import {
 } from "../../config/frontend/google/staticsites";
 import { frontendSiteConfigs } from "../../config/frontend/sites";
 import { isCloudEnabled, isFeatureEnabled } from "../../config/features";
+import { enabledBuiltSites } from "../enabledSites";
 import { createGoogleCertificateMap, createGoogleGlobalCertificate } from "../../constructs/certificates/googlemanagedssl";
 import {
   createGoogleStaticLb,
@@ -142,9 +143,9 @@ function assertGoogleStaticSites(): void {
 
   for (const lb of builtLbs) {
     if (!usedLbs.has(lb.name)) {
-      throw new Error(
-        `Google frontend load balancer "${lb.name}" (${LB_CONFIG_FILE}) is built but no built static ` +
-          `site uses it (entry: { type: "shared", lbName } in ${CONFIG_FILE}). Build a site for it or set build: false.`,
+      console.warn(
+        `⚠️  Warning: Google frontend load balancer "${lb.name}" (${LB_CONFIG_FILE}) is built but no built static ` +
+          `site uses it (entry: { type: "shared", lbName } in ${CONFIG_FILE}). It is not created.`,
       );
     }
   }
@@ -264,8 +265,8 @@ export function createGoogleStaticSites(
 ): GoogleSiteEndpoint[] {
   assertGoogleStaticSites();
   const endpoints: GoogleSiteEndpoint[] = [];
+  const built = enabledBuiltSites("google", CONFIG_FILE, googleStaticSiteConfigs);
   if (!isCloudEnabled("google")) return endpoints;
-  const built = googleStaticSiteConfigs.filter((site) => site.build);
   if (built.length === 0) return endpoints;
 
   const provider = providers.google;
@@ -385,6 +386,8 @@ export function createGoogleStaticSites(
       .filter((s) => s.entry.type === "shared" && s.entry.lbName === lbSettings.name)
       .map(plannedOf)
       .sort((a, b) => a.site.name.localeCompare(b.site.name));
+    // No built site uses it: nothing is created (warned at validation)
+    if (sites.length === 0) continue;
     const certificate = lbSettings.certificateConfig;
     if (certificate.enabled && !dnsEnabled) {
       throw new Error(

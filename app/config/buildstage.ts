@@ -14,42 +14,12 @@
 // The file also keeps the Azure database's private IP for a cluster without
 // the private DNS (npm run build-stage -- 2 --azure-db-ip <ip>): read at
 // every synthesis, unlike .env.<env>, which the container reads at start.
+//
+// The file is read by loaders/buildstage.ts when a stage is needed; this file
+// holds the values only.
 // ---------------------------------------------------------------------------
-
-import * as fs from "fs";
-import * as path from "path";
-import { currentEnv } from "./environment";
 
 export type BuildStage = 1 | 2 | 3;
 
-/** state/<env>/build-stage.json (next to the Terraform state) */
-export const buildStageFile = (): string =>
-  path.join(process.cwd(), "state", currentEnv(), "build-stage.json");
-
-const readFile = (): { stage?: unknown; azureDbPrivateIp?: unknown } | undefined => {
-  const file = buildStageFile();
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined;
-};
-
-const parseStage = (value: unknown, source: string): BuildStage => {
-  const stage = Number(value);
-  if (stage !== 1 && stage !== 2 && stage !== 3) {
-    throw new Error(`Build stage must be 1, 2 or 3 (${source}: ${JSON.stringify(value)})`);
-  }
-  return stage;
-};
-
-/** The build stage of the current environment (DEPLOY_ENV) */
-export function buildStage(): BuildStage {
-  if (process.env.BUILD_STAGE) {
-    return parseStage(process.env.BUILD_STAGE, "BUILD_STAGE");
-  }
-  const content = readFile();
-  return content ? parseStage(content.stage, buildStageFile()) : 1;
-}
-
-/** The Azure database's private IP recorded with the stage, if any */
-export function recordedAzureDbPrivateIp(): string | undefined {
-  const value = readFile()?.azureDbPrivateIp;
-  return typeof value === "string" && value !== "" ? value : undefined;
-}
+/** File name of the build stage, in state/<env>/ (loaders/buildstage.ts) */
+export const BUILD_STAGE_FILE_NAME = "build-stage.json";

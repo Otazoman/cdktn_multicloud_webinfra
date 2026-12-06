@@ -6,12 +6,13 @@ import * as fs from "fs";
 
 import {
   albConfigs,
-  awsCicdConfigs,
   awsEcsClusterSettings,
   awsEcsConfigs,
 } from "../../../config/backend/aws/awssettings";
-import { apiContainerConfig } from "../../../config/shared/apicontainer";
+import { apiContainerConfig, awsCicdConfigs, replicationMonitoringConfig } from "../../../config/backend/crosscloud";
+import { buildStage } from "../../../loaders/buildstage";
 import {
+  API_READINESS_PATH,
   apiContainerSettings,
   apiLocalDbHost,
   JOURNAL_PRUNE_COMMAND,
@@ -19,7 +20,6 @@ import {
   REPLICATION_CHECK_COMMAND,
   replicationCheckEnvironment,
 } from "../apicontainer";
-import { replicationMonitoringConfig } from "../../../config/backend/replicationmonitoring";
 import { isFeatureEnabled } from "../../../config/features";
 import { createAwsCertificate } from "../../../constructs/certificates/awsacm";
 import {
@@ -127,6 +127,13 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
           awsProvider,
           {
             ...config,
+            // The API target groups check /readyz from build stage 3 (config/shared/aws/alb.ts)
+            targetGroups: config.targetGroups.map((tg) => ({
+              ...tg,
+              healthCheckPath: apiContainerConfig.readinessProbe(buildStage())
+                ? API_READINESS_PATH
+                : tg.healthCheckPath,
+            })),
             listenerConfig: {
               ...config.listenerConfig,
               certificateArn,
@@ -371,7 +378,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
           // Journal pruning job (config/shared/apicontainer.ts journalPrune): runs
           // the latest revision of the API's task definition, which CI/CD
           // registers with each deployed image, with the command overridden.
-          if (api && apiContainerConfig.journalPrune.enabled) {
+          if (api && apiContainerConfig.journalPrune.enabled(buildStage())) {
             const prune = apiContainerConfig.journalPrune;
             const jobName = resourceName(prune.names.aws, "aws", "journal-prune");
             const schedulerRole = new IamRole(scope, `journal-prune-scheduler-role-${idPart(config.name)}`, {
@@ -457,7 +464,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
           // Replication check job (config/backend/replicationmonitoring.ts): the same
           // task definition as the journal pruning job, with its own command
           // and schedule.
-          if (api && replicationMonitoringConfig.job.enabled) {
+          if (api && replicationMonitoringConfig.job.enabled(buildStage())) {
             const check = replicationMonitoringConfig.job;
             const jobName = resourceName(check.names.aws, "aws", "replication-check");
             const schedulerRole = new IamRole(scope, `replication-check-scheduler-role-${idPart(config.name)}`, {

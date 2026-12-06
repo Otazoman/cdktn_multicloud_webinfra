@@ -56,8 +56,9 @@ export interface GoogleFrontendLbSettings {
 
 export const googleFrontendLbConfigs: GoogleFrontendLbSettings[] = [
   {
-    // Example only: not built. Sites use it with entry: { type: "shared", lbName: "frontend-shared" }
-    build: false,
+    // Example: built, but no built site uses it (entry: { type: "shared", lbName:
+    // "frontend-shared" }), so nothing is created and a warning is printed.
+    build: true,
     name: "frontend-shared",
     names: {},
     certificateConfig: {

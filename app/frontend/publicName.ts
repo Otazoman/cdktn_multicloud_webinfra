@@ -24,7 +24,9 @@ import {
   FrontendSiteSettings,
   frontendSiteConfigs,
 } from "../config/frontend/sites";
-import { PARENT_NS_TTL, parentDnsFile, parentDnsSettings } from "../config/base/parentdns";
+import { isFeatureEnabled } from "../config/features";
+import { PARENT_NS_TTL } from "../config/base/parentdns";
+import { parentDnsFile, parentDnsSettings } from "../loaders/parentdns";
 import { createAwsRoute53HealthCheck } from "../constructs/observability/awshealthcheck";
 import { createAwsNsDelegation } from "../constructs/dns/delegation/awsnsdelegation";
 import { Providers } from "../providers/providers";
@@ -96,9 +98,21 @@ export function frontendPublicNameSpecs(): FrontendPublicNameSpec[] {
           `(FEAT-05 §12).`,
       );
     }
+    if (!CLOUDS.some((cloud) => site.clouds[cloud])) {
+      throw new Error(`${label}: publicName needs at least one cloud in clouds.`);
+    }
     const clouds = CLOUDS.flatMap((cloud) => {
       const part = site.clouds[cloud];
       if (!part) return [];
+      // A cloud that is disabled, or whose frontend feature is off, serves no
+      // part of the name: a warning, not an error (config/commonsettings.ts)
+      if (!isFeatureEnabled(cloud, "frontend")) {
+        console.warn(
+          `⚠️  Warning: ${label}: clouds.${cloud} is off or its features.frontend is off ` +
+            `(config/commonsettings.ts), so publicName "${name}" is not served by ${cloud}.`,
+        );
+        return [];
+      }
       if (!builtCloudSite(cloud, part.staticSite)) {
         throw new Error(
           `${label}: clouds.${cloud}.staticSite "${part.staticSite}" is not a built ${cloud} static site.`,
@@ -107,7 +121,13 @@ export function frontendPublicNameSpecs(): FrontendPublicNameSpec[] {
       return [{ cloud, weight: part.weight ?? FRONTEND_DEFAULT_WEIGHT }];
     });
     if (clouds.length === 0) {
-      throw new Error(`${label}: publicName needs at least one cloud in clouds.`);
+      // Not an error: the name is not created (no zone, records or monitoring),
+      // like a frontend site of a cloud whose frontend feature is off
+      console.warn(
+        `⚠️  Warning: ${label}: no enabled cloud serves publicName "${name}" (enable a cloud and its ` +
+          `features.frontend in config/commonsettings.ts). The name is not created.`,
+      );
+      continue;
     }
     for (const { weight } of clouds) {
       if (!Number.isInteger(weight) || weight < 0 || weight > 255) {

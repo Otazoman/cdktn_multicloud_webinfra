@@ -68,10 +68,10 @@ export interface FrontendSiteSettings {
 
 export const frontendSiteConfigs: FrontendSiteSettings[] = [
   {
-    // Example only: not built. Set build: true together with
-    // config/frontend/aws/staticsites.ts (feweb, build: true) and the other
-    // clouds' static sites before the public name is used.
-    build: false,
+    // Example: built. Served by the dedicated static sites of all three clouds
+    // (feweb in each config/frontend/<cloud>/staticsites.ts). Whether it is
+    // created depends on clouds.<cloud> and features.frontend (config/commonsettings.ts).
+    build: true,
     name: "feweb",
     publicName: byEnv({
       default: undefined,
@@ -80,6 +80,8 @@ export const frontendSiteConfigs: FrontendSiteSettings[] = [
     zone: { createZone: true, delegateFromParent: true },
     clouds: {
       aws: { staticSite: "feweb" },
+      google: { staticSite: "feweb" },
+      azure: { staticSite: "feweb" },
     },
   },
 ];

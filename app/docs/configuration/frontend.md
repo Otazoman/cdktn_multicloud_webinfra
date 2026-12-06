@@ -10,7 +10,7 @@ Directory: `config/frontend/`. The frontend sites are created by the `frontend` 
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `build` | Create the site and check it | `boolean` | **Required** | `false`: not checked and not created |
+| `build` | Create the site and check it | `boolean` | **Required** | `false`: not checked and not created. `true` creates it only when the cloud is enabled and `clouds.<cloud>.features.frontend` is `true` (`config/commonsettings.ts`); otherwise a warning is printed and the site is skipped |
 | `name` | Logical name of the site | string | **Required** | |
 | `key` | Terraform address key | string | `name` | Keep it when renaming |
 | `clouds.aws.staticSite` | AWS static site (`config/frontend/aws/staticsites.ts`) that serves the site | name of a built AWS static site | — | Must be `build: true` in `aws/staticsites.ts`, otherwise the synthesis stops |
@@ -21,7 +21,7 @@ Directory: `config/frontend/`. The frontend sites are created by the `frontend` 
 | `healthCheck.path` | Health check request path | string | `/` (`FRONTEND_DEFAULT_HEALTH_PATH`) | Used with `publicName` (HTTPS check of each cloud's own host name) |
 | `healthCheck.requestInterval` | Seconds between health checks | number | `30` (`FRONTEND_DEFAULT_REQUEST_INTERVAL`) | Used with `publicName` |
 | `healthCheck.failureThreshold` | Failures before a cloud is taken out | number | `3` (`FRONTEND_DEFAULT_FAILURE_THRESHOLD`) | Used with `publicName` |
-| `publicName` | One name served by every enabled cloud of the site (per environment, `byEnv`) | DNS name | — (no public name) | Each cloud of the site needs a certificate (`certificateConfig.enabled: true`). Dedicated sites only (Google and Azure); AWS works with any static site |
+| `publicName` | One name served by every enabled cloud of the site (per environment, `byEnv`) | DNS name | — (no public name) | Each cloud of the site needs a certificate (`certificateConfig.enabled: true`). Dedicated sites only (Google and Azure); AWS works with any static site. A name that no enabled cloud serves is skipped with a warning (no zone, records or health check) |
 | `zone.createZone` | Create the Route 53 public zone of `publicName` (AWS child account) | `true` | — | Must be `true` (an existing zone is not supported yet) |
 | `zone.delegateFromParent` | Add the NS records of that zone to the parent zone | `boolean` | — | Needs `state/<env>/parent-dns.json` (see [../getting-started.md](../getting-started.md)); without it the NS records are registered by hand (a warning is printed) |
 
@@ -154,7 +154,7 @@ The shared load balancers (`loadbalancers.ts`) are listed by `googleFrontendLbCo
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `build` | Create the load balancer and check it | `boolean` | **Required** | A built load balancer that no built site uses stops the synthesis |
+| `build` | Create the load balancer and check it | `boolean` | **Required** | A built load balancer that no built site uses is skipped with a warning (nothing is created for it) |
 | `name` | Logical name, referenced by `entry.lbName` | string | **Required** | |
 | `key` | Terraform address key | string | `name` | |
 | `names.staticIp` / `urlMap` / `httpsProxy` / `httpProxy` / `forwardingRule` / `certificateMap` | Resource names | string | `<PROJECT_NAME>-google-frontend-<type>-<key>` (`PROJECT_NAME` of `config/naming.ts`) | Dedicated sites use the same defaults with their own key |
@@ -208,7 +208,7 @@ Shared gateways (`appgateways.ts`, `azureFrontendAppGwConfigs`):
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `build` | Create the gateway and check it | `boolean` | **Required** | A built gateway that no built site uses stops the synthesis |
+| `build` | Create the gateway and check it | `boolean` | **Required** | A built gateway that no built site uses is skipped with a warning (nothing is created for it) |
 | `name` | Logical name, referenced by `entry.lbName` | string | **Required** | |
 | `key` | Terraform address key | string | `name` | |
 | `names.gateway` / `publicIp` / `identity` | Resource names | string | `<PROJECT_NAME>-azure-fe-appgw-<key>`, `<PROJECT_NAME>-azure-appgw-pip-<gateway>`, `<PROJECT_NAME>-azure-frontend-identity-<key>` | |
@@ -248,4 +248,19 @@ Deleting a storage account deletes its content (Azure has no `forceDestroy` sett
 
 ## Example
 
-`sites.ts`, `aws/staticsites.ts`, `google/staticsites.ts` and `azure/staticsites.ts` contain an example `feweb` with `build: false`. Set the entries to `build: true` to create them. The host name `feweb.<PUBLIC_DOMAIN>` needs the AWS public zone, which the base stack creates only when `clouds.aws.features.dns` is on (`config/commonsettings.ts`); otherwise the frontend stack cannot find the zone at deploy.
+`feweb` is declared with `build: true` and its certificate enabled in `sites.ts` (public name `feweb.tohonokai.com`; the name is set per environment with `byEnv`), and in `aws/staticsites.ts`, `google/staticsites.ts` and `azure/staticsites.ts`. The three dedicated sites serve it. The examples do not switch anything themselves: each cloud creates its part only when `clouds.<cloud>.enabled` and `features.frontend` are on in `config/commonsettings.ts`. A cloud that is off is skipped with a warning at synthesis.
+
+The shared examples (`google/loadbalancers.ts` `frontend-shared`, `azure/appgateways.ts` `frontend-appgw`) are `build: true`, but no built site uses them yet. Each is skipped with a warning, and nothing is created for it. To use one, add a built site with `entry: { type: "shared", lbName }` that names it.
+
+With the committed settings (AWS and Google disabled, Azure enabled with `features.dns`), the frontend creates the Azure example, the public name zone with its health check and records. The AWS and Google parts are skipped with a warning.
+
+### Prerequisites per cloud
+
+| Cloud | Needs (`config/commonsettings.ts`) | Notes |
+|---|---|---|
+| AWS | `clouds.aws.enabled: true`, `features.frontend: true`, `features.dns: true` (the zone of `PUBLIC_DOMAIN` is created only with `dns`) | The public name zone is created in the AWS child account, so AWS credentials are needed even when AWS is otherwise off |
+| Google | `clouds.google.enabled: true`, `features.frontend: true`, `features.dns: true`; the Google project `PROJECT_NAME` (`config/shared/google/common.ts`) | The Google public zone of the host name must be built in `config/publiczones.ts` |
+| Azure | `clouds.azure.enabled: true`, `features.frontend: true`, `features.dns: true`; Application Gateway Basic SKU; Let's Encrypt for the dedicated certificate | |
+| `feweb.tohonokai.com` (public name) | The parent zone delegation (`state/<env>/parent-dns.json`, or the NS records added by hand) | Without the file a warning is printed. |
+
+Each cloud's host name `feweb.<PUBLIC_DOMAIN>` needs that cloud's public zone, built in `config/publiczones.ts`.

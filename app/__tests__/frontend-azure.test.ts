@@ -25,6 +25,13 @@ const savedSites = [...azureStaticSiteConfigs];
 const savedGateways = [...azureFrontendAppGwConfigs];
 const savedFrontends = [...frontendSiteConfigs];
 
+// The committed examples are built (config/frontend/**): each test declares its own sites
+beforeEach(() => {
+  azureStaticSiteConfigs.splice(0, azureStaticSiteConfigs.length);
+  azureFrontendAppGwConfigs.splice(0, azureFrontendAppGwConfigs.length);
+  frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
+});
+
 afterEach(() => {
   azureStaticSiteConfigs.splice(
     0,
@@ -147,7 +154,7 @@ const CERT_TYPES = [
   "null_resource",
 ];
 
-test("default config (build: false): the frontend stack has no Azure static site resources", () => {
+test("no Azure sites declared: the frontend stack has no Azure static site resources", () => {
   const synth = synthFrontend();
   for (const type of AZURE_TYPES) {
     expect(resourcesOf(synth, type)).toHaveLength(0);
@@ -629,12 +636,16 @@ test("synthesis stops: shared site refers to an unknown gateway", () => {
   );
 });
 
-test("synthesis stops: built gateway that no built site uses", () => {
+test("built gateway that no built site uses: a warning, and no gateway is created for it", () => {
   azureFrontendAppGwConfigs.push(gateway({ name: "unused-gateway" }));
   azureStaticSiteConfigs.push(site());
-  expect(() => synthFrontend()).toThrow(
-    /is built but no built static site uses it/
+  const warnings: string[] = [];
+  const synth = synthCase({ name: "frontend-azure", overrides: azureOn, onWarn: (m) => warnings.push(m) }, "frontend");
+  expect(warnings).toContainEqual(
+    expect.stringMatching(/Azure frontend Application Gateway "unused-gateway" .* is built but no built static site uses it/),
   );
+  // only the dedicated site's gateway
+  expect(resourcesOf(synth, "azurerm_application_gateway")).toHaveLength(1);
 });
 
 test("synthesis stops: duplicate site names and host names", () => {

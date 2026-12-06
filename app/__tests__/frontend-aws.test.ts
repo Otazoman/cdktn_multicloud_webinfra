@@ -23,6 +23,12 @@ import { Testing } from "cdktn";
 const savedSites = [...awsStaticSiteConfigs];
 const savedFrontends = [...frontendSiteConfigs];
 
+// The committed examples are built (config/frontend/**): each test declares its own sites
+beforeEach(() => {
+  awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length);
+  frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
+});
+
 afterEach(() => {
   awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length, ...savedSites);
   frontendSiteConfigs.splice(0, frontendSiteConfigs.length, ...savedFrontends);
@@ -69,7 +75,7 @@ const one = (synth: any, type: string): any => {
 };
 const hostName = `feweb.${PUBLIC_DOMAIN}`;
 
-test("default config (build: false): the frontend stack has no AWS static site resources", () => {
+test("no AWS sites declared: the frontend stack has no AWS static site resources", () => {
   const synth = synthFrontend();
   for (const type of [
     "aws_s3_bucket",

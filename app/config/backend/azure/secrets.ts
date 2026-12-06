@@ -1,5 +1,6 @@
 import { envScopedName } from "../../environment";
 import { LOCATION, RESOURCE_GROUP } from "../../shared/azure/common";
+import { envList } from "../../../utils/env";
 
 /**
  * Key Vault (FEAT-01). Created when clouds.azure.features.dbs is enabled
@@ -32,10 +33,7 @@ export const azureKeyVaultConfig = {
    * added. Comma-separated in AZURE_KEYVAULT_SECRETS_OFFICER_IDS
    * (.env.<env>): tenant-specific, kept out of this public repository.
    */
-  secretsOfficerPrincipalIds: (process.env.AZURE_KEYVAULT_SECRETS_OFFICER_IDS ?? "")
-    .split(",")
-    .map((id) => id.trim())
-    .filter((id) => id !== ""),
+  secretsOfficerPrincipalIds: envList("AZURE_KEYVAULT_SECRETS_OFFICER_IDS"),
   // Names (omitted: <PROJECT_NAME>-azure-<kind>-<vault name>)
   names: {} as {
     privateEndpoint?: string;

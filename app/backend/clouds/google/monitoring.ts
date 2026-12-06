@@ -1,4 +1,4 @@
-import { buildStage } from "../../../config/buildstage";
+import { buildStage } from "../../../loaders/buildstage";
 import { isFeatureEnabled } from "../../../config/features";
 import {
   GoogleAlertPolicyConfig,

@@ -2,8 +2,9 @@ import { CloudwatchEventRule } from "@cdktn/provider-aws/lib/cloudwatch-event-ru
 import { CloudwatchEventTarget } from "@cdktn/provider-aws/lib/cloudwatch-event-target";
 import { DataAwsCallerIdentity } from "@cdktn/provider-aws/lib/data-aws-caller-identity";
 import { SnsTopicPolicy } from "@cdktn/provider-aws/lib/sns-topic-policy";
-import { awsAlertingConfig, awsCicdConfigs } from "../../../config/backend/aws/awssettings";
-import { buildStage } from "../../../config/buildstage";
+import { awsAlertingConfig } from "../../../config/backend/aws/awssettings";
+import { awsCicdConfigs } from "../../../config/backend/crosscloud";
+import { buildStage } from "../../../loaders/buildstage";
 import { isFeatureEnabled } from "../../../config/features";
 import { AwsCloudWatchResources } from "../../../constructs/observability/awscloudwatch";
 import { createAwsRoute53HealthCheck } from "../../../constructs/observability/awshealthcheck";

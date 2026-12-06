@@ -10,11 +10,9 @@
 
 import { alertEmails } from "../shared/notifications";
 import { PROJECT_NAME } from "../naming";
+import { envList } from "../../utils/env";
 
-const frontendAlertEmails: string[] = (process.env.FRONTEND_ALERT_EMAILS ?? "")
-  .split(",")
-  .map((address) => address.trim())
-  .filter((address) => address !== "");
+const frontendAlertEmails: string[] = envList("FRONTEND_ALERT_EMAILS");
 
 export const frontendNotifications = {
   /** Recipients of every frontend alert (default: ALERT_EMAILS) */

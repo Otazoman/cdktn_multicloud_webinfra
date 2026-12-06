@@ -39,6 +39,7 @@ import {
   azureStaticSiteConfigs,
 } from "../../config/frontend/azure/staticsites";
 import { frontendSiteConfigs } from "../../config/frontend/sites";
+import { enabledBuiltSites } from "../enabledSites";
 import { createAzureCertRenewalJob } from "../../constructs/container/azurecertjob";
 import {
   createAzureCertEnvironment,
@@ -154,9 +155,9 @@ const plannedSiteOf = (site: AzureStaticSiteSettings): PlannedSite => ({
 
 /** The gateways of the built sites (pure: no resources are created) */
 function planGateways(
-  publicNames: Record<string, { name: string; zoneId: string }> = {}
+  publicNames: Record<string, { name: string; zoneId: string }> = {},
+  built: AzureStaticSiteSettings[] = azureStaticSiteConfigs.filter((site) => site.build),
 ): GatewayPlan[] {
-  const built = azureStaticSiteConfigs.filter((site) => site.build);
   const plans: GatewayPlan[] = [];
   for (const site of built) {
     if (site.entry.type !== "dedicated") continue;
@@ -184,6 +185,8 @@ function planGateways(
   for (const gw of azureFrontendAppGwConfigs.filter((g) => g.build)) {
     const key = gw.key ?? gw.name;
     const shared = built.filter((s) => s.entry.type === "shared" && s.entry.lbName === gw.name);
+    // No built site uses it: nothing is planned (warned at validation)
+    if (shared.length === 0) continue;
     if (shared.some((s) => publicNames[s.name])) {
       throw new Error(
         `Azure frontend Application Gateway "${gw.name}" (${APPGW_CONFIG_FILE}) serves a site with a public name, ` +
@@ -354,9 +357,9 @@ function assertAzureStaticSites(): void {
 
   for (const gw of builtGateways) {
     if (!usedGateways.has(gw.name)) {
-      throw new Error(
-        `Azure frontend Application Gateway "${gw.name}" (${APPGW_CONFIG_FILE}) is built but no built static ` +
-          `site uses it (entry: { type: "shared", lbName } in ${CONFIG_FILE}). Build a site for it or set build: false.`
+      console.warn(
+        `⚠️  Warning: Azure frontend Application Gateway "${gw.name}" (${APPGW_CONFIG_FILE}) is built but no built static ` +
+          `site uses it (entry: { type: "shared", lbName } in ${CONFIG_FILE}). It is not created.`
       );
     }
   }
@@ -562,8 +565,9 @@ export function createAzureStaticSites(
 ): AzureSiteEndpoint[] {
   assertAzureStaticSites();
   const endpoints: AzureSiteEndpoint[] = [];
+  const built = enabledBuiltSites("azure", CONFIG_FILE, azureStaticSiteConfigs);
   if (!isCloudEnabled("azure")) return endpoints;
-  const plans = planGateways(publicNames);
+  const plans = planGateways(publicNames, built);
   if (plans.length === 0) return endpoints;
 
   const provider = providers.azure;

@@ -11,7 +11,7 @@ import { createGoogleVpnGateway } from "../../constructs/vpnnetwork/googlevpngw"
 import { awsVpnparams } from "../../config/backend/aws/awssettings";
 import { CloudId } from "../../config/commonsettings";
 import { isConnected } from "../../config/connections";
-import { vpnAddressPlan } from "../../config/backend/vpn/addressPlan";
+import { vpnAddressPlan } from "../../config/backend/crosscloud";
 import { resourceName } from "../../utils/naming";
 import { createGoogleVpnPeerParams } from "../../config/backend/google/googlesettings";
 import { createVpnConnectionRoutes } from "../../constructs/vpnnetwork/awsvpnroute";

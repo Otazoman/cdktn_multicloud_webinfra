@@ -30,6 +30,13 @@ const synthOf = (fn: (scope: any) => void): any => JSON.parse(Testing.synthScope
 
 const savedAzureSites = [...azureStaticSiteConfigs];
 
+// The committed examples are built (config/frontend/**): each test declares its own sites
+beforeEach(() => {
+  awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length);
+  frontendSiteConfigs.splice(0, frontendSiteConfigs.length);
+  azureStaticSiteConfigs.splice(0, azureStaticSiteConfigs.length);
+});
+
 afterEach(() => {
   awsStaticSiteConfigs.splice(0, awsStaticSiteConfigs.length, ...savedSites);
   frontendSiteConfigs.splice(0, frontendSiteConfigs.length, ...savedFrontends);
@@ -62,6 +69,17 @@ const publicSite = (over: Partial<FrontendSiteSettings> = {}): FrontendSiteSetti
 });
 
 const synthFrontend = () => synthCase({ name: "frontend-publicname", overrides: awsOn }, "frontend");
+
+/** frontendPublicNameSpecs() outside a synthesis: AWS on (awsOn), then restored */
+const specsWithAwsOn = () => {
+  const saved = clouds.aws;
+  clouds.aws = awsOn.clouds.aws;
+  try {
+    return frontendPublicNameSpecs();
+  } finally {
+    clouds.aws = saved;
+  }
+};
 
 const resourcesOf = (synth: any, type: string): [string, any][] =>
   Object.entries(synth.resource?.[type] ?? {});
@@ -100,13 +118,13 @@ describe("publicName configuration", () => {
       frontendSiteConfigs.length,
       publicSite({ clouds: { aws: { staticSite: "feweb", weight: 300 } } }),
     );
-    expect(() => frontendPublicNameSpecs()).toThrow(/weight must be an integer/);
+    expect(() => specsWithAwsOn()).toThrow(/weight must be an integer/);
   });
 
   test("defaults: weight 1 and the health check of config/frontend/sites.ts", () => {
     awsStaticSiteConfigs.push(awsSite());
     frontendSiteConfigs.splice(0, frontendSiteConfigs.length, publicSite());
-    const [spec] = frontendPublicNameSpecs();
+    const [spec] = specsWithAwsOn();
     expect(spec.clouds).toEqual([{ cloud: "aws", weight: 1 }]);
     expect(spec.healthPath).toBe("/");
     expect(spec.requestInterval).toBe(30);
@@ -117,7 +135,7 @@ describe("publicName configuration", () => {
 /* -------------------- frontend stack synthesis -------------------- */
 
 describe("frontend stack with a public name (AWS)", () => {
-  test("default config: no public zone and no weighted record", () => {
+  test("no public name declared: no public zone and no weighted record", () => {
     const synth = synthFrontend();
     expect(resourcesOf(synth, "aws_route53_zone")).toHaveLength(0);
     expect(resourcesOf(synth, "aws_route53_health_check")).toHaveLength(0);

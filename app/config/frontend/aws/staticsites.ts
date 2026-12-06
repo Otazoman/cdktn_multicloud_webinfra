@@ -46,9 +46,10 @@ export interface AwsStaticSiteSettings {
 
 export const awsStaticSiteConfigs: AwsStaticSiteSettings[] = [
   {
-    // Example only: not built. Set build: true to create it (requires a
-    // built AWS public zone that contains the host name, config/publiczones.ts).
-    build: false,
+    // Example: built. Requires a built AWS public zone that contains the host
+    // name (config/publiczones.ts), clouds.aws enabled and features.dns (the
+    // certificate). See docs/configuration/frontend.md.
+    build: true,
     name: "feweb",
     names: {},
     certificateConfig: {

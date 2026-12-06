@@ -3,7 +3,8 @@ import { assertUniquePublicZoneNames } from "./hostnames";
 import { PublicZones } from "./types";
 import { CloudId } from "../config/commonsettings";
 import { Providers } from "../providers/providers";
-import { PARENT_NS_TTL, parentDnsFile, parentDnsSettings } from "../config/base/parentdns";
+import { PARENT_NS_TTL } from "../config/base/parentdns";
+import { parentDnsFile, parentDnsSettings } from "../loaders/parentdns";
 import { createAwsNsDelegation } from "../constructs/dns/delegation/awsnsdelegation";
 
 // ---------------------------------------------------------------------------

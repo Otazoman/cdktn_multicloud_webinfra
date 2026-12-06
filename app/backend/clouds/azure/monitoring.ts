@@ -3,7 +3,7 @@ import {
   azureDatabaseConfig,
   azureMonitorConfig,
 } from "../../../config/backend/azure/azuresettings";
-import { buildStage } from "../../../config/buildstage";
+import { buildStage } from "../../../loaders/buildstage";
 import { isFeatureEnabled } from "../../../config/features";
 import { createAzureAvailabilityTests } from "../../../constructs/observability/azureavailability";
 import {

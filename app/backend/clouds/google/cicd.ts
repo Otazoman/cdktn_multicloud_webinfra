@@ -1,9 +1,8 @@
-import { cicdTrigger } from "../../../config/backend/cicd";
+import { cicdTrigger, googleCicdConfigs } from "../../../config/backend/crosscloud";
 import { isFeatureEnabled } from "../../../config/features";
 import {
   cloudSqlConfig,
   gcpRunConfigs,
-  googleCicdConfigs,
   googlePsaConfig,
 } from "../../../config/backend/google/googlesettings";
 import { createGoogleCicdResources } from "../../../constructs/cicd/googlecicd";

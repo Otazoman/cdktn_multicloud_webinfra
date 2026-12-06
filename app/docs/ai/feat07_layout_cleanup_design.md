@@ -189,3 +189,66 @@ app/
 - `tsconfig.json` の `include`・`paths`（PR-b で確認）。
 - `pubkey/` `authfiles/` `state/` の実際の場所（§1.1）。
 - cdktn 0.25.1 で複数スタックを deploy・destroy する順番（feat05 §15.1 で未確認のまま）。
+
+## 9. PR-a 実装メモ（2026-12-06）
+
+- ブランチ `feature/feat07-pr-a-config-cleanup`。コミット 1〜5 を実装した。
+- コミット:
+  - `8a12d25` refactor: move state-file loading out of config into loaders/
+  - `70fb8d2` refactor: add utils/env.ts for comma-separated env lists
+  - `5fb1d95` refactor: add backend cross-cloud settings entry and gather CI/CD settings
+  - `066ea29` feat(frontend): global frontend switch in commonsettings
+  - コミット 5: `83f08e3` feat(frontend): declare example sites as built; control via commonsettings（9.3）
+  - コミット 6: feat(frontend): warn and skip unused shared entry points（9.3。共有の例を `build: true` にした）
+
+### 9.1 設計上の判断
+
+- **読み込み時の `buildStage()` の削除（コミット 1）**: 段階で決まる設定（`apiContainerConfig.azureSecretReady`・`readinessProbe`・`journalPrune.enabled`、`replicationMonitoringConfig.job.enabled`）は、段階を受け取る関数にした（例: `readinessProbe(stage)`）。呼び出し側は `buildStage()` を渡す。名前は変えていない。名前を変えると設定の構造の変更（AGENTS.md §4）になり、docs の表も直す必要があるため。ALB のヘルスチェックのパスは `config/shared/aws/alb.ts` では決めず、`backend/clouds/aws/container.ts` で段階 3 から `/readyz` にする。
+- **`azurePrivateIp`**: 設定には環境変数の値だけを置き、記録された IP は使う側で読む（`backend/clouds/apicontainer.ts` の `azureDbPrivateIp()`）。値の優先順位（環境変数、次に記録された IP）は変えていない。
+- **`loaders/`**: `buildStage()`・`recordedAzureDbPrivateIp()`・`parentDnsSettings()`・`parentDnsFile()` を移動。ファイル名の定数（`BUILD_STAGE_FILE_NAME`・`PARENT_DNS_FILE_NAME`）と型は `config/` に残した。
+- **バックエンドの入口（コミット 3）**: `config/backend/crosscloud.ts` は、CI/CD（リポジトリ、トリガー、各クラウドの設定）、レプリケーション監視、API コンテナ、VPN のアドレス計画を名前付きで再エクスポートする。定義は移動していない。移動すると docs（EN/JA）のファイルパスが変わるため。Azure の CI/CD（`azureDevOpsConfig`）は providers が読むので `config/shared/azure/cicd.ts` に残した。
+- **`utils/env.ts`（コミット 2）**: `config/` から `utils/` を import する最初の例。`utils/env.ts` は他に import しない葉のモジュールだが、§4.1 の「config は config と型だけを import」との関係は、利用者の確認が必要。
+- **フロントエンドの有効・無効（コミット 4・5）**: 例の定義はすべて `build: true`（証明書も有効）。on/off は `config/commonsettings.ts` だけで決まる（クラウドの `enabled`、`features.frontend`、証明書は `features.dns`）。環境による分岐は入れていない。`frontend/enabledSites.ts` の `enabledBuiltSites()` が `isFeatureEnabled(cloud, "frontend") && build` を判定し、無効なら合成時に警告してスキップする。公開名は、どのクラウドも配信しないときは警告してスキップする（ゾーン、レコード、ヘルスチェックを作らない）。どのサイトも使わない共有の入口（LB、Gateway）は、警告してスキップする（何も作らない）。
+- **公開名の値（`publicName`）**: `config/frontend/sites.ts` の `byEnv` に残した（既存の値）。環境ごとに変わるのはこの値だけで、ほかの on/off は commonsettings の設定。
+
+### 9.2 検証
+
+- `tsc --noEmit`: 成功。
+- `jest`: 25 スイート・397 テスト、すべて成功（コミット 4 の時点は 24 スイート・395 テスト）。`frontend-examples.test.ts`（コミット 5 で追加）を含む。
+- 合成（base・backend・frontend、各 32 ケース）:
+  - base: ベースラインと byte 一致。
+  - backend: ベースラインと byte 一致。ただし両方とも 32 ケース中 8 ケースで同じ合成エラーが出る（ベースラインでも出るため、この変更とは無関係。原因は未調査）。
+  - frontend: 32 ケースすべてでベースラインと異なる。原因は例の `build: true`（Azure の `feweb` の専用サイト）と公開名のゾーンの追加。コミットされた設定の差分は次の 9.3 のとおり。
+- 既存のテストで変更したもの（期待値は変えていない）:
+  - `construct-ids.test.ts`、`frontend-aws.test.ts`、`frontend-azure.test.ts`、`frontend-google.test.ts`、`frontend-publicname.test.ts`: 各テストの前に、宣言済みのサイトの配列を空にし、後で戻す（テストの入力を明示するため）。テスト名の「default config (build: false)」は、「no AWS sites declared」などに変えた（内容に合わせた）。
+  - `frontend-publicname.test.ts`: 「クラウドが残らないと合成が止まる」は、「警告してスキップする」に変えた（例外を投げていたテストを、警告と空の結果を確認するテストにした）。
+  - `frontend-switch.test.ts`: 公開名の「クラウドがない」テストを、警告を出して飛ばすことを確認するテストに変えた。ゾーンとレコードがないことを確認している。
+  - `frontend-examples.test.ts`（新規）: コミットされた設定の結果を確認する。
+
+### 9.3 コミット 5
+
+- 変更: 例の `feweb`（`sites.ts`、`aws/staticsites.ts`、`google/staticsites.ts`、`azure/staticsites.ts`）を `build: true` にし、証明書を有効にした。共有の例（`google/loadbalancers.ts` の `frontend-shared`、`azure/appgateways.ts` の `frontend-appgw`）は、コミット 5 では `build: false` のまま（コミット 6 で `build: true`）。
+- 共有の例（Google `frontend-shared`、Azure `frontend-appgw`）は `build: true` にした（コミット 6）。使う構築済みのサイトがないため、合成時に警告を出し、何も作らない（エラーにはしない。コミット 5 では、この検査がエラーで止めていた）。
+  - 警告の文: `⚠️  Warning: Google frontend load balancer "frontend-shared" ... is built but no built static site uses it ... It is not created.`（Azure も同じ形）
+  - 使うには、`entry: { type: "shared", lbName }` を持つ構築済みのサイトを追加する。その時点で、その LB か Gateway が作られる。
+  - 決定: 承認（選択肢 C: 警告してスキップ）。
+- コミットされた設定（AWS と Google は無効、Azure は有効で `features.dns: true`、`features.frontend` は有効）での frontend の差分（ベースラインは 0 リソース）: 24 リソース、20 種類。
+  - Azure（`azurerm_*`・`null_resource`）: `azurerm_application_gateway` 1、`azurerm_container_app_environment` 1、`azurerm_container_app_job` 1、`azurerm_dns_a_record` 1、`azurerm_key_vault` 1、`azurerm_log_analytics_workspace` 1、`azurerm_monitor_action_group` 1、`azurerm_monitor_scheduled_query_rules_alert_v2` 2、`azurerm_public_ip` 1、`azurerm_role_assignment` 4、`azurerm_storage_account` 1、`azurerm_storage_account_static_website` 1、`azurerm_subnet` 1、`azurerm_user_assigned_identity` 1、`azurerm_virtual_network` 1、`null_resource` 1。
+  - 公開名（Route 53）: `aws_route53_zone` 1、`aws_route53_record` 2、`aws_route53_health_check` 1。
+- クラウドごとのメモリ上の合成（`features.dns: true`、`DEPLOY_ENV=dev`）:
+  - AWS だけ: 14 種類・18 リソース（CloudFront、S3、ACM、Route 53 のゾーンとレコード、ヘルスチェック、アラーム、SNS）。
+  - Google だけ: 18 種類・24 リソース（証明書マネージャー、グローバル LB、バックエンドバケット、Route 53 の公開名、アップタイムチェック）。
+  - Azure だけ: 19 種類・24 リソース（9.3 の Azure の一覧と同じ）。
+  - 3 つすべて: 45 種類・64 リソース。
+- 前提（クラウドごと、`config/commonsettings.ts`）:
+  - 共通: `clouds.<cloud>.enabled: true`、`features.frontend: true`、証明書のため `features.dns: true`。
+  - AWS: 公開名のゾーンは AWS の子アカウントに作るため、AWS の認証情報が要る。`publiczones.ts` の AWS の公開ゾーン（`build: true`）。
+  - Google: プロジェクト `PROJECT_NAME`（`config/shared/google/common.ts`）、ホスト名の Google の公開ゾーン（`publiczones.ts`）。
+  - Azure: Application Gateway の Basic SKU、Let's Encrypt の証明書、ホスト名の Azure の公開ゾーン（`publiczones.ts`）。
+  - 公開名 `feweb.tohonokai.com`: 親ゾーンへの NS 委任（`state/<env>/parent-dns.json`、なければ警告）。
+- 注意（環境）: `clouds` は環境ごとに分かれていないため、stg と prod でも `feweb` は `build: true` になる。クラウドが有効な環境では、公開名がなくても専用サイトが作られる。stg と prod の `publicName` は未設定（`byEnv` の値がない）なので、公開名のゾーンは作られない。stg と prod で有効にする前に確認が要る。
+
+### 9.4 未解決
+
+- `AGENTS.md` §6.1 と §7 の config の一覧（`loaders/`、`config/backend/crosscloud.ts`）は、PR-b で docs と一緒に直す。
+- `crosscloud.ts` は名前付きの再エクスポートで、barrel に近い。PR-b で残すか決める。
