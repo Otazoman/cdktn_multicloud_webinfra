@@ -10,7 +10,7 @@ Directory: `config/frontend/`. The frontend sites are created by the `frontend` 
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `build` | Create the site and check it | `boolean` | **Required** | `false`: not checked and not created |
+| `build` | Create the site and check it | `boolean` | **Required** | `false`: not checked and not created. `true` creates it only when the cloud is enabled and `clouds.<cloud>.features.frontend` is `true` (`config/commonsettings.ts`); otherwise a warning is printed and the site is skipped |
 | `name` | Logical name of the site | string | **Required** | |
 | `key` | Terraform address key | string | `name` | Keep it when renaming |
 | `clouds.aws.staticSite` | AWS static site (`config/frontend/aws/staticsites.ts`) that serves the site | name of a built AWS static site | — | Must be `build: true` in `aws/staticsites.ts`, otherwise the synthesis stops |

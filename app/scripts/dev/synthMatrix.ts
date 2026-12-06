@@ -27,6 +27,7 @@ const allFeaturesOn = {
     dns: true,
     alerting: true,
     logArchive: false,
+    frontend: true,
   },
 };
 

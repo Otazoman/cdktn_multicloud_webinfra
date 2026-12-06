@@ -10,7 +10,7 @@
 
 | 項目 | 内容 | 指定できる値 | 既定値 | 備考 |
 |---|---|---|---|---|
-| `build` | サイトを作り、検証する | `boolean` | **必須** | `false`：検証も作成もしない |
+| `build` | サイトを作り、検証する | `boolean` | **必須** | `false`：検証も作成もしない。`true` でも、クラウドが有効で `clouds.<クラウド>.features.frontend` が `true`（`config/commonsettings.ts`）のときだけ作ります。そうでなければ警告を出して、サイトを飛ばします |
 | `name` | サイトの論理名 | 文字列 | **必須** | |
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | 名前を変えるときも保つ |
 | `clouds.aws.staticSite` | サイトを配信する AWS の静的サイト（`config/frontend/aws/staticsites.ts`） | 作成対象の AWS 静的サイトの名前 | — | `aws/staticsites.ts` で `build: true` でなければ、synth がエラーで止まる |

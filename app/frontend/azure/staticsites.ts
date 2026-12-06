@@ -39,6 +39,7 @@ import {
   azureStaticSiteConfigs,
 } from "../../config/frontend/azure/staticsites";
 import { frontendSiteConfigs } from "../../config/frontend/sites";
+import { enabledBuiltSites } from "../enabledSites";
 import { createAzureCertRenewalJob } from "../../constructs/container/azurecertjob";
 import {
   createAzureCertEnvironment,
@@ -154,9 +155,9 @@ const plannedSiteOf = (site: AzureStaticSiteSettings): PlannedSite => ({
 
 /** The gateways of the built sites (pure: no resources are created) */
 function planGateways(
-  publicNames: Record<string, { name: string; zoneId: string }> = {}
+  publicNames: Record<string, { name: string; zoneId: string }> = {},
+  built: AzureStaticSiteSettings[] = azureStaticSiteConfigs.filter((site) => site.build),
 ): GatewayPlan[] {
-  const built = azureStaticSiteConfigs.filter((site) => site.build);
   const plans: GatewayPlan[] = [];
   for (const site of built) {
     if (site.entry.type !== "dedicated") continue;
@@ -562,8 +563,9 @@ export function createAzureStaticSites(
 ): AzureSiteEndpoint[] {
   assertAzureStaticSites();
   const endpoints: AzureSiteEndpoint[] = [];
+  const built = enabledBuiltSites("azure", CONFIG_FILE, azureStaticSiteConfigs);
   if (!isCloudEnabled("azure")) return endpoints;
-  const plans = planGateways(publicNames);
+  const plans = planGateways(publicNames, built);
   if (plans.length === 0) return endpoints;
 
   const provider = providers.azure;

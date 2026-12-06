@@ -78,6 +78,11 @@ export interface CloudFeatures {
   alerting: boolean;
   /** Archive container logs to object storage (S3 / GCS / Azure Storage) */
   logArchive: boolean;
+  /**
+   * Frontend static sites and public names (config/frontend/): a site with
+   * build: true is created only with this on (and the cloud enabled)
+   */
+  frontend: boolean;
 }
 
 export interface CloudSettings {
@@ -98,6 +103,7 @@ export const clouds: Record<CloudId, CloudSettings> = {
       dns: false,
       alerting: true,
       logArchive: false,
+      frontend: true,
     },
   },
   google: {
@@ -111,6 +117,7 @@ export const clouds: Record<CloudId, CloudSettings> = {
       dns: true,
       alerting: true,
       logArchive: false,
+      frontend: true,
     },
   },
   azure: {
@@ -124,6 +131,7 @@ export const clouds: Record<CloudId, CloudSettings> = {
       dns: true,
       alerting: false,
       logArchive: false,
+      frontend: true,
     },
   },
 };

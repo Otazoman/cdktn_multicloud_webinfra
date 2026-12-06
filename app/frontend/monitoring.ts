@@ -16,7 +16,7 @@ import { Construct } from "constructs";
 
 import { createAwsSnsTopics } from "../constructs/observability/awssns";
 import { AzureMonitorResources } from "../constructs/observability/azuremonitor";
-import { isCloudEnabled } from "../config/features";
+import { isFeatureEnabled } from "../config/features";
 import { azureFrontendAppGwConfigs } from "../config/frontend/azure/appgateways";
 import { azureStaticSiteConfigs } from "../config/frontend/azure/staticsites";
 import { frontendAzureNetworkConfig } from "../config/frontend/azure/network";
@@ -148,7 +148,7 @@ export function createFrontendLogWorkspace(
     azureFrontendAppGwConfigs.some(
       (gw) => gw.build && gw.certificateConfig.enabled && gw.certificateConfig.mode === "LETS_ENCRYPT",
     );
-  if (!isCloudEnabled("azure") || !letsEncrypt) return undefined;
+  if (!isFeatureEnabled("azure", "frontend") || !letsEncrypt) return undefined;
   return new AzureMonitorResources(scope, "frontend-azure-logs", providers.azure, {
     resourceGroupName: frontendAzureNetworkConfig.resourceGroupName,
     location: frontendAzureNetworkConfig.location,

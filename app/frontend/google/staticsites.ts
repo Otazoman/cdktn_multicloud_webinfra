@@ -30,6 +30,7 @@ import {
 } from "../../config/frontend/google/staticsites";
 import { frontendSiteConfigs } from "../../config/frontend/sites";
 import { isCloudEnabled, isFeatureEnabled } from "../../config/features";
+import { enabledBuiltSites } from "../enabledSites";
 import { createGoogleCertificateMap, createGoogleGlobalCertificate } from "../../constructs/certificates/googlemanagedssl";
 import {
   createGoogleStaticLb,
@@ -264,8 +265,8 @@ export function createGoogleStaticSites(
 ): GoogleSiteEndpoint[] {
   assertGoogleStaticSites();
   const endpoints: GoogleSiteEndpoint[] = [];
+  const built = enabledBuiltSites("google", CONFIG_FILE, googleStaticSiteConfigs);
   if (!isCloudEnabled("google")) return endpoints;
-  const built = googleStaticSiteConfigs.filter((site) => site.build);
   if (built.length === 0) return endpoints;
 
   const provider = providers.google;

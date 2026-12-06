@@ -17,6 +17,7 @@ import { frontendSiteConfigs } from "../../config/frontend/sites";
 import { isCloudEnabled, isFeatureEnabled } from "../../config/features";
 import { createAwsCertificate } from "../../constructs/certificates/awsacm";
 import { createAwsStaticSite } from "../../constructs/frontend/awsstaticsite";
+import { enabledBuiltSites } from "../enabledSites";
 import { Providers } from "../../providers/providers";
 import { defaultResourceName, idPart, resourceName } from "../../utils/naming";
 
@@ -100,13 +101,14 @@ export function createAwsStaticSites(
 ): AwsSiteEndpoint[] {
   assertAwsStaticSites();
   const endpoints: AwsSiteEndpoint[] = [];
+  const built = enabledBuiltSites("aws", CONFIG_FILE, awsStaticSiteConfigs);
   if (!isCloudEnabled("aws")) return endpoints;
 
   // Declared whenever AWS is built (same as backend/clouds/aws/index.ts), so that
   // the certificates' provider exists for the destroy as well
   const usEast1 = providers.awsUsEast1();
 
-  for (const site of awsStaticSiteConfigs.filter((s) => s.build)) {
+  for (const site of built) {
     const id = idOf(site);
     const hostName = hostNameOf(site);
     const cert = site.certificateConfig;

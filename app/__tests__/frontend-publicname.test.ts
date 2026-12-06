@@ -63,6 +63,17 @@ const publicSite = (over: Partial<FrontendSiteSettings> = {}): FrontendSiteSetti
 
 const synthFrontend = () => synthCase({ name: "frontend-publicname", overrides: awsOn }, "frontend");
 
+/** frontendPublicNameSpecs() outside a synthesis: AWS on (awsOn), then restored */
+const specsWithAwsOn = () => {
+  const saved = clouds.aws;
+  clouds.aws = awsOn.clouds.aws;
+  try {
+    return frontendPublicNameSpecs();
+  } finally {
+    clouds.aws = saved;
+  }
+};
+
 const resourcesOf = (synth: any, type: string): [string, any][] =>
   Object.entries(synth.resource?.[type] ?? {});
 
@@ -100,13 +111,13 @@ describe("publicName configuration", () => {
       frontendSiteConfigs.length,
       publicSite({ clouds: { aws: { staticSite: "feweb", weight: 300 } } }),
     );
-    expect(() => frontendPublicNameSpecs()).toThrow(/weight must be an integer/);
+    expect(() => specsWithAwsOn()).toThrow(/weight must be an integer/);
   });
 
   test("defaults: weight 1 and the health check of config/frontend/sites.ts", () => {
     awsStaticSiteConfigs.push(awsSite());
     frontendSiteConfigs.splice(0, frontendSiteConfigs.length, publicSite());
-    const [spec] = frontendPublicNameSpecs();
+    const [spec] = specsWithAwsOn();
     expect(spec.clouds).toEqual([{ cloud: "aws", weight: 1 }]);
     expect(spec.healthPath).toBe("/");
     expect(spec.requestInterval).toBe(30);
