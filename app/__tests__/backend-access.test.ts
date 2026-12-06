@@ -13,7 +13,7 @@ const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});
 
 // These tests expect the plain HTTP Application Gateway, whatever the dev
-// config builds (config/azure/applicationgateway.ts)
+// config builds (config/shared/azure/applicationgateway.ts)
 // The AWS and Google tests likewise expect their HTTP load balancers
 const appGwBuild = azureAppGwConfigs.map((c) => c.build);
 const albBuild = albConfigs.map((c) => c.build);

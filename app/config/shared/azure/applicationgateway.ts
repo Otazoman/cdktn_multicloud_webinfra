@@ -31,7 +31,7 @@ export interface AzureAppGwCertificateSettings {
 
 /**
  * Application Gateway settings: the construct's AzureAppGwConfig with the
- * subnet *name* (resolved to an ID by clouds/azure/container.ts), plus DNS
+ * subnet *name* (resolved to an ID by backend/clouds/azure/container.ts), plus DNS
  * and certificate settings.
  */
 export interface AzureAppGwSettings

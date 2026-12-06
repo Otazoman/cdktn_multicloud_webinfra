@@ -11,7 +11,7 @@
    - `clouds` に `oci` の項目（`enabled`、`features`）を追加します。
    - 既存のクラウドとのペアごとに、ペアのフラグ（例: `ociToAzure`）を追加します。
 2. `config/connections.ts`: ペアのフラグを `connectionFlags` に追加します。
-3. `config/oci/`: クラウドごとの設定。`common.ts`（リージョン）と、リソースの名前を含みます（[getting-started.ja.md](getting-started.ja.md#リソースの名前) の「リソースの名前」を参照）。
+3. `config/shared/oci/common.ts`（リージョンと名前。複数のスタックで使います）と `config/backend/oci/`（バックエンドのスタックのクラウドごとの設定。リソースの名前を含みます）。詳しくは（[getting-started.ja.md](getting-started.ja.md#リソースの名前) の「リソースの名前」を参照）。
 
 ## 2. Provider
 
@@ -23,26 +23,26 @@
 
 ## 4. クラウドのモジュール
 
-1. `clouds/oci/types.ts`: モジュールの出力（`OciResourcesOutput`）とそのほかの型。
-2. `clouds/oci/context.ts`: 機能のモジュールの間で共有する値。
-3. `clouds/oci/index.ts`: 基盤（ネットワーク）と、機能ごとの呼び出し。`isCloudEnabled("oci")` / `isFeatureEnabled("oci", ...)` で判定します。
-4. `clouds/oci/<機能>.ts`: 機能ごとに 1 ファイル。
+1. `backend/clouds/oci/types.ts`: モジュールの出力（`OciResourcesOutput`）とそのほかの型。
+2. `backend/clouds/oci/context.ts`: 機能のモジュールの間で共有する値。
+3. `backend/clouds/oci/index.ts`: 基盤（ネットワーク）と、機能ごとの呼び出し。`isCloudEnabled("oci")` / `isFeatureEnabled("oci", ...)` で判定します。
+4. `backend/clouds/oci/<機能>.ts`: 機能ごとに 1 ファイル。
 5. 登録します。
-   - `clouds/types.ts`: `CloudOutputs` に `oci: OciResourcesOutput` を追加します。
-   - `clouds/registry.ts`: `oci: createOciResources` を追加します。
+   - `backend/clouds/types.ts`: `CloudOutputs` に `oci: OciResourcesOutput` を追加します。
+   - `backend/clouds/registry.ts`: `oci: createOciResources` を追加します。
 
 ## 5. VPN（ほかのクラウドとつなぐ場合）
 
-1. `resources/vpnResources.ts`: OCI のゲートウェイを `hubGatewaySteps` に追加します（`isCloudConnected("oci")` で判定）。
-2. `resources/vpn/<ペア>.ts`: ペアごとに 1 モジュール（例: `ociAzureVpn.ts`）。シグネチャは `(ctx, resources, isSingleTunnel)` です。`pairwiseConnectionSteps` に登録します。
-3. `config/vpn/addressPlan.ts`: ペアの BGP の内側のアドレス。Azure とつなぐペアの場合は、`AZURE_APIPA_SOURCES`（`resources/vpn/helpers.ts`）に項目を追加します。
-4. `resources/vpn/types.ts`: `VpnResources.gateways` にゲートウェイを追加し、必要なら `VpnConnectionResources` にリソースの種類を追加します。
+1. `backend/vpnResources.ts`: OCI のゲートウェイを `hubGatewaySteps` に追加します（`isCloudConnected("oci")` で判定）。
+2. `backend/vpn/<ペア>.ts`: ペアごとに 1 モジュール（例: `ociAzureVpn.ts`）。シグネチャは `(ctx, resources, isSingleTunnel)` です。`pairwiseConnectionSteps` に登録します。
+3. `config/backend/vpn/addressPlan.ts`: ペアの BGP の内側のアドレス。Azure とつなぐペアの場合は、`AZURE_APIPA_SOURCES`（`backend/vpn/helpers.ts`）に項目を追加します。
+4. `backend/vpn/types.ts`: `VpnResources.gateways` にゲートウェイを追加し、必要なら `VpnConnectionResources` にリソースの種類を追加します。
 
 [networking/vpn.ja.md](networking/vpn.ja.md) を参照してください。
 
 ## 6. プライベート DNS（必要な場合）
 
-OCI 側の `resources/privatezone/oci.ts` を追加し、`resources/privateZoneResources.ts` から呼び出します。
+OCI 側の `backend/privatezone/oci.ts` を追加し、`backend/privateZoneResources.ts` から呼び出します。
 
 ## 7. テストと確認
 

@@ -1,5 +1,5 @@
 /**
- * AWS cloud module (registered in clouds/registry.ts).
+ * AWS cloud module (registered in backend/clouds/registry.ts).
  *
  * Resource creation order:
  *
@@ -130,7 +130,7 @@ export const createAwsResources = (
   output.vpc = awsVpcResources;
 
   // Helper: resolve SG id by name. Throws early if the name does not exist
-  // in config/aws/vpc/securitygroups.ts, so a typo is caught immediately.
+  // in config/backend/aws/vpc/securitygroups.ts, so a typo is caught immediately.
   const getSecurityGroupId = (name: string): string => {
     const mapping = awsVpcResources.securityGroupMapping;
     if (mapping && typeof mapping === "object" && name in mapping) {
@@ -138,7 +138,7 @@ export const createAwsResources = (
     }
     throw new Error(
       `Security group "${name}" was not found. ` +
-        `Make sure it is defined in config/aws/vpc/securitygroups.ts.`,
+        `Make sure it is defined in config/backend/aws/vpc/securitygroups.ts.`,
     );
   };
 
@@ -152,7 +152,7 @@ export const createAwsResources = (
     if (!role) {
       throw new Error(
         `IAM Role "${roleName}" referenced by ${contextLabel} was not found. ` +
-          `Make sure it is defined in config/aws/iam.ts (iamRolesConfig).`,
+          `Make sure it is defined in config/backend/aws/iam.ts (iamRolesConfig).`,
       );
     }
     return role.arn;
@@ -166,7 +166,7 @@ export const createAwsResources = (
     if (!logGroup) {
       throw new Error(
         `CloudWatch Log Group "${logGroupName}" referenced by ${contextLabel} was not found. ` +
-          `Make sure it is defined in config/aws/cloudwatchlogs.ts (cloudwatchLogGroupsConfig).`,
+          `Make sure it is defined in config/backend/aws/cloudwatchlogs.ts (cloudwatchLogGroupsConfig).`,
       );
     }
     return logGroup;

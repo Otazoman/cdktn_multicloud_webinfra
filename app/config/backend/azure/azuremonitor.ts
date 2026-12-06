@@ -171,7 +171,7 @@ export const azureAlertingConfig: {
         name: "journal-prune-failed",
         query: 'ContainerAppConsoleLogs | where Log has "Journal pruning failed"',
       },
-      // The replication check job (config/replicationmonitoring.ts)
+      // The replication check job (config/backend/replicationmonitoring.ts)
       {
         name: "replication-check-failed",
         query: 'ContainerAppConsoleLogs | where Log has "Replication check failed"',

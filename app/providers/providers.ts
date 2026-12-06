@@ -33,7 +33,7 @@ export interface Providers {
   null(): NullProvider;
   /**
    * Returns the Azure DevOps provider (organization of
-   * config/azure/cicd.ts), creating it on first use. It signs in with the
+   * config/shared/azure/cicd.ts), creating it on first use. It signs in with the
    * service principal of ARM_CLIENT_ID / ARM_CLIENT_SECRET / ARM_TENANT_ID,
    * which must be a member of the organization.
    */
@@ -48,7 +48,7 @@ export interface Providers {
   /**
    * Returns the AWS provider of us-east-1 (same account), creating it on
    * first use: Route 53 health check metrics exist only there, so their
-   * alarms and SNS topics are created in us-east-1. clouds/aws/index.ts
+   * alarms and SNS topics are created in us-east-1. backend/clouds/aws/index.ts
    * declares it whenever AWS is built, so that a destroy at build stage 1
    * can still remove those resources.
    */
@@ -67,7 +67,7 @@ export const createProviders = (scope: Construct): Providers => {
 
   if (isCloudEnabled("google") && !GOOGLE_PROJECT) {
     throw new Error(
-      `PROJECT_NAME in config/google/common.ts is not set for DEPLOY_ENV "${currentEnv()}".`,
+      `PROJECT_NAME in config/shared/google/common.ts is not set for DEPLOY_ENV "${currentEnv()}".`,
     );
   }
   const googleProvider = new GoogleProvider(scope, "google", {

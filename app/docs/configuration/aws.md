@@ -2,7 +2,7 @@
 
 [日本語](aws.ja.md)
 
-Directory: `config/aws/` (re-exported by `awssettings.ts`). Switches that turn features on or off are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
+Directory: `config/backend/aws/` (re-exported by `awssettings.ts`). `common.ts` and `alb.ts` are in `config/shared/aws/`, because more than one stack uses them. Switches that turn features on or off are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
 
 ## Common (`common.ts`)
 
@@ -180,7 +180,7 @@ Only PostgreSQL (5432) is opened in `myaws-db-sg`.
 | `ecr.forceDelete` | Delete the repository with its images on destroy | `boolean` | `true` | `false`: destroy fails while the repository contains images (CI/CD pushes images) |
 | `codebuild.computeType`, `image`, `type`, `privilegedMode` | Build environment | e.g. `BUILD_GENERAL1_SMALL`; image; `LINUX_CONTAINER`; `boolean` | **Required** | `privilegedMode` is needed for Docker builds |
 | `codebuild.securityGroupNames`, `subnetNames` | VPC placement | names | **Required** | |
-| `codebuild.repositoryUrl` | Source repository | URL | `appRepositoryUrl` (`config/cicd.ts`) | |
+| `codebuild.repositoryUrl` | Source repository | URL | `appRepositoryUrl` (`config/backend/cicd.ts`) | |
 | `codebuild.codeConnectionName` | Name of the CodeConnections connection to GitHub (`AVAILABLE`) | name, `byEnv` | `multicloud-github` | Created and approved before the deploy ([getting-started.md](../getting-started.md)). The ARN is looked up by name at plan time (the plan fails if no such connection exists). When set: the source is read through it, a webhook starts the build on pushes to `cicdTrigger.branches`, and the service role gets `codeconnections:*` on it. Empty: warning, no webhook |
 | `codebuild.environmentVariables` | Plain-text variables | `{ name, value }[]` | — | |
 | `codebuild.serviceRoleName` | IAM role | name in `iam.ts` | **Required** | |

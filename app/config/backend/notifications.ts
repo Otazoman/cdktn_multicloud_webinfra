@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Alert notifications shared by every cloud (config/<cloud>/monitoring.ts)
+// Alert notifications shared by every cloud (config/backend/<cloud>/monitoring.ts)
 // ---------------------------------------------------------------------------
 
 /**

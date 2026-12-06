@@ -8,7 +8,7 @@ import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});
 
-test("the connection's deletion policy comes from config/google/psa.ts", () => {
+test("the connection's deletion policy comes from config/backend/google/psa.ts", () => {
   const synth = synthCase({ name: "google-psa", overrides: FEATURE_SETS.allOn });
   const connections = resourcesOf(synth, "google_service_networking_connection");
   expect(connections).toHaveLength(1);

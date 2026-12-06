@@ -26,7 +26,7 @@ Each environment (`dev`, `stg`, `prod`) is deployed to its own cloud accounts.
 Run **one container per environment**: `DEPLOY_ENV` selects the environment,
 and the container gets that environment's credentials and secrets
 (`.env.<env>`, section 2), settings (`byEnv` in the config files, section 6)
-and state (`state/<env>/base.tfstate`, `backend.tfstate`).
+and state (`state/<env>/base.tfstate`, `backend.tfstate`, `frontend.tfstate`).
 
 Prepare `.env.<env>` **before** starting the container of the environment:
 the container reads it only when it starts. This includes the values found
@@ -69,7 +69,7 @@ The tool versions used to build the image (`NODE_VERSION`,
 `TERRAFORM_VERSION`, `OPENTOFU_VERSION`) stay in `.env` (from `.env.sample`).
 
 Regions, the Azure location and the Google Cloud project are set in
-`config/aws/common.ts`, `config/azure/common.ts` and `config/google/common.ts`.
+`config/shared/aws/common.ts`, `config/shared/azure/common.ts` and `config/shared/google/common.ts`.
 The Google Cloud project ID (`PROJECT_NAME`) is set per environment and is
 required for every environment where Google Cloud is enabled.
 
@@ -281,7 +281,7 @@ Cloud SQL (the Editor role is not sufficient).
 For CI/CD, cdktn grants roles to the build service account
 (`cloudbuild-deployer`), and for the API it lets the Cloud Run runtime
 service account read the database password secret
-(`config/apicontainer.ts`). Both need permission to change IAM policies (the
+(`config/backend/apicontainer.ts`). Both need permission to change IAM policies (the
 Editor role cannot). Grant the service account used by cdktn these roles, as
 the project owner (without them the deploy fails with
 `setIamPolicy ... denied` / `Policy update access denied` /
@@ -342,7 +342,7 @@ public zones are created, delegate them from the parent zone.
 
 When the parent zone is in Route 53 (usually of another AWS account), cdktn
 writes the NS records of every public zone into it during the deploy
-(`resources/publicDnsDelegation.ts`), so no manual registration is needed,
+(`shared/publicDnsDelegation.ts`), so no manual registration is needed,
 also after a destroy and a new deploy (the name servers may change). cdktn
 assumes an IAM role of the parent account with its own AWS credentials. Set
 it up once:
@@ -851,11 +851,11 @@ name and the country shown can differ) and separate lists of organizations.
 
 | Value | File | Item |
 |---|---|---|
-| `$GITHUB_OWNER`, `$GITHUB_REPO` | `config/cicd.ts` | `appRepository` (shared by every cloud) |
-| Branches that start the build | `config/cicd.ts` | `cicdTrigger.branches` (`byEnv`: dev `dev`, stg `staging`, prod `prod`) |
-| `$AWS_CONNECTION_NAME` | `config/aws/cicd/cicdsettings.ts` | `codebuild.codeConnectionName` (`byEnv`; default `multicloud-github`). The ARN is looked up by name at plan time |
-| `$GCP_CONNECTION_NAME` | `config/google/cicdsettings.ts` | `githubTrigger.connectionName` (the connection must be in the region of `cloudbuildPrivatePool.location`, `$GCP_REGION`) |
-| `$ADO_ORG`, `$ADO_PROJECT`, the service connection name from step 7 (`github.com_$GITHUB_OWNER`) | `config/azure/cicd.ts` | `organization`, `project`, `githubServiceConnectionName` (`byEnv`). The service principal of step 8 needs no config value (cdktn signs in with `ARM_CLIENT_ID` / `ARM_CLIENT_SECRET` / `ARM_TENANT_ID`) |
+| `$GITHUB_OWNER`, `$GITHUB_REPO` | `config/backend/cicd.ts` | `appRepository` (shared by every cloud) |
+| Branches that start the build | `config/backend/cicd.ts` | `cicdTrigger.branches` (`byEnv`: dev `dev`, stg `staging`, prod `prod`) |
+| `$AWS_CONNECTION_NAME` | `config/backend/aws/cicd/cicdsettings.ts` | `codebuild.codeConnectionName` (`byEnv`; default `multicloud-github`). The ARN is looked up by name at plan time |
+| `$GCP_CONNECTION_NAME` | `config/backend/google/cicdsettings.ts` | `githubTrigger.connectionName` (the connection must be in the region of `cloudbuildPrivatePool.location`, `$GCP_REGION`) |
+| `$ADO_ORG`, `$ADO_PROJECT`, the service connection name from step 7 (`github.com_$GITHUB_OWNER`) | `config/shared/azure/cicd.ts` | `organization`, `project`, `githubServiceConnectionName` (`byEnv`). The service principal of step 8 needs no config value (cdktn signs in with `ARM_CLIENT_ID` / `ARM_CLIENT_SECRET` / `ARM_TENANT_ID`) |
 | Object ID of step 10 | `.env.<env>` | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` |
 
 Without `codeConnectionName`, synth prints a warning and the CodeBuild
@@ -891,22 +891,22 @@ Global switches are in `config/commonsettings.ts`:
 | `clouds.<cloud>.features` | Per-cloud features: `vms`, `dbs` (managed databases), `storage` (file storage), `containers` (managed containers and their load balancers), `cicd`, `dns` (public DNS zones and records), `alerting` (notification targets and alarms), `logArchive` (archive container logs to object storage) |
 
 BGP inside addresses (APIPA) of each VPN pair, used with `haBgp`, are set in
-`config/vpn/addressPlan.ts`; `npx jest __tests__/addressPlan.test.ts` checks
-them. ASNs are set per cloud in `config/<cloud>/vpn.ts`.
+`config/backend/vpn/addressPlan.ts`; `npx jest __tests__/addressPlan.test.ts` checks
+them. ASNs are set per cloud in `config/backend/<cloud>/vpn.ts`.
 
 Features do not depend on VPN connections: a feature is created whenever its
 cloud and the feature are enabled, even with `useVpn = false`.
 
 Per-cloud settings (networks, VM sizes, database engines, container images,
-load balancers, VPN parameters, ...) are in `config/aws/`, `config/azure/` and
-`config/google/`.
+load balancers, VPN parameters, ...) are in `config/backend/aws/`, `config/backend/azure/` and
+`config/backend/google/`.
 
 ### Resource names
 
 Every resource name — including the names of sub-resources such as
 Application Gateway listeners or IP configurations — is set in the config file
 of the feature that creates it (for example VPN names in
-`config/<cloud>/vpn.ts`, subnet names in `config/<cloud>/vpc*/subnets.ts`).
+`config/backend/<cloud>/vpn.ts`, subnet names in `config/backend/<cloud>/vpc*/subnets.ts`).
 
 - Where an entry's `name` is a logical key referenced from other settings,
   the actual cloud-side name is set separately (`resourceName`, or a `names`
@@ -945,8 +945,8 @@ Before the first deploy, check the preparation of the features you enabled:
 ```bash
 echo "$DEPLOY_ENV"      # the environment of this container
 npx tsc --noEmit -p .   # type check
-cdktn diff base backend # review the plan
-cdktn deploy base backend
+cdktn diff base backend frontend # review the plan
+cdktn deploy base backend frontend
 ```
 
 If the deploy stops with a permission error (`AccessDenied`, `not
@@ -955,7 +955,7 @@ the message and run `cdktn deploy` again: the resources already created are
 in the state and are not created twice. Then add the missing permission to
 this guide.
 
-The state is written to `state/<env>/base.tfstate` and `state/<env>/backend.tfstate` (ignored by Git; keep
-it on the work machine).
+The state is written to `state/<env>/base.tfstate`, `state/<env>/backend.tfstate` and
+`state/<env>/frontend.tfstate` (ignored by Git; keep it on the work machine).
 
 See [operations.md](operations.md) for destroy procedures and known issues.

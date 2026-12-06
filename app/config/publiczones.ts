@@ -8,7 +8,7 @@
 //
 // Every load balancer whose dnsConfig.subdomain is used (build: true, with
 // features.dns) needs a build: true zone of the same cloud here; the
-// synthesis stops otherwise (clouds/hostnames.ts).
+// synthesis stops otherwise (shared/hostnames.ts).
 // ---------------------------------------------------------------------------
 
 import type { CloudId } from "./commonsettings";

@@ -100,7 +100,7 @@ export const googleAlertingConfig: {
       name: "journal-prune-failed",
       filter: 'resource.type="cloud_run_job" AND textPayload:"Journal pruning failed"',
     },
-    // The replication check job (Cloud Run job, config/replicationmonitoring.ts)
+    // The replication check job (Cloud Run job, config/backend/replicationmonitoring.ts)
     {
       name: "replication-check-failed",
       filter: 'resource.type="cloud_run_job" AND textPayload:"Replication check failed"',

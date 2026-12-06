@@ -84,7 +84,7 @@ export function assertUniquePublicZoneNames(
     if (owner) {
       throw new Error(
         `The public zone "${key}" is used by both ${owner} and ${cloud} (the same NS record in ` +
-          `the parent zone). Give each cloud its own PUBLIC_DOMAIN (config/<cloud>/common.ts).`,
+          `the parent zone). Give each cloud its own PUBLIC_DOMAIN (config/shared/<cloud>/common.ts).`,
       );
     }
     owners.set(key, cloud);

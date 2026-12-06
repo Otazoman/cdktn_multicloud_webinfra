@@ -37,7 +37,7 @@ export function createAwsMonitoring(ctx: AwsBuildContext): void {
     if (!topic) {
       throw new Error(
         `Notification target "${key}" referenced by alarm "${alarmName}" was not found. ` +
-          `Make sure it is defined in config/aws/monitoring.ts (notificationTargets).`,
+          `Make sure it is defined in config/backend/aws/monitoring.ts (notificationTargets).`,
       );
     }
     return topic.arn;
@@ -188,7 +188,7 @@ function createAwsUptimeChecks(ctx: AwsBuildContext): void {
       if (!target) {
         throw new Error(
           `Notification target "${key}" referenced by uptimeCheck.notify was not found. ` +
-            `Make sure it is defined in config/aws/monitoring.ts (notificationTargets).`,
+            `Make sure it is defined in config/backend/aws/monitoring.ts (notificationTargets).`,
         );
       }
       return {

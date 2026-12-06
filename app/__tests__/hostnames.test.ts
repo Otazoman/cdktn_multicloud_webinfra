@@ -26,14 +26,14 @@ const synth = () => synthCase({ name: "hostnames", overrides: FEATURE_SETS.allOn
 test("Google: two load balancers with the same host name", () => {
   gcpLbConfigs.forEach((c) => (c.build = true));
   expect(synth).toThrow(
-    /google: load balancers "run-regional-http-lb" and "run-regional-https-lb" both use the host name "api\.googletest\.tohonokai\.com".*config\/google\/cloudloadbalancing\.ts/,
+    /google: load balancers "run-regional-http-lb" and "run-regional-https-lb" both use the host name "api\.googletest\.tohonokai\.com".*config\/shared\/google\/cloudloadbalancing\.ts/,
   );
 });
 
 test("Azure: two Application Gateways with the same host name", () => {
   azureAppGwConfigs.forEach((c) => (c.build = true));
   expect(synth).toThrow(
-    /azure: load balancers "plain-https-appgw" and "plain-http-appgw" both use the host name "api\.azuretest\.tohonokai\.com".*config\/azure\/applicationgateway\.ts/,
+    /azure: load balancers "plain-https-appgw" and "plain-http-appgw" both use the host name "api\.azuretest\.tohonokai\.com".*config\/shared\/azure\/applicationgateway\.ts/,
   );
 });
 
@@ -43,7 +43,7 @@ test("AWS: two ALBs with the same host name", () => {
     c.dnsConfig = { subdomain: "awstest.tohonokai.com", fqdn: "api.awstest.tohonokai.com" };
   });
   expect(synth).toThrow(
-    /aws: load balancers "managed-https-alb" and "plain-http-alb" both use the host name "api\.awstest\.tohonokai\.com".*config\/aws\/alb\.ts/,
+    /aws: load balancers "managed-https-alb" and "plain-http-alb" both use the host name "api\.awstest\.tohonokai\.com".*config\/shared\/aws\/alb\.ts/,
   );
 });
 

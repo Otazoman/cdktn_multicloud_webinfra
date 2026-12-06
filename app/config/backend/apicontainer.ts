@@ -40,7 +40,7 @@ export const apiContainerConfig = {
     /**
      * Private DNS name of each node's database, used by the APIs of the other
      * clouds (DB_<NODE>_HOST) through the VPN; needs hostZones
-     * (config/<cloud>/privatezone.ts, config/azure/azuredatabase/databases.ts
+     * (config/backend/<cloud>/privatezone.ts, config/backend/azure/azuredatabase/databases.ts
      * cnameRecordName). AWS: the Aurora cluster (writer) endpoint. An API
      * reaches its own cloud's database (DB_HOST) by the database's own
      * endpoint, so one cloud alone needs no VPN or private DNS.
@@ -64,7 +64,7 @@ export const apiContainerConfig = {
     azurePrivateIp: process.env.AZURE_DB_PRIVATE_IP?.trim() || recordedAzureDbPrivateIp(),
   },
   /**
-   * Secret holding the app_api password (key in config/<cloud>/secrets.ts).
+   * Secret holding the app_api password (key in config/backend/<cloud>/secrets.ts).
    * Every node's app_api has the same password, so DB_PASSWORD and every
    * DB_<NODE>_PASSWORD reference this one secret of the container's cloud.
    */

@@ -98,12 +98,12 @@ export function createAzurePipelines(ctx: AzureBuildContext): void {
 
   const { scope, providers, azureProvider, azureVnetResources, acrRegistryMap, containerApps, journalPruneJobs, replicationCheckJobs } = ctx;
   const config = azureDevOpsConfig;
-  const label = `Azure pipeline "${config.pipeline.name}" (config/azure/cicd.ts)`;
+  const label = `Azure pipeline "${config.pipeline.name}" (config/shared/azure/cicd.ts)`;
 
   const registry = acrRegistryMap.get(target.acrName);
   if (!registry) {
     throw new Error(
-      `${label}: ACR "${target.acrName}" not found (or build: false) in config/azure/devops_acr_config.ts`,
+      `${label}: ACR "${target.acrName}" not found (or build: false) in config/backend/azure/devops_acr_config.ts`,
     );
   }
   const app = containerApps.get(target.containerAppName);
@@ -111,12 +111,12 @@ export function createAzurePipelines(ctx: AzureBuildContext): void {
   if (!app || !appConfig) {
     throw new Error(
       `${label}: Container App "${target.containerAppName}" not found (or build: false, or ` +
-        `containers disabled) in config/azure/containerapps.ts`,
+        `containers disabled) in config/backend/azure/containerapps.ts`,
     );
   }
   const subnet = azureVnetResources.subnets[config.pool.subnetName];
   if (!subnet) {
-    throw new Error(`${label}: subnet "${config.pool.subnetName}" not found in config/azure/vnet/subnets.ts`);
+    throw new Error(`${label}: subnet "${config.pool.subnetName}" not found in config/backend/azure/vnet/subnets.ts`);
   }
 
   // The Managed DevOps Pool service joins the agents to the VNet

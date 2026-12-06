@@ -46,7 +46,7 @@ export function createAwsCicd(ctx: AwsBuildContext): void {
           if (!ecs) {
             throw new Error(
               `${label}: ECS service "${config.deployTarget.ecsServiceName}" not found ` +
-                `(or build: false) in config/aws/ecs.ts`,
+                `(or build: false) in config/backend/aws/ecs.ts`,
             );
           }
           deploy = {
@@ -74,7 +74,7 @@ export function createAwsCicd(ctx: AwsBuildContext): void {
         } else {
           console.warn(
             `⚠️  Warning: codeConnectionName is not set for CodeBuild project "${config.name}"; ` +
-              `no webhook is created (config/aws/cicd/cicdsettings.ts).`,
+              `no webhook is created (config/backend/aws/cicd/cicdsettings.ts).`,
           );
         }
 

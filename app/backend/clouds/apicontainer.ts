@@ -93,7 +93,7 @@ function clusterSetupHostsOutput(stack: TerraformStack, nodes: CloudId[]): void 
 }
 
 /**
- * Environment of the API container on `cloud` (config/apicontainer.ts), or
+ * Environment of the API container on `cloud` (config/backend/apicontainer.ts), or
  * undefined when the cloud has no database (dbs feature off). The nodes are
  * the clouds whose dbs feature is enabled (topology "cluster"; one cloud
  * alone needs no VPN, two or more reach each other's databases through it,
@@ -168,7 +168,7 @@ export function apiLocalDbHost(
     throw new Error(
       `The API on ${cloud} needs exactly one PostgreSQL database built on ${cloud}; found ` +
         `${databases.length}${databases.length > 0 ? ` (${databases.map((d) => d.name).join(", ")})` : ""}. ` +
-        `Set build: false on the others (config/${cloud}/).`,
+        `Set build: false on the others (config/backend/${cloud}/).`,
     );
   }
   return databases[0].host;

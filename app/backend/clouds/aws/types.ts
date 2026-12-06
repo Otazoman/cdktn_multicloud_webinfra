@@ -10,7 +10,7 @@ import { Vpc as AwsVpc } from "@cdktn/provider-aws/lib/vpc";
 import { DataAwsRoute53Zone } from "@cdktn/provider-aws/lib/data-aws-route53-zone";
 import { LoadBalancerDnsInfo } from "../common";
 
-// Types of the AWS cloud module (clouds/aws).
+// Types of the AWS cloud module (backend/clouds/aws).
 
 // AWS VPC resources interface
 export interface AwsVpcResources {

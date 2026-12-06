@@ -73,7 +73,7 @@ zone: { createZone: true, delegateFromParent: true },
 
 ### 証明書の期限と更新の監視（`notifications.ts`）
 
-`config/frontend/notifications.ts`：宛先の既定は `ALERT_EMAILS`（`config/notifications.ts`）。フロントエンドの通知だけ別の宛先にするには `.env.<env>` に `FRONTEND_ALERT_EMAILS`（カンマ区切り）を設定します。
+`config/frontend/notifications.ts`：宛先の既定は `ALERT_EMAILS`（`config/backend/notifications.ts`）。フロントエンドの通知だけ別の宛先にするには `.env.<env>` に `FRONTEND_ALERT_EMAILS`（カンマ区切り）を設定します。
 
 | クラウド | 内容 | 閾値の設定 |
 |---|---|---|
@@ -113,7 +113,7 @@ Azure の更新アラートは、スケジュールされたクエリのルー�
 | `names.bucket` | S3 バケット名 | 文字列 | 自動：`<PROJECT_NAME>-aws-frontend-bucket-<key>` の接頭辞（37 文字以内、末尾は `-`）。AWS が一意な接尾辞を付ける | S3 のバケット名は全世界で一意。正確な名前を使うなら指定する |
 | `names.distribution` | ディストリビューションの Name タグ | 文字列 | `<PROJECT_NAME>-aws-frontend-distribution-<key>` | CloudFront には名前がないため、`Name` タグに使う |
 | `names.originAccessControl` | オリジンアクセスコントロールの名前 | 文字列 | `<PROJECT_NAME>-aws-frontend-oac-<key>` | |
-| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`config/aws/common.ts`） | 作成対象の AWS 公開ゾーン（`config/publiczones.ts`）に含まれること。なければ synth がエラーで止まる。作成対象のサイトの中で一意 |
+| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`config/shared/aws/common.ts`） | 作成対象の AWS 公開ゾーン（`config/publiczones.ts`）に含まれること。なければ synth がエラーで止まる。作成対象のサイトの中で一意 |
 | `certificateConfig.enabled` | `hostName` の証明書を作る | `boolean` | **必須** | `true` には `clouds.aws.features.dns` が必要（AWS の公開ゾーンは、その場合だけ base スタックが作る）。なければ synth がエラーで止まる。`false`：CloudFront の既定ドメイン（`xxxx.cloudfront.net`）で、CloudFront の既定の証明書を使って配信する。エイリアスも DNS レコードも作らない |
 | `certificateConfig.mode` | 証明書の取得方法 | `"AWS_MANAGED"` \| `"IMPORT"` | **必須** | `AWS_MANAGED`：ACM が `hostName` のゾーンで DNS 検証して発行する。`IMPORT`：下のファイルを ACM に取り込む |
 | `certificateConfig.certificatePath` | `IMPORT`：証明書ファイル | パス | — | synth のときに読む |
@@ -138,9 +138,9 @@ Azure の更新アラートは、スケジュールされたクエリのルー�
 | `build` | サイトを作り、検証する | `boolean` | **必須** | |
 | `name` | 論理名。`sites.ts` から参照する | 文字列 | **必須** | 作成対象の Google 静的サイトの中で一意 |
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | |
-| `names.bucket` | バケット名 | 文字列 | `<PROJECT_NAME>-frontend-<key>`（`config/google/common.ts` の `PROJECT_NAME`。Google のプロジェクト ID） | Cloud Storage のバケット名は全世界で一意。最大 63 文字で、`google` を含めない。違えば synth がエラーで止まる。既定の名前が使われていれば指定する |
+| `names.bucket` | バケット名 | 文字列 | `<PROJECT_NAME>-frontend-<key>`（`config/shared/google/common.ts` の `PROJECT_NAME`。Google のプロジェクト ID） | Cloud Storage のバケット名は全世界で一意。最大 63 文字で、`google` を含めない。違えば synth がエラーで止まる。既定の名前が使われていれば指定する |
 | `names.backendBucket` | バックエンドバケットの名前 | 文字列 | `<PROJECT_NAME>-google-frontend-backend-bucket-<key>`（`config/naming.ts` の `PROJECT_NAME`） | |
-| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`config/google/common.ts`） | 作成対象の Google 公開ゾーン（`config/publiczones.ts`）に含まれること。作成対象のサイトの中で一意 |
+| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`config/shared/google/common.ts`） | 作成対象の Google 公開ゾーン（`config/publiczones.ts`）に含まれること。作成対象のサイトの中で一意 |
 | `location` | バケットのロケーション | 文字列（例：`ASIA-NORTHEAST1`） | **必須** | |
 | `entry` | サイトの LB | `{ type: "dedicated", certificateConfig }` \| `{ type: "shared", lbName }` | **必須** | `dedicated`：サイト専用の LB を作り、`hostName` の証明書を持つ。`shared`：`lbName` は `loadbalancers.ts` の作成対象のエントリーでなければ synth がエラーで止まる |
 | `website.mainPageSuffix` | バケットのメインページ | 文字列 | `index.html` | |
@@ -187,7 +187,7 @@ LB ごとに作るもの：グローバルの固定 IP、URL マップ（最初�
 
 複数の Gateway（専用サイトと共有 Gateway）は、フロントエンドの VNet の Gateway 用 subnet（`10.200.0.0/24`、v2 では `/24` を推奨）を共有します。Gateway ごとに、パブリック IP、ID、証明書、更新ジョブ、リスナーの上限（Basic は Gateway 1 つあたりリスナー 5、ルーティング規則 5）を持ちます。同じリソース名になる Gateway が 2 つ以上ある場合（例：専用サイトのキーが共有 Gateway のキーと同じ）は synth が止まります。
 
-**最初の deploy の前に、リソースグループを手で作ってください。** cdktn は作りません。名前は `frontendAzureNetworkConfig.resourceGroupName`（既定は `config/azure/common.ts` の `RESOURCE_GROUP`）です。フロントエンドのリソースはこのグループに作られます。
+**最初の deploy の前に、リソースグループを手で作ってください。** cdktn は作りません。名前は `frontendAzureNetworkConfig.resourceGroupName`（既定は `config/shared/azure/common.ts` の `RESOURCE_GROUP`）です。フロントエンドのリソースはこのグループに作られます。
 
 | 項目 | 内容 | 指定できる値 | 既定値 | 備考 |
 |---|---|---|---|---|
@@ -196,7 +196,7 @@ LB ごとに作るもの：グローバルの固定 IP、URL マップ（最初�
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | |
 | `names.storageAccount` | ストレージアカウント名 | 3〜24 文字の小文字英数字 | `<PROJECT_NAME>azurefe<key>` | ストレージアカウント名は全世界で一意。既定の名前が無効なら synth が止まるので、名前を指定する |
 | `names.appGateway` | 専用サイトの Application Gateway | 文字列 | `<PROJECT_NAME>-azure-fe-appgw-<key>` | |
-| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`config/azure/common.ts`） | 作成対象の Azure 公開ゾーン（`config/publiczones.ts`）に含まれること。作成対象のサイトの中で一意 |
+| `hostName` | サイトを公開する名前 | ドメイン名 | `<name>.<PUBLIC_DOMAIN>`（`config/shared/azure/common.ts`） | 作成対象の Azure 公開ゾーン（`config/publiczones.ts`）に含まれること。作成対象のサイトの中で一意 |
 | `entry` | サイトの Gateway | `{ type: "dedicated", sku, capacity?, certificateConfig }` \| `{ type: "shared", lbName }` | **必須** | `dedicated`：サイト専用の Gateway を作り、`hostName` の証明書を付ける。`shared`：`lbName` は `appgateways.ts` の作成対象の項目であること。でなければ synth が止まる |
 | `entry.sku`（dedicated） | Gateway の SKU | `"Basic"` \| `"Standard_v2"` | **必須** | 下の Basic の注意 |
 | `entry.capacity`（dedicated） | インスタンス数 | 数値 | `1` | `Basic` は 1 または 2 |

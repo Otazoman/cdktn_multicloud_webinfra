@@ -46,7 +46,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
   if (isFeatureEnabled("aws", "containers") && albConfigs) {
     assertUniqueLoadBalancerHostNames(
       "aws",
-      "config/aws/alb.ts",
+      "config/shared/aws/alb.ts",
       albConfigs.filter((config) => config.build),
     );
     const awsAlbs: AwsAlbResourcesWithDns[] = albConfigs
@@ -116,7 +116,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
           if (httpsListeners.length > 0) {
             console.warn(
               `⚠️  Warning: ALB "${config.name}" has HTTPS listeners (${httpsListeners.join(", ")}) ` +
-                `but no certificate (certificateConfig in config/aws/alb.ts; AWS_MANAGED needs ` +
+                `but no certificate (certificateConfig in config/shared/aws/alb.ts; AWS_MANAGED needs ` +
                 `features.dns). The deploy will fail: AWS requires a certificate for HTTPS listeners.`,
             );
           }
@@ -260,13 +260,13 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
             if (!albRes || !config.targetGroupName) {
               throw new Error(
                 `ECS service "${config.name}": autoScaling.requestCountPerTarget needs the ` +
-                  `target group "${config.targetGroupName}" of an ALB in config/aws/alb.ts.`,
+                  `target group "${config.targetGroupName}" of an ALB in config/shared/aws/alb.ts.`,
               );
             }
             requestCountResourceLabel = `${albRes.alb.arnSuffix}/${albRes.targetGroups[config.targetGroupName].arnSuffix}`;
           }
 
-          // The API (config/apicontainer.ts): the ECS service CI/CD deploys
+          // The API (config/backend/apicontainer.ts): the ECS service CI/CD deploys
           // to, when AWS has a database. The password comes from Secrets
           // Manager, read by the execution role when a task starts.
           const api = apiServiceNames.has(config.name)
@@ -290,7 +290,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
             if (!secret) {
               throw new Error(
                 `ECS service "${config.name}" (API): secret "${apiContainerConfig.passwordSecretKey}" ` +
-                  `not found in config/aws/secrets.ts`,
+                  `not found in config/backend/aws/secrets.ts`,
               );
             }
             apiSecrets = api.passwordVariables.map((name) => ({
@@ -368,7 +368,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
             addTerraformDependency(ecs.service, apiSecretPolicy);
           }
 
-          // Journal pruning job (config/apicontainer.ts journalPrune): runs
+          // Journal pruning job (config/backend/apicontainer.ts journalPrune): runs
           // the latest revision of the API's task definition, which CI/CD
           // registers with each deployed image, with the command overridden.
           if (api && apiContainerConfig.journalPrune.enabled) {
@@ -454,7 +454,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
             addTerraformDependency(schedule, schedulerPolicy);
           }
 
-          // Replication check job (config/replicationmonitoring.ts): the same
+          // Replication check job (config/backend/replicationmonitoring.ts): the same
           // task definition as the journal pruning job, with its own command
           // and schedule.
           if (api && replicationMonitoringConfig.job.enabled) {

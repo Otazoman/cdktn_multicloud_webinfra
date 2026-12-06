@@ -17,7 +17,7 @@ export function lookupGooglePublicZones(ctx: GoogleBuildContext): void {
 
   assertPublicZonesForLoadBalancers(
     "google",
-    "config/google/cloudloadbalancing.ts",
+    "config/shared/google/cloudloadbalancing.ts",
     gcpLbConfigs.filter((c) => c.build),
     publicZoneDomains("google"),
   );

@@ -143,7 +143,7 @@ describe("enabled (defaults: firehose, deleteOnDestroy)", () => {
       s.destination.startsWith("storage.googleapis.com/"),
     );
     expect(sink.unique_writer_identity).toBe(true);
-    // Every Cloud Run service that is built (config/google/cloudrun.ts)
+    // Every Cloud Run service that is built (config/backend/google/cloudrun.ts)
     expect(sink.filter).toBe(
       'resource.type="cloud_run_revision" AND (' +
         gcpRunConfigs

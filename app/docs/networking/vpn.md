@@ -23,18 +23,18 @@ Each pair flag creates a **direct** connection:
 
 | File | Role |
 |---|---|
-| `resources/vpnResources.ts` | Creates the hub gateway of each participating cloud (`hubGatewaySteps`), then runs each enabled pair (`pairwiseConnectionSteps`) |
-| `resources/vpn/awsGoogleVpn.ts`, `awsAzureVpn.ts`, `googleAzureVpn.ts` | One module per pair, all with the signature `(ctx: CloudContext, resources: VpnResources, isSingleTunnel: boolean)` |
-| `resources/vpn/helpers.ts` | Shared helpers, including `azureVngApipaAddresses()` |
-| `config/vpn/addressPlan.ts` | BGP inside addresses (APIPA) and the Google–Azure pre-shared key |
-| `config/<cloud>/vpn.ts` | Per-cloud gateway settings, ASNs and resource names |
+| `backend/vpnResources.ts` | Creates the hub gateway of each participating cloud (`hubGatewaySteps`), then runs each enabled pair (`pairwiseConnectionSteps`) |
+| `backend/vpn/awsGoogleVpn.ts`, `awsAzureVpn.ts`, `googleAzureVpn.ts` | One module per pair, all with the signature `(ctx: CloudContext, resources: VpnResources, isSingleTunnel: boolean)` |
+| `backend/vpn/helpers.ts` | Shared helpers, including `azureVngApipaAddresses()` |
+| `config/backend/vpn/addressPlan.ts` | BGP inside addresses (APIPA) and the Google–Azure pre-shared key |
+| `config/backend/<cloud>/vpn.ts` | Per-cloud gateway settings, ASNs and resource names |
 
 ASNs: AWS 64512, Google Cloud 65000, Azure 65515.
 
 ## BGP inside addresses (haBgp)
 
 Each tunnel uses a /30 with one address per side, defined in
-`config/vpn/addressPlan.ts`:
+`config/backend/vpn/addressPlan.ts`:
 
 | Pair | Layout |
 |---|---|

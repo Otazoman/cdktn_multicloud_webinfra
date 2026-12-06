@@ -102,7 +102,7 @@ export function createAwsStaticSites(
   const endpoints: AwsSiteEndpoint[] = [];
   if (!isCloudEnabled("aws")) return endpoints;
 
-  // Declared whenever AWS is built (same as clouds/aws/index.ts), so that
+  // Declared whenever AWS is built (same as backend/clouds/aws/index.ts), so that
   // the certificates' provider exists for the destroy as well
   const usEast1 = providers.awsUsEast1();
 

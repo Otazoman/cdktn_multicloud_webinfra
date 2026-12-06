@@ -116,7 +116,7 @@ export const awsAlertingConfig: {
       metricName: "JournalPruneFailed",
       metricNamespace: "Custom/API",
     },
-    // The replication check job (config/replicationmonitoring.ts): same task
+    // The replication check job (config/backend/replicationmonitoring.ts): same task
     // definition and log group
     {
       name: "replication-check-failed",
@@ -162,7 +162,7 @@ export const awsAlertingConfig: {
       })),
     ),
     // Retained WAL of the Aurora cluster's replication slots (bytes; the
-    // threshold of config/replicationmonitoring.ts, FEAT-06 §3). Aurora
+    // threshold of config/backend/replicationmonitoring.ts, FEAT-06 §3). Aurora
     // storage grows by itself: this alarm warns about the cost, not a stop.
     {
       alarmName: "aurora-transaction-logs-disk-usage",

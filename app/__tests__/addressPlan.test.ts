@@ -1,5 +1,5 @@
 /**
- * Validates config/vpn/addressPlan.ts (BGP inside addresses per cloud pair).
+ * Validates config/backend/vpn/addressPlan.ts (BGP inside addresses per cloud pair).
  */
 import { vpnAddressPlan } from "../config/backend/vpn/addressPlan";
 

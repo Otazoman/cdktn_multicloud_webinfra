@@ -1,7 +1,7 @@
 /**
  * Service Networking peered DNS domains: Cloud SQL resolves the private DNS
  * names of the other clouds (aws.inner, azure.inner) through the VPC, for
- * the logical replication subscriptions (config/google/privatezone.ts).
+ * the logical replication subscriptions (config/backend/google/privatezone.ts).
  */
 import { apiContainerConfig } from "../config/backend/apicontainer";
 import { FEATURE_SETS, synthCase } from "../scripts/dev/synthMatrix";

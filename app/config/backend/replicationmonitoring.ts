@@ -6,11 +6,11 @@
 // - the job runs `node dist/replication-check.js` (application
 //   src/replication-check.ts) with the API's image and settings, on a
 //   schedule of its own (every 5 minutes), and fails with a "Replication
-//   check failed" log line on any problem (config/<cloud>/monitoring.ts
-//   and config/azure/azuremonitor.ts alert on it)
+//   check failed" log line on any problem (config/backend/<cloud>/monitoring.ts
+//   and config/backend/azure/azuremonitor.ts alert on it)
 // - the thresholds are passed to the job as environment variables and also
-//   used by the native metric alarms of the databases (config/<cloud>/
-//   monitoring.ts, config/azure/azuremonitor.ts)
+//   used by the native metric alarms of the databases (config/backend/<cloud>/
+//   monitoring.ts, config/backend/azure/azuremonitor.ts)
 // ---------------------------------------------------------------------------
 
 import { buildStage } from "../buildstage";
@@ -39,7 +39,7 @@ export const replicationMonitoringConfig = {
   job: {
     /**
      * Build stage 3 (after CI/CD has deployed the API), like the journal
-     * pruning job (config/apicontainer.ts journalPrune.enabled)
+     * pruning job (config/backend/apicontainer.ts journalPrune.enabled)
      */
     enabled: buildStage() >= 3,
     /** Every 5 minutes, per cloud, each cloud's own syntax */

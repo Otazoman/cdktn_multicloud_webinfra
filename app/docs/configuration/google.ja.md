@@ -2,7 +2,7 @@
 
 [English](google.md)
 
-ディレクトリ: `config/google/`（`googlesettings.ts` がまとめて export）。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
+ディレクトリ: `config/backend/google/`（`googlesettings.ts` がまとめて export）。`common.ts` と `cloudloadbalancing.ts` は、複数のスタックが使うため `config/shared/google/` にあります。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
 
 ## 共通（`common.ts`）
 
@@ -158,11 +158,11 @@
 | `githubTrigger.build` | トリガーを作る | `boolean` | — | |
 | `githubTrigger.name`、`key` | トリガーの名前、アドレスのキー | 文字列 | **必須**、key = `name` | |
 | `githubTrigger.connectionName` | Cloud Build の GitHub 接続（第 2 世代） | 名前 | **必須** | deploy の前に gcloud で作って承認する。リージョンは `cloudbuildPrivatePool.location`（[getting-started.ja.md](../getting-started.ja.md)） |
-| `githubTrigger.repositoryName`、`remoteUri` | 接続に登録するリポジトリ | 名前、HTTPS の URL | `appRepository`（`config/cicd.ts`） | |
+| `githubTrigger.repositoryName`、`remoteUri` | 接続に登録するリポジトリ | 名前、HTTPS の URL | `appRepository`（`config/backend/cicd.ts`） | |
 | `githubTrigger.filename` | リポジトリ内のビルドの定義 | パス | `cloudbuild.yaml` | |
 | `githubTrigger.serviceAccountId` | ビルドを実行するサービスアカウント（cdktn が作る） | 6〜30 文字 | `cloudbuild-deployer` | `logging.logWriter`、`cloudbuild.workerPoolUser`（プロジェクト）、`artifactregistry.writer`（リポジトリ）が付く |
 | `githubTrigger.deployTarget.cloudRunServiceName` | ビルドがデプロイする Cloud Run のサービス | `cloudrun.ts` のサービスの `name`（`build: true`） | — | `_SERVICE` として渡す。サービスアカウントには、そのサービスへの `run.developer` と、既定の Compute のサービスアカウントへの `iam.serviceAccountUser` が付く。そのサービスのイメージは Terraform が無視する。指定しないと、`cloudbuild.yaml` はデプロイの手順で失敗する |
-| トリガーのブランチ | push でビルドを起動するブランチ | `config/cicd.ts` の `cicdTrigger.branches` | dev `dev`、stg `staging`、prod `prod` | `_REGION`、`_AR_REPOSITORY`、`_WORKER_POOL` は常に渡す |
+| トリガーのブランチ | push でビルドを起動するブランチ | `config/backend/cicd.ts` の `cicdTrigger.branches` | dev `dev`、stg `staging`、prod `prod` | `_REGION`、`_AR_REPOSITORY`、`_WORKER_POOL` は常に渡す |
 | `tags` | ラベル | マップ | — | |
 
 ## ログ（`cloudlogging.ts`）

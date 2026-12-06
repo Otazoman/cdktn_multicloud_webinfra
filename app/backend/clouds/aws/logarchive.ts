@@ -14,7 +14,7 @@ export function createAwsLogArchiveResources(ctx: AwsBuildContext): void {
   const config = awsLogArchiveConfig;
   if (!config.bucket.name) {
     throw new Error(
-      "awsLogArchiveConfig.bucket.name (config/aws/monitoring.ts) is required when " +
+      "awsLogArchiveConfig.bucket.name (config/backend/aws/monitoring.ts) is required when " +
         "clouds.aws.features.logArchive is enabled (S3 bucket names are globally unique).",
     );
   }

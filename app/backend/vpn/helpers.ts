@@ -169,7 +169,7 @@ export function createAwsVpnRoutes(
 
 // ---------------------------------------------------------------------------
 // Helper: resolve a CloudWatch Log Group ARN created up-front by
-// clouds/aws/index.ts (see cloudwatchlogs.ts for the naming convention).
+// backend/clouds/aws/index.ts (see cloudwatchlogs.ts for the naming convention).
 // Throws if the log group is missing so that misconfiguration is caught
 // early instead of silently disabling tunnel logging. Returns undefined when
 // tunnel logs are disabled (customerGateways.<destination>.logs = false).
@@ -203,7 +203,7 @@ export function getCgwLogGroupArn(
 // Shared by every "Google <-> X" connection (currently AWS and Azure). New
 // "Google <-> NewCloud" connections should be able to call this directly.
 // Parameters are grouped into an options object because this function is
-// only used by the VPN modules under `resources/vpn/`, so changing its
+// only used by the VPN modules under `backend/vpn/`, so changing its
 // signature has no callers outside them to worry about.
 // ---------------------------------------------------------------------------
 

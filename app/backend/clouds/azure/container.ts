@@ -84,7 +84,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             throw new Error(
               `Container Apps environment "${config.environmentName}" logs need the ` +
                 `Log Analytics Workspace: set azureMonitorConfig.isEnabled to true, or logs ` +
-                `to false (azureAcaEnvironmentSettings in config/azure/containerapps.ts).`,
+                `to false (azureAcaEnvironmentSettings in config/backend/azure/containerapps.ts).`,
             );
           }
 
@@ -99,7 +99,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             if (!acr) {
               throw new Error(
                 `Container App "${config.name}" (CI/CD deploy target): ACR "${cicdTarget.acrName}" ` +
-                  `not found (or build: false) in config/azure/devops_acr_config.ts`,
+                  `not found (or build: false) in config/backend/azure/devops_acr_config.ts`,
               );
             }
             const pull = createAzureIdentityWithRoles(scope, azureProvider, {
@@ -112,7 +112,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             pullRoles = pull.roleAssignments;
           }
 
-          // The API (config/apicontainer.ts): the app CI/CD deploys to, when
+          // The API (config/backend/apicontainer.ts): the app CI/CD deploys to, when
           // Azure has a database. The password comes from the Key Vault
           // secret, which is set from the Azure VM: referenced only once
           // azureSecretReady (a missing secret stops the revision).
@@ -172,7 +172,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
                 const subnet = azureSubnetConfigs.find((s) => s.name === name);
                 if (!subnet) {
                   throw new Error(
-                    `Container App "${config.name}": allowedSourceSubnets "${name}" not found in config/azure/vnet/subnets.ts`,
+                    `Container App "${config.name}": allowedSourceSubnets "${name}" not found in config/backend/azure/vnet/subnets.ts`,
                   );
                 }
                 return subnet.cidr;
@@ -214,7 +214,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
           // ... and the Key Vault role before it reads the secret
           secretRoles.forEach((role) => addTerraformDependency(aca.app, role));
 
-          // Journal pruning job (config/apicontainer.ts journalPrune): the
+          // Journal pruning job (config/backend/apicontainer.ts journalPrune): the
           // API's image (read from the deployed app; CI/CD updates the job
           // afterwards), settings, registry and secret, in the same
           // environment (VNet).
@@ -289,7 +289,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             ctx.journalPruneJobs.set(config.name, job);
           }
 
-          // Replication check job (config/replicationmonitoring.ts): the same
+          // Replication check job (config/backend/replicationmonitoring.ts): the same
           // shape as the journal pruning job, with its own command and schedule
           if (api && replicationMonitoringConfig.job.enabled) {
             if (!keyVaultSecrets || !secretEnv) {
@@ -416,7 +416,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
       if (azureAppGwConfigs) {
         assertUniqueLoadBalancerHostNames(
           "azure",
-          "config/azure/applicationgateway.ts",
+          "config/shared/azure/applicationgateway.ts",
           azureAppGwConfigs.filter((config) => config.build),
         );
         const azureAppGws: AzureAppGwResourcesWithDns[] = azureAppGwConfigs
@@ -575,7 +575,7 @@ function resolveAppGwCertificates(
   const label = `Application Gateway "${config.name}" (Let's Encrypt certificates)`;
   const keyVault = ctx.keyVault;
   if (!keyVault) {
-    throw new Error(`${label}: the Key Vault (config/azure/secrets.ts) was not created`);
+    throw new Error(`${label}: the Key Vault (config/backend/azure/secrets.ts) was not created`);
   }
   const zone = publicZones[config.dnsConfig?.subdomain ?? ""];
   if (!zone) {
@@ -587,7 +587,7 @@ function resolveAppGwCertificates(
   if (!environment) {
     throw new Error(
       `${label}: Container Apps environment "${azureCertRenewalConfig.environmentName}" ` +
-        `(config/azure/certrenewal.ts) is not built`,
+        `(config/shared/azure/certrenewal.ts) is not built`,
     );
   }
 

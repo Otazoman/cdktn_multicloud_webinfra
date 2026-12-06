@@ -37,18 +37,18 @@ export interface AwsEcsSettings {
   bakeTime?: number;
   enableExec?: boolean;
   autoScaling?: AutoScalingConfig;
-  /** Role names in config/aws/iam.ts; infraRoleName only for BLUE_GREEN */
+  /** Role names in config/backend/aws/iam.ts; infraRoleName only for BLUE_GREEN */
   executionRoleName: string;
   taskRoleName: string;
   infraRoleName?: string;
-  /** Must be a log group of config/aws/cloudwatchlogs.ts */
+  /** Must be a log group of config/backend/aws/cloudwatchlogs.ts */
   cloudwatchLogGroupName: string;
   containerName: string;
   image: string;
   port: number;
   securityGroupNames: string[];
   subnetNames: string[];
-  /** Target groups / listeners of config/aws/alb.ts */
+  /** Target groups / listeners of config/shared/aws/alb.ts */
   targetGroupName?: string;
   targetGroupNameGreen?: string;
   listenerName?: string;
@@ -82,13 +82,13 @@ export const awsEcsConfigs: AwsEcsSettings[] = [
       memoryPolicyName: "api-service-mem-scaling",
     },
     // IAM roles used by this service. Names must match the role names
-    // defined in config/aws/iam.ts (iamRolesConfig).
+    // defined in config/backend/aws/iam.ts (iamRolesConfig).
     executionRoleName: "ecs-task-execution-role",
     taskRoleName: "ecs-task-role",
     // Only required when deploymentStrategy is "BLUE_GREEN".
     infraRoleName: "ecs-infrastructure-role",
     // CloudWatch Log Group used by this service's container logs. Name
-    // must match an entry in config/aws/cloudwatchlogs.ts.
+    // must match an entry in config/backend/aws/cloudwatchlogs.ts.
     cloudwatchLogGroupName: "/aws/ecs/api-service",
     containerName: "api-container",
     // Placeholder until CI/CD deploys the API (which listens on 8080);

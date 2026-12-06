@@ -13,7 +13,7 @@ import { createVpnResources } from "../backend/vpnResources";
  * MultiCloudBackendStack
  *
  * Orchestrates resource creation across all registered clouds
- * (clouds/registry.ts).
+ * (backend/clouds/registry.ts).
  *
  * Each cloud's resources (VPC → PublicDNS → Storage → DB → VM → Containers → DNS A-records)
  * are fully self-contained within their own orchestrator. This ensures that Construct

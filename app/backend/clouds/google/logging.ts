@@ -31,14 +31,14 @@ export function createGoogleLogging(ctx: GoogleBuildContext): void {
     label: string;
   }> = [];
 
-  // Same condition as the Google VPN gateway (resources/vpnResources.ts)
+  // Same condition as the Google VPN gateway (backend/vpnResources.ts)
   if (useVpn && isCloudConnected("google")) {
     sources.push({
       key: "vpn",
       filter: 'resource.type="vpn_gateway" OR resource.type="gce_router"',
       logs: googleVpnParams.logs,
       logBucket: googleVpnParams.logBucket,
-      label: "googleVpnParams (config/google/vpn.ts)",
+      label: "googleVpnParams (config/backend/google/vpn.ts)",
     });
   }
 
@@ -53,7 +53,7 @@ export function createGoogleLogging(ctx: GoogleBuildContext): void {
             `resource.labels.service_name="${config.name}"`,
           logs: config.logs,
           logBucket: config.logBucket,
-          label: `Cloud Run service "${config.name}" (config/google/cloudrun.ts)`,
+          label: `Cloud Run service "${config.name}" (config/backend/google/cloudrun.ts)`,
         });
       });
   }
@@ -73,7 +73,7 @@ export function createGoogleLogging(ctx: GoogleBuildContext): void {
     ) {
       throw new Error(
         `Log bucket "${source.logBucket}" referenced by ${source.label} was not found. ` +
-          `Make sure it is defined in config/google/cloudlogging.ts (googleLogBucketsConfig).`,
+          `Make sure it is defined in config/backend/google/cloudlogging.ts (googleLogBucketsConfig).`,
       );
     }
     const names = googleLogRouteNames[source.key];

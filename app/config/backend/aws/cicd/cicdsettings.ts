@@ -5,7 +5,7 @@ import { byEnv } from "../../../environment";
  * AWS ECR & CodeBuild Multiple Configurations
  *
  * The build definition is buildspec.yml of the application repository
- * (config/cicd.ts). Pushes to the branches of cicdTrigger start the build
+ * (config/backend/cicd.ts). Pushes to the branches of cicdTrigger start the build
  * through a webhook when codeConnectionName is set.
  */
 export const awsCicdConfigs = [
@@ -38,10 +38,10 @@ export const awsCicdConfigs = [
       codeConnectionName: byEnv({ default: "multicloud-github" }),
       environmentVariables: [{ name: "ENV_NAME", value: "production" }],
       // IAM role used by this CodeBuild project. Name must match a role
-      // name defined in config/aws/iam.ts (iamRolesConfig).
+      // name defined in config/backend/aws/iam.ts (iamRolesConfig).
       serviceRoleName: "codebuild-service-role",
       // CloudWatch Log Group used by this CodeBuild project's build logs.
-      // Name must match an entry in config/aws/cloudwatchlogs.ts.
+      // Name must match an entry in config/backend/aws/cloudwatchlogs.ts.
       cloudwatchLogGroupName: "/aws/codebuild/api-service-cicd",
     },
     // ECS service the build deploys to (name in ecs.ts). The cluster,

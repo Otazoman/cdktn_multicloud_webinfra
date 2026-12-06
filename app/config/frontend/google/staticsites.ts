@@ -24,7 +24,7 @@ export interface GoogleStaticSiteSettings {
     bucket?: string;
     backendBucket?: string;
   };
-  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of config/google/common.ts) */
+  /** Name the site is served under (default: `${name}.${PUBLIC_DOMAIN}`, PUBLIC_DOMAIN of config/shared/google/common.ts) */
   hostName?: string;
   /** Bucket location, e.g. "ASIA-NORTHEAST1" */
   location: string;

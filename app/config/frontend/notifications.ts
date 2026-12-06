@@ -3,7 +3,7 @@
 // Notification targets are per cloud: an SNS topic (AWS, us-east-1), a
 // notification channel (Google) and an action group (Azure).
 //
-// Recipients default to ALERT_EMAILS (config/notifications.ts). Set
+// Recipients default to ALERT_EMAILS (config/backend/notifications.ts). Set
 // FRONTEND_ALERT_EMAILS in .env.<env> (comma-separated) to send the frontend
 // alerts elsewhere.
 // ---------------------------------------------------------------------------

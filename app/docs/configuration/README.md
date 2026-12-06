@@ -4,13 +4,15 @@
 
 All settings live in `config/`. Nothing else needs to be edited to change what is deployed.
 
+The settings are grouped by the stack that uses them: `config/backend/` (backend stack), `config/frontend/` (frontend stack), `config/base/` (base stack), `config/shared/<cloud>/` (used by more than one stack) and the global files at the top of `config/`. See [AGENTS.md](../../AGENTS.md) (section 6.1).
+
 | Document | Covers |
 |---|---|
 | [common.md](common.md) | Environments, accounts, feature switches, VPN connections, naming, address plan, credentials and secrets (`.env.<env>`) |
 | [frontend.md](frontend.md) | `config/frontend/` (frontend sites, AWS and Google static sites) |
-| [aws.md](aws.md) | `config/aws/` |
-| [google.md](google.md) | `config/google/` |
-| [azure.md](azure.md) | `config/azure/` |
+| [aws.md](aws.md) | `config/backend/aws/` |
+| [google.md](google.md) | `config/backend/google/` |
+| [azure.md](azure.md) | `config/backend/azure/` |
 
 ## How to read the tables
 

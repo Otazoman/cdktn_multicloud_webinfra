@@ -13,7 +13,7 @@ import { DataGoogleDnsManagedZone } from "@cdktn/provider-google/lib/data-google
 import { ITerraformDependable } from "cdktn";
 import { LoadBalancerDnsInfo } from "../common";
 
-// Types of the Google Cloud module (clouds/google).
+// Types of the Google Cloud module (backend/clouds/google).
 
 // Google Cloud VPC resources interface
 export interface GoogleVpcResources {

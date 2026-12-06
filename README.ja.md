@@ -33,13 +33,13 @@ docker compose -p cdktn-dev exec cdktn-webinfra bash
 
 # コンテナの中（作業ディレクトリ: /app）
 npm install
-cdktn diff base backend        # plan を確認する
-cdktn deploy base backend       # リソースを作る
+cdktn diff base backend frontend        # plan を確認する
+cdktn deploy base backend frontend       # リソースを作る
 ```
 
 最初の deploy の前に、クラウド側の準備（必要な API、IAM の権限、証明書と鍵）を済ませてください。手順は [app/docs/getting-started.ja.md](app/docs/getting-started.ja.md) にあります。
 
-すべてを削除するには `cdktn destroy backend base` を実行します。サービスによっては追加の作業や 2 回目の実行が必要です。[app/docs/operations.ja.md](app/docs/operations.ja.md) を参照してください。
+すべてを削除するには `cdktn destroy frontend backend base` を実行します。サービスによっては追加の作業や 2 回目の実行が必要です。[app/docs/operations.ja.md](app/docs/operations.ja.md) を参照してください。
 
 ## ドキュメント
 

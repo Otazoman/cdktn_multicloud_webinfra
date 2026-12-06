@@ -17,18 +17,22 @@ For the design, see [docs/architecture.md](docs/architecture.md),
 | Path | Description |
 |---|---|
 | `app.ts` | Entry point |
-| `stacks/` | `BaseStack` (public DNS zones) and `MultiCloudBackendStack` (everything else) |
+| `stacks/` | `BaseStack` (public DNS zones), `MultiCloudBackendStack` (everything else) and `FrontendStack` (static sites). Each stack only wires the modules of its layer below |
+| `base/` | Public DNS zones of the clouds (`publicZoneResources.ts`, `publicZones/<cloud>.ts`); created by `BaseStack` |
+| `backend/` | Everything of the backend stack: `clouds/` (see below), `vpnResources.ts` + `vpn/` (VPN, one module per cloud pair) and `privateZoneResources.ts` + `privatezone/` (private DNS, one module per cloud) |
+| `frontend/` | Static sites per cloud (`<cloud>/staticsites.ts`), the public names (`publicName.ts`) and their monitoring (`monitoring.ts`); created by `FrontendStack` |
+| `shared/` | Used by more than one stack: host names (`hostnames.ts`), the public DNS delegation (`publicDnsDelegation.ts`), the public zone names (`publicZoneNames.ts`) and the `PublicZones` type (`types.ts`) |
 | `providers/` | Terraform provider declarations (the only place providers are created) |
-| `clouds/` | Cloud registry (`registry.ts`), shared types (`types.ts`: per-cloud outputs and the `CloudContext` passed to cross-cloud modules) and one module per cloud (`aws/`, `azure/`, `google/`: `index.ts` for the foundations, one file per feature, `types.ts` for the cloud's types) |
-| `config/` | All settings (reference: [docs/configuration/](docs/configuration/README.md)). `commonsettings.ts` holds the global switches (read through `features.ts` / `connections.ts`); `aws/`, `azure/`, `google/` hold per-cloud settings (regions in `common.ts`) |
-| `resources/` | Cross-cloud orchestrators: VPN (`vpnResources.ts` + `vpn/`, one module per cloud pair) and private DNS (`privateZoneResources.ts` + `privatezone/`, one module per cloud) |
+| `backend/clouds/` | Cloud registry (`registry.ts`), shared types (`types.ts`: per-cloud outputs and the `CloudContext` passed to cross-cloud modules) and one module per cloud (`aws/`, `azure/`, `google/`: `index.ts` for the foundations, one file per feature, `dns.ts` for the lookup of the public zones, `types.ts` for the cloud's types) |
+| `config/` | All settings (reference: [docs/configuration/](docs/configuration/README.md)). `commonsettings.ts` and the other top-level files hold the global settings (switches read through `features.ts` / `connections.ts`). `base/`, `shared/`, `backend/` and `frontend/` hold the settings of each stack; `shared/<cloud>/` holds the settings used by more than one stack (regions and names in `common.ts`) |
 | `constructs/` | Resource definitions grouped by category (network, VPN, DB, storage, containers, ...) |
 | `utils/` | Shared helpers (e.g. `addTerraformDependency`) |
 | `scripts/` | VM startup script and development tools (`scripts/dev/`) |
 | `__tests__/` | Tests |
 | `docs/` | Documentation (`docs/ai/` contains internal working notes) |
 
-Data flows in one direction: `config` → `clouds` / `resources` → `constructs`.
+Data flows in one direction: `config` → `base` / `backend` / `frontend` / `shared` → `constructs`.
+The `base` and `frontend` stacks do not import from `backend/`; `shared/` is the only place both sides use.
 
 ## Supported services
 
@@ -54,9 +58,9 @@ Run inside the container from this directory.
 | `npm install` | Install dependencies |
 | `cdktn get` | Generate the provider bindings of `cdktf.json` into `.gen/` (Azure DevOps). Run after `npm install` and after changing `cdktf.json` |
 | `cdktn synth` | Generate Terraform configuration into `cdktf.out/` |
-| `cdktn diff base backend` | Show the plan of both stacks |
-| `cdktn deploy base backend` | Apply (`base` first; see [docs/operations.md](docs/operations.md), "Stacks") |
-| `cdktn destroy backend base` | Delete all resources (see [docs/operations.md](docs/operations.md)) |
+| `cdktn diff base backend frontend` | Show the plan of the three stacks |
+| `cdktn deploy base backend frontend` | Apply (`base` first; see [docs/operations.md](docs/operations.md), "Stacks") |
+| `cdktn destroy frontend backend base` | Delete all resources (see [docs/operations.md](docs/operations.md)) |
 | `npx tsc --noEmit -p .` | Type check |
 | `npx jest __tests__/synth-matrix.test.ts` | Regression test: synthesizes every env × VPN connection pattern and checks invariants |
 
@@ -74,7 +78,7 @@ The output files contain secrets from the environment variables (`.env.<env>`); 
 
 ## Terraform state
 
-State is stored locally per environment (`state/<env>/base.tfstate` and `state/<env>/backend.tfstate`,
+State is stored locally per environment (`state/<env>/base.tfstate`, `backend.tfstate` and `frontend.tfstate`,
 ignored by git; see docs/operations.md to move an older `terraform.app.tfstate`). It contains
 secrets in plain text — keep it out of version control and back it up securely.
 

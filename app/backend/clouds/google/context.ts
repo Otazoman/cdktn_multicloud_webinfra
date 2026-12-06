@@ -21,7 +21,7 @@ export interface GoogleBuildContext {
   psaDependencies: ITerraformDependable[] | undefined;
   /** Cloud Run services by name, set by the containers feature */
   cloudRunServices: Record<string, CloudRunV2Service>;
-  /** Secret Manager secrets by key (config/google/secrets.ts), set by the dbs feature */
+  /** Secret Manager secrets by key (config/backend/google/secrets.ts), set by the dbs feature */
   dbSecrets?: Map<string, SecretManagerSecret>;
   /** Journal pruning jobs by the Cloud Run service whose image they run, set by the containers feature */
   journalPruneJobs: Record<string, CloudRunV2Job>;

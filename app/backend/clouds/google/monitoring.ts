@@ -110,7 +110,7 @@ export function createGoogleMonitoring(ctx: GoogleBuildContext): void {
           if (!names) {
             throw new Error(
               `Notification target "${key}" referenced by alert policy "${policy.displayName}" was not found. ` +
-                `Make sure it is defined in config/google/monitoring.ts (notificationTargets).`,
+                `Make sure it is defined in config/backend/google/monitoring.ts (notificationTargets).`,
             );
           }
           return names;

@@ -12,7 +12,7 @@ import { SubnetNetworkSecurityGroupAssociation } from "@cdktn/provider-azurerm/l
 import { VirtualNetwork } from "@cdktn/provider-azurerm/lib/virtual-network";
 import { LoadBalancerDnsInfo } from "../common";
 
-// Types of the Azure cloud module (clouds/azure).
+// Types of the Azure cloud module (backend/clouds/azure).
 
 type AzureDatabaseOutput = ReturnType<typeof createAzureDatabases>[number];
 

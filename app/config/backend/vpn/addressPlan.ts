@@ -11,7 +11,7 @@
 //     (Azure custom APIPA range).
 //
 // AWS <-> Google uses the inside addresses assigned by AWS, so it has no
-// entry here. ASNs are set per cloud in config/<cloud>/vpn.ts.
+// entry here. ASNs are set per cloud in config/backend/<cloud>/vpn.ts.
 // ---------------------------------------------------------------------------
 
 export interface AwsAzureTunnelAddress {

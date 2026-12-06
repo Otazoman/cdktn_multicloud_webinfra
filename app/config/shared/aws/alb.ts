@@ -3,12 +3,12 @@ import { apiContainerConfig } from "../../backend/apicontainer";
 import { PUBLIC_DOMAIN } from "./common";
 
 // Health check of the API target groups: readiness (/readyz) once the API
-// image is deployed, "/" before (config/apicontainer.ts readinessProbe)
+// image is deployed, "/" before (config/backend/apicontainer.ts readinessProbe)
 const apiHealthCheckPath = apiContainerConfig.readinessProbe ? "/readyz" : "/";
 
 /**
  * ALB settings: the construct's AlbConfig with security group / subnet
- * *names* (resolved to IDs by clouds/aws/container.ts), plus DNS and
+ * *names* (resolved to IDs by backend/clouds/aws/container.ts), plus DNS and
  * certificate settings.
  */
 export interface AwsAlbSettings

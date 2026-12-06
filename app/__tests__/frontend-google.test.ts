@@ -1,6 +1,6 @@
 /**
  * Google static sites (FEAT-05 PR3): config/frontend/google/*.ts, built by
- * frontends/google/staticsites.ts into the frontend stack. The config arrays
+ * frontend/google/staticsites.ts into the frontend stack. The config arrays
  * are changed in memory for each test and restored afterwards.
  */
 import * as fs from "fs";

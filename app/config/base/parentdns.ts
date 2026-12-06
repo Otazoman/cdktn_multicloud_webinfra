@@ -2,7 +2,7 @@
 // Delegation of the public DNS zones from the parent zone
 // (docs/getting-started.md, "Parent zone delegation")
 //
-// The public zones of the clouds (PUBLIC_DOMAIN of config/<cloud>/common.ts,
+// The public zones of the clouds (PUBLIC_DOMAIN of config/shared/<cloud>/common.ts,
 // features.dns) are sub-domains of a parent zone in Route 53 of another AWS
 // account. When state/<env>/parent-dns.json exists, cdktn writes the NS
 // records of each public zone into the parent zone, assuming an IAM role of

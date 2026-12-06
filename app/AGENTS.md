@@ -196,16 +196,24 @@ If additional improvements are identified, report them separately and do not imp
 
 ## 6. Project Architecture
 
+The app has three stacks (`app.ts`). Each stack owns one layer of modules:
+
+- `base` (`stacks/BaseStack.ts`): public DNS zones and their delegation
+- `backend` (`stacks/MultiCloudBackendStack.ts`): everything else
+- `frontend` (`stacks/FrontendStack.ts`): static sites and public names
+
 The project follows this general dependency direction:
 
 ```text
-stacks
+stacks  (BaseStack / MultiCloudBackendStack / FrontendStack)
    ↓
-clouds (per-cloud modules)  /  resources (cross-cloud: VPN, private DNS)
-   ↓                              ↓
-constructs                 ←  utils (shared helpers)
+base/  |  backend/  |  frontend/        (per-stack modules)
+   ↓               ↓                     ↓
+shared/ (used by more than one stack)
+   ↓
+constructs           ←  utils (shared helpers)
 
-config     → read by clouds / resources (and by utils for naming)
+config     → read by the stacks' modules (and by utils for naming)
 providers  → declared once in providers/providers.ts, passed down
 ```
 
@@ -225,12 +233,39 @@ Configuration should describe:
 
 Do not put resource creation logic in configuration files.
 
-### 6.2 clouds and resources
+Configuration is split by stack:
 
-`clouds/` holds one module per cloud (`clouds/<cloud>/index.ts` for the
-foundations, one file per feature, `context.ts`, `types.ts`) and the cloud
-registry (`clouds/registry.ts`). `resources/` holds the cross-cloud modules
-(VPN, private DNS). Both layers are responsible for:
+- `config/` (top level): global settings (`commonsettings.ts`, `environment.ts`,
+  `features.ts`, `connections.ts`, `naming.ts`, `buildstage.ts`, `publiczones.ts`)
+- `config/base/`: the parent zone delegation (`parentdns.ts`)
+- `config/shared/<cloud>/`: settings that more than one stack reads (`common.ts`
+  with regions and names; load balancer, CI/CD and certificate renewal settings)
+- `config/backend/`: the backend stack (`<cloud>/`, `vpn/addressPlan.ts`, `cicd.ts`,
+  `notifications.ts`, `replicationmonitoring.ts`, `apicontainer.ts`).
+  `config/backend/<cloud>/awssettings.ts`, `azuresettings.ts`, `googlesettings.ts`
+  re-export the backend and shared settings of each cloud.
+- `config/frontend/`: the frontend stack
+
+Known exceptions (the stack that reads a file is not the stack that owns it):
+`config/shared/aws/alb.ts` imports `config/backend/apicontainer.ts`, and
+`config/frontend/notifications.ts` imports `config/backend/notifications.ts`.
+
+### 6.2 backend, base, frontend and shared
+
+`backend/clouds/` holds one module per cloud (`backend/clouds/<cloud>/index.ts`
+for the foundations, one file per feature, `context.ts`, `types.ts`, and
+`dns.ts` for the lookup of the public zones) and the cloud registry
+(`backend/clouds/registry.ts`). `backend/vpnResources.ts` (+ `backend/vpn/`) and
+`backend/privateZoneResources.ts` (+ `backend/privatezone/`) are the cross-cloud
+modules of the backend stack. `base/` creates the public zones
+(`base/publicZones/<cloud>.ts`). `frontend/` holds the static sites per cloud
+(`frontend/<cloud>/staticsites.ts`), the public names (`publicName.ts`) and
+their monitoring (`monitoring.ts`). `shared/` holds what more than one stack
+uses: host names (`hostnames.ts`), the public DNS delegation
+(`publicDnsDelegation.ts`), the public zone names (`publicZoneNames.ts`) and
+the `PublicZones` type (`types.ts`).
+
+These modules are responsible for:
 
 - reading configuration
 - enable/disable decisions
@@ -244,15 +279,20 @@ They may import:
 - config (switches through `config/features.ts` / `config/connections.ts`)
 - constructs
 - providers
-- shared types (`clouds/*/types.ts`, `clouds/types.ts`, `resources/vpn/types.ts`)
-- utils
+- shared types (`shared/types.ts`, `backend/clouds/types.ts`, `backend/clouds/*/types.ts`, `backend/vpn/types.ts`)
+- shared/ and utils
 
-They must not import stacks.
+Import rules between stacks:
 
-Cross-cloud modules receive everything through a single `CloudContext`
-(`clouds/types.ts`); do not add positional parameters per cloud.
+- `base/` and `frontend/` import only from `base/`, `shared/`, `constructs/`,
+  `config/`, `utils/` and `providers/`. They must not import `backend/`.
+- `backend/` must not import `base/` or `frontend/`.
+- `shared/` must not import `backend/`, `base/` or `frontend/`.
 
-Resource-level orchestration should remain in this layer.
+The backend cross-cloud modules receive everything through a single `CloudContext`
+(`backend/clouds/types.ts`); do not add positional parameters per cloud.
+
+Resource-level orchestration should remain in these layers.
 
 ### 6.3 constructs
 
@@ -274,7 +314,7 @@ Constructs:
 - should not manage application state
 - should not introduce unrelated side effects
 
-Resource composition and orchestration should generally remain in `resources`.
+Resource composition and orchestration should generally remain in the stack modules (`backend/`, `base/`, `frontend/`).
 
 ### 6.4 stacks
 
@@ -284,10 +324,12 @@ Stacks should primarily connect resources together.
 
 Stacks:
 
-- may import resources
+- may import the modules of their own layer (`base/`, `backend/` or `frontend/`)
+  and `shared/`
+- may import `providers/providers.ts` (`createProviders`) and the configuration
+  switches (`config/environment.ts`, `config/commonsettings.ts`)
 - must not directly import constructs
-- must not directly import configuration
-- must not directly import providers
+- must not directly import the configuration of individual resources
 - should not contain individual resource implementation logic
 
 Stack-level conditional logic should be limited to project-wide/common settings where appropriate.
@@ -300,30 +342,39 @@ The current project structure is approximately:
 
 ```text
 /app
-├── __tests__            synth-matrix / addressPlan tests
-├── clouds
-│   ├── registry.ts      cloud registry
-│   ├── types.ts         CloudOutputs / CloudContext
-│   ├── common.ts        shared types
-│   └── aws | azure | google
-│       ├── index.ts     foundations + feature calls
-│       ├── context.ts   values shared between feature modules
-│       ├── types.ts
-│       └── dns.ts / storage.ts / database.ts / compute.ts / container.ts / cicd.ts
-├── config
-│   ├── commonsettings.ts   global switches (read via features.ts / connections.ts)
-│   ├── features.ts / connections.ts / naming.ts
-│   ├── vpn/addressPlan.ts
-│   └── aws | azure | google
+├── __tests__            synth-matrix / addressPlan tests, per-feature tests
+├── app.ts               entry point: BaseStack, MultiCloudBackendStack, FrontendStack
+├── backend              backend stack modules
+│   ├── clouds
+│   │   ├── registry.ts  cloud registry
+│   │   ├── types.ts     CloudOutputs / CloudModule / CloudContext
+│   │   ├── common.ts    shared types
+│   │   ├── healthurls.ts, apicontainer.ts
+│   │   └── aws | azure | google
+│   │       ├── index.ts     foundations + feature calls
+│   │       ├── context.ts   values shared between feature modules
+│   │       ├── types.ts
+│   │       └── dns.ts (lookup of the public zones) / storage.ts / database.ts / compute.ts / container.ts / cicd.ts ...
+│   ├── vpnResources.ts  cross-cloud VPN
+│   ├── vpn/             VPN modules per cloud pair, helpers.ts, types.ts
+│   ├── privateZoneResources.ts  cross-cloud private DNS
+│   └── privatezone/     aws.ts / azure.ts / google.ts / helpers.ts
+├── base                 base stack modules
+│   ├── publicZoneResources.ts
+│   └── publicZones/     aws.ts / azure.ts / google.ts (create the public zones)
+├── config               see 6.1 and 8
 ├── constructs           one directory per resource category
-├── frontends            frontend orchestrators per cloud (aws/), called from stacks/FrontendStack.ts
+├── frontend             frontend stack modules
+│   ├── aws | azure | google/staticsites.ts
+│   ├── publicName.ts    public names (weighted Route 53 records)
+│   └── monitoring.ts    certificate expiry monitoring
 ├── providers            providers.ts (the only place providers are created)
-├── resources            cross-cloud: vpnResources.ts + vpn/, privateZoneResources.ts + privatezone/
-├── stacks
-├── utils                naming.ts, terraformDependency.ts
-├── scripts              vm_init.sh, dev/ (synth comparison tools)
-├── docs                 documentation (docs/ai: AI working notes)
-└── app.ts
+├── shared               used by more than one stack
+│   ├── hostnames.ts, publicDnsDelegation.ts, publicZoneNames.ts, types.ts
+├── stacks               BaseStack.ts, MultiCloudBackendStack.ts, FrontendStack.ts
+├── utils                naming.ts, terraformDependency.ts, branchPattern.ts
+├── scripts              vm_init.sh, build-stage.sh, before-destroy.sh, azure/cert-renew.sh, dev/ (synth comparison tools)
+└── docs                 documentation (docs/ai: AI working notes)
 ```
 
 Do not restructure this directory layout without explicit approval.
@@ -361,15 +412,23 @@ name goes in `resourceName` or a `names` block.
 
 ### 8.2 Cloud-Specific Configuration
 
-Cloud-specific directories contain resource-specific configuration.
+Cloud-specific directories contain resource-specific configuration, in the
+directory of the stack that uses them (`config/backend/<cloud>/`,
+`config/frontend/<cloud>/`, `config/shared/<cloud>/`, see 6.1).
 
 Example:
 
 ```text
 config/
-├── aws/
-├── azure/
-└── google/
+├── backend/
+│   ├── aws/
+│   ├── azure/
+│   └── google/
+├── frontend/
+│   ├── aws/ · azure/ · google/
+├── shared/
+│   ├── aws/ · azure/ · google/
+└── base/
 ```
 
 Resource configuration should support the existing project's enable/disable pattern.

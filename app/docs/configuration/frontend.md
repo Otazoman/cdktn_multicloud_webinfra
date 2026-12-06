@@ -73,7 +73,7 @@ An alias record (AWS) and plain `A` records (Google, Azure) in one weighted set,
 
 ### Certificate expiry and renewal monitoring (`notifications.ts`)
 
-`config/frontend/notifications.ts`: recipients default to `ALERT_EMAILS` (`config/notifications.ts`); set `FRONTEND_ALERT_EMAILS` in `.env.<env>` (comma-separated) to send the frontend alerts elsewhere.
+`config/frontend/notifications.ts`: recipients default to `ALERT_EMAILS` (`config/backend/notifications.ts`); set `FRONTEND_ALERT_EMAILS` in `.env.<env>` (comma-separated) to send the frontend alerts elsewhere.
 
 | Cloud | What | Threshold setting |
 |---|---|---|
@@ -113,7 +113,7 @@ The table and column names are the ones Microsoft documents for Container Apps w
 | `names.bucket` | S3 bucket name | string | Generated: a prefix of `<PROJECT_NAME>-aws-frontend-bucket-<key>` (at most 37 characters, ending with `-`), and AWS appends a unique suffix | S3 bucket names are globally unique. Set it to use an exact name |
 | `names.distribution` | Name tag of the distribution | string | `<PROJECT_NAME>-aws-frontend-distribution-<key>` | CloudFront has no name; used as the `Name` tag |
 | `names.originAccessControl` | Name of the origin access control | string | `<PROJECT_NAME>-aws-frontend-oac-<key>` | |
-| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`config/aws/common.ts`) | Must lie in a built AWS public zone (`config/publiczones.ts`), otherwise the synthesis stops. Unique among the built sites |
+| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`config/shared/aws/common.ts`) | Must lie in a built AWS public zone (`config/publiczones.ts`), otherwise the synthesis stops. Unique among the built sites |
 | `certificateConfig.enabled` | Create a certificate for `hostName` | `boolean` | **Required** | `true` needs `clouds.aws.features.dns` (the base stack creates the AWS public zone only then), otherwise the synthesis stops. `false`: the site is served on the CloudFront domain (`xxxx.cloudfront.net`) with the CloudFront default certificate. No alias and no DNS record |
 | `certificateConfig.mode` | How the certificate is obtained | `"AWS_MANAGED"` \| `"IMPORT"` | **Required** | `AWS_MANAGED`: ACM issues it with DNS validation in the zone of `hostName`. `IMPORT`: the files below are uploaded to ACM |
 | `certificateConfig.certificatePath` | `IMPORT`: certificate file | path | — | Read at synthesis |
@@ -138,9 +138,9 @@ Outputs: bucket name, distribution id, distribution domain name (`aws-static-<ke
 | `build` | Create the site and check it | `boolean` | **Required** | |
 | `name` | Logical name, referenced from `sites.ts` | string | **Required** | Unique among the built Google static sites |
 | `key` | Terraform address key | string | `name` | |
-| `names.bucket` | Bucket name | string | `<PROJECT_NAME>-frontend-<key>` (`PROJECT_NAME` of `config/google/common.ts`, i.e. the Google project ID) | Cloud Storage bucket names are global. At most 63 characters and must not contain `google`; the synthesis stops otherwise. Set it when the default is taken |
+| `names.bucket` | Bucket name | string | `<PROJECT_NAME>-frontend-<key>` (`PROJECT_NAME` of `config/shared/google/common.ts`, i.e. the Google project ID) | Cloud Storage bucket names are global. At most 63 characters and must not contain `google`; the synthesis stops otherwise. Set it when the default is taken |
 | `names.backendBucket` | Name of the backend bucket | string | `<PROJECT_NAME>-google-frontend-backend-bucket-<key>` (`PROJECT_NAME` of `config/naming.ts`) | |
-| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`config/google/common.ts`) | Must lie in a built Google public zone (`config/publiczones.ts`). Unique among the built sites |
+| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`config/shared/google/common.ts`) | Must lie in a built Google public zone (`config/publiczones.ts`). Unique among the built sites |
 | `location` | Bucket location | string, e.g. `ASIA-NORTHEAST1` | **Required** | |
 | `entry` | Load balancer of the site | `{ type: "dedicated", certificateConfig }` \| `{ type: "shared", lbName }` | **Required** | `dedicated`: the site gets its own load balancer, with its certificate for `hostName`. `shared`: `lbName` must be a built entry of `loadbalancers.ts`, otherwise the synthesis stops |
 | `website.mainPageSuffix` | Main page of the bucket | string | `index.html` | |
@@ -185,7 +185,7 @@ Notes:
 
 Several gateways (dedicated sites and shared gateways) share the frontend VNet's gateway subnet (`10.200.0.0/24`, `/24` recommended for v2). Each gateway has its own public IP, identity, certificate, renewal job and listener limits (Basic: 5 listeners and 5 routing rules per gateway). The synthesis stops when two gateways would get the same resource name (for example a dedicated site key equal to a shared gateway key).
 
-Before the first deploy, the **resource group must exist**: it is created by hand, not by cdktn. Its name is `frontendAzureNetworkConfig.resourceGroupName` (default: `RESOURCE_GROUP` of `config/azure/common.ts`). The frontend resources are created in it.
+Before the first deploy, the **resource group must exist**: it is created by hand, not by cdktn. Its name is `frontendAzureNetworkConfig.resourceGroupName` (default: `RESOURCE_GROUP` of `config/shared/azure/common.ts`). The frontend resources are created in it.
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -194,7 +194,7 @@ Before the first deploy, the **resource group must exist**: it is created by han
 | `key` | Terraform address key | string | `name` | |
 | `names.storageAccount` | Storage account name | 3-24 lowercase letters and digits | `<PROJECT_NAME>azurefe<key>` | Storage account names are globally unique. A default that is not valid stops the synthesis: set the name |
 | `names.appGateway` | Application Gateway of a dedicated site | string | `<PROJECT_NAME>-azure-fe-appgw-<key>` | |
-| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`config/azure/common.ts`) | Must lie in a built Azure public zone (`config/publiczones.ts`). Unique among the built sites |
+| `hostName` | Name the site is served under | domain name | `<name>.<PUBLIC_DOMAIN>` (`config/shared/azure/common.ts`) | Must lie in a built Azure public zone (`config/publiczones.ts`). Unique among the built sites |
 | `entry` | Gateway of the site | `{ type: "dedicated", sku, capacity?, certificateConfig }` \| `{ type: "shared", lbName }` | **Required** | `dedicated`: the site gets its own gateway with its certificate for `hostName`. `shared`: `lbName` must be a built entry of `appgateways.ts`, otherwise the synthesis stops |
 | `entry.sku` (dedicated) | Gateway SKU | `"Basic"` \| `"Standard_v2"` | **Required** | See the Basic notes below |
 | `entry.capacity` (dedicated) | Instances | number | `1` | `Basic`: 1 or 2 |

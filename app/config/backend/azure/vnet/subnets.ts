@@ -62,7 +62,7 @@ export const subnets = [
     ],
   },
   {
-    // Build agents of the Managed DevOps Pool (config/azure/cicd.ts). The
+    // Build agents of the Managed DevOps Pool (config/shared/azure/cicd.ts). The
     // agents need outbound internet access (GitHub, package registries).
     name: "devops-pool-subnet",
     resourceName: "my-azure-vnet-devops-pool-subnet",
