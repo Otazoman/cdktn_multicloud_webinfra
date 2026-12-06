@@ -252,10 +252,14 @@ Configuration is split by stack:
 Config files of one stack do not import config files of another stack:
 `src/config/shared/` and `src/config/frontend/` do not import `src/config/backend/`.
 
-A config file imports only `src/config/`, types (`import type`), and `src/utils/env.ts`
-(the pure helper for environment variables). Existing type-only imports of
-`src/constructs/` types in `src/config/` (8 files) are kept as they are; this is an open
-question (docs/ai/feat07_layout_cleanup_design.md, PR-b notes).
+A config file imports only:
+
+- `src/config/` (other config files),
+- `src/utils/env.ts` (the pure helper for environment variables), and
+- types from `src/constructs/`, and only as type-only imports (`import type`).
+  Type-only imports are erased at compile time; config must not import any value
+  (function, class, constant) from `src/constructs/`, `src/stacks/`, `src/providers/`,
+  `src/loaders/` or `src/shared/`.
 
 ### 6.2 backend, base, frontend and shared
 

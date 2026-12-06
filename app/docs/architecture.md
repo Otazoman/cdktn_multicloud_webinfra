@@ -35,7 +35,7 @@ src/shared/   used by more than one stack: hostnames.ts, publicZoneNames.ts, typ
 Import rules: `src/stacks/base/` and `src/stacks/frontend/` import only `src/stacks/base/`, `src/shared/`,
 `src/constructs/`, `src/config/`, `src/utils/` and `src/providers/`; neither imports `src/stacks/backend/`.
 `src/stacks/backend/` does not import `src/stacks/base/` or `src/stacks/frontend/`. `src/config/shared/` and
-`src/config/frontend/` do not import `src/config/backend/` (see [AGENTS.md](../AGENTS.md), section 6.1).
+`src/config/frontend/` do not import `src/config/backend/`. A config file imports only `src/config/`, `src/utils/env.ts`, and types from `src/constructs/` (type-only imports) (see [AGENTS.md](../AGENTS.md), section 6.1).
 
 ## Flow
 

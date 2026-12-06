@@ -264,8 +264,8 @@ app/
   - 次のコミット: docs と、コメント・エラーメッセージの path の書き換え
   - 最後のコミット: `scripts/azure/cert-renew.sh` のコメント（合成結果に入るため別コミット）
 - 判断:
-  - `config/backend/crosscloud.ts`: 名前付きの再エクスポートのまま残した（PR-a で承認した入口）。定義は移していない。残す・定義を移す・削除する、のどれにするかは未決（利用者の判断）。
-  - `src/config/` から `src/constructs/` の型を import している 8 ファイルがある（type-only）。§6.1 は「型（`import type`）」と書いた。このままにするかは未決。
+  - `src/config/backend/crosscloud.ts`: 名前付きの再エクスポートのまま残した（PR-a で承認した入口）。定義は移していない。利用者が承認: 当面は残す。保留: ファイル名の統一の段階（次の段階）で見直す。
+  - `src/config/` から `src/constructs/` の型を import している 8 ファイルがある（type-only）。利用者が承認: config は `src/constructs/` の型だけを `import type` で import してよい。AGENTS.md §6.1 に明記した。
   - 「`src/config/` は `src/utils/env.ts` だけを import する」は、`src/config/shared/notifications.ts` などで実行時に使っている。§6.1 に入れた。
 - 検証（各コミット）:
   - `tsc --noEmit`: 成功。

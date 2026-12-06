@@ -34,6 +34,8 @@ src/shared/   複数のスタックで使うもの: hostnames.ts、publicZoneNam
 
 import の規則: `src/stacks/base/` と `src/stacks/frontend/` が import してよいのは `src/stacks/base/`、`src/shared/`、`src/constructs/`、`src/config/`、`src/utils/`、`src/providers/` だけです。どちらも `src/stacks/backend/` を import しません。`src/stacks/backend/` は `src/stacks/base/` と `src/stacks/frontend/` を import しません。`src/config/shared/` と `src/config/frontend/` は `src/config/backend/` を import しません（[AGENTS.md](../AGENTS.md) の 6.1 節）。
 
+config の import の規則: `src/config/` は `src/config/`、`src/utils/env.ts`、`src/constructs/` の型（`import type` のみ）だけを import します（[AGENTS.md](../AGENTS.md) の 6.1 節）。
+
 ## 処理の流れ
 
 1. `createProviders()` が AWS、Google Cloud、Azure の provider を宣言します。補助の provider（null）は、`providers.null(alias)` で必要なときに作られます。
