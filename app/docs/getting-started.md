@@ -256,6 +256,7 @@ Enable the APIs for the features you use:
 | Secret Manager (with Cloud SQL) | Secret Manager API |
 | Journal pruning job (`apiContainerConfig.journalPrune.enabled`) | Cloud Scheduler API (without it the deploy fails with `Cloud Scheduler API has not been used in project ... or it is disabled`), Cloud Run Admin API |
 | HTTPS load balancer with `managedSsl.mode: "CERTIFICATE_MANAGER"` | Certificate Manager API (`certificatemanager.googleapis.com`) |
+| Static sites (`config/frontend/google/`) | Compute Engine API (`compute.googleapis.com`), Cloud DNS API (`dns.googleapis.com`), Cloud Storage API (`storage.googleapis.com`), and Certificate Manager API when a site uses `CERTIFICATE_MANAGER` |
 | CI/CD | Cloud Build API, Secret Manager API (GitHub connection), Artifact Registry API, Cloud Run Admin API, IAM API, Service Networking API (the private pool uses Private Service Access) |
 
 ```bash

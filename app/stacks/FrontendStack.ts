@@ -3,6 +3,7 @@ import { Construct } from "constructs";
 import * as path from "path";
 import { currentEnv } from "../config/environment";
 import { createAwsStaticSites } from "../frontends/aws/staticsites";
+import { createGoogleStaticSites } from "../frontends/google/staticsites";
 import { createProviders } from "../providers/providers";
 
 /**
@@ -27,5 +28,6 @@ export class FrontendStack extends TerraformStack {
 
     // ── Static sites per cloud ──────────────────────────────────────────────
     createAwsStaticSites(this, providers);
+    createGoogleStaticSites(this, providers);
   }
 }

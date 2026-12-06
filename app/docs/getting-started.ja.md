@@ -214,6 +214,7 @@ cdktn が使う IAM ユーザーに、有効にするリソースの権限に加
 | Secret Manager（Cloud SQL と一緒に使う） | Secret Manager API |
 | 変更履歴の削除ジョブ（`apiContainerConfig.journalPrune.enabled`） | Cloud Scheduler API（ないと、deploy が `Cloud Scheduler API has not been used in project ... or it is disabled` で失敗します）、Cloud Run Admin API |
 | `managedSsl.mode: "CERTIFICATE_MANAGER"` の HTTPS のロードバランサー | Certificate Manager API（`certificatemanager.googleapis.com`） |
+| 静的サイト（`config/frontend/google/`） | Compute Engine API（`compute.googleapis.com`）、Cloud DNS API（`dns.googleapis.com`）、Cloud Storage API（`storage.googleapis.com`）。サイトが `CERTIFICATE_MANAGER` を使うときは Certificate Manager API も |
 | CI/CD | Cloud Build API、Secret Manager API（GitHub との接続）、Artifact Registry API、Cloud Run Admin API、IAM API、Service Networking API（プライベートプールがプライベート サービス アクセスを使うため） |
 
 ```bash

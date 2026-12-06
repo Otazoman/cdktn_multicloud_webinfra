@@ -31,7 +31,7 @@ The app has three stacks (`app.ts`):
 |---|---|---|
 | `base` | Public DNS zones of the clouds (`config/publiczones.ts`, features.dns) and their NS records in the parent zone | `state/<env>/base.tfstate` |
 | `backend` | Everything else: networks, databases, platforms, load balancers, DNS A records, private DNS | `state/<env>/backend.tfstate` |
-| `frontend` | Frontend sites (`config/frontend/`): AWS static sites (S3 bucket, CloudFront, certificate, DNS records of the site) | `state/<env>/frontend.tfstate` |
+| `frontend` | Frontend sites (`config/frontend/`): AWS static sites (S3 bucket, CloudFront, certificate, DNS records of the site) and Google static sites (Cloud Storage bucket, global load balancer, certificate, DNS records of the site) | `state/<env>/frontend.tfstate` |
 
 The backend and the frontend look the zones up by name, so `base` is deployed
 first and destroyed last. The frontend does not depend on the backend. The
@@ -49,6 +49,16 @@ To deploy or destroy only the frontend (it needs only `base`):
 cdktn deploy base frontend
 cdktn destroy frontend base
 ```
+
+Notes on the Google static sites (`config/frontend/google/`):
+
+- A bucket with objects is not deleted unless its `forceDestroy` is `true`. The
+  example sets it to `true` in dev only (`byEnv`); in other environments empty the bucket
+  before `cdktn destroy`, or the destroy fails.
+- A Google-managed certificate (`CERTIFICATE_MANAGER`) is issued only after its DNS
+  records exist and Google has checked them. The first deploy of the load balancer
+  can finish before the certificate is active, and HTTPS then fails until it is.
+  The issuance time has not been measured yet.
 
 In the text, `cdktn deploy`, `cdktn diff` and `cdktn destroy` without stack
 names mean the commands above. To run one stack alone, add
