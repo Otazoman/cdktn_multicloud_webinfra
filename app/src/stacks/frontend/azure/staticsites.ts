@@ -7,7 +7,7 @@
  * per host name. Let's Encrypt certificates are renewed by a Container Apps
  * job (scripts/azure/cert-renew.sh) into the frontend Key Vault and read by
  * the gateway with a user-assigned identity; the deploy waits for the first
- * issuance (scripts/azure-cert-job-wait.sh). The A records of each host name
+ * issuance (scripts/azure/cert-job-wait.sh). The A records of each host name
  * point to the gateway's public IP in the Azure public zone that contains it.
  */
 import { DataAzurermDnsZone } from "@cdktn/provider-azurerm/lib/data-azurerm-dns-zone";
@@ -514,7 +514,8 @@ function createLetsEncryptCertificate(
         scriptPath: path.join(
           process.cwd(),
           "scripts",
-          "azure-cert-job-wait.sh"
+          "azure",
+          "cert-job-wait.sh"
         ),
         timeoutSeconds: azureCertRenewalConfig.deployWaitTimeoutSeconds,
       },

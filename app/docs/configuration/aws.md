@@ -2,7 +2,7 @@
 
 [日本語](aws.ja.md)
 
-Directory: `src/config/backend/aws/`. `common.ts` and `alb.ts` are in `src/config/shared/aws/`, because more than one stack uses them. Switches that turn features on or off are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
+Directory: `src/config/backend/aws/`. `common.ts` and `albs.ts` are in `src/config/shared/aws/`, because more than one stack uses them. Switches that turn features on or off are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
 
 ## Common (`common.ts`)
 
@@ -115,7 +115,22 @@ Only PostgreSQL (5432) is opened in `myaws-db-sg`.
 | `storageEncrypted` | Encryption | `boolean` | — | |
 | `tags` | Tags | map | — | |
 
-## Secrets (`secrets.ts`, `awsSecretsConfig`, feature `dbs`)
+### Parameter files
+
+A parameter file is a TypeScript module that exports an array of `{ name, value, applyMethod }`. It is read at synth time (`require`), and its path is relative to `app/`. The first export (or the default export) is used.
+
+- Aurora cluster parameters: `src/config/backend/aws/aurorards/aurorapostgresclusterparameters.ts`, set as `dbClusterParameterGroupParametersFile` (already used; it sets `rds.logical_replication`).
+- Aurora instance parameters: create a file in the same format and set `instanceParameterGroupParametersFile` in `src/config/backend/aws/aurorards/aurorards.ts` to its path. The instance parameter group is created only when `instanceParameterGroupFamily` is also set.
+- RDS (non-Aurora) instance parameters: `parameterGroupParametersFile`, with `parameterGroupFamily`.
+
+The example file `src/config/backend/aws/aurorards/postgresparameters.ts` (an RDS example with `shared_preload_libraries` `pg_stat_statements,pgaudit`, `log_statement` `ddl`, and similar) was removed because no config referenced it. To restore it, run from the repository root (`<commit>` is the commit that deleted the file, the first line of the `git log` output):
+
+```bash
+git log --diff-filter=D --oneline -- app/src/config/backend/aws/aurorards/postgresparameters.ts
+git show <commit>^:app/src/config/backend/aws/aurorards/postgresparameters.ts > app/src/config/backend/aws/aurorards/postgresparameters.ts
+```
+
+## Secrets (`secret.ts`, `awsSecretsConfig`, feature `dbs`)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -127,7 +142,7 @@ Only PostgreSQL (5432) is opened in `myaws-db-sg`.
 
 ## Containers (feature `containers`)
 
-### Load balancers (`alb.ts`, `albConfigs[]`)
+### Load balancers (`albs.ts`, `albConfigs[]`)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -157,7 +172,7 @@ Only PostgreSQL (5432) is opened in `myaws-db-sg`.
 | `clusterName` | Cluster (created by the first service that uses it) | string | **Required** | |
 | `cpu`, `memory` | Task size | Fargate-valid strings (`"256"`, `"512"`) | **Required** | |
 | `desiredCount` | Tasks | number | **Required** | |
-| `deploymentStrategy` | Deployment | `"ROLLING"`, `"BLUE_GREEN"` | `ROLLING` | `BLUE_GREEN`: ECS switches the traffic by rewriting the priority-1 rules of the ALB listeners, so cdktn does not change their forwarding after creating them (a changed `defaultAction` target group in `alb.ts` is not applied to an existing rule) |
+| `deploymentStrategy` | Deployment | `"ROLLING"`, `"BLUE_GREEN"` | `ROLLING` | `BLUE_GREEN`: ECS switches the traffic by rewriting the priority-1 rules of the ALB listeners, so cdktn does not change their forwarding after creating them (a changed `defaultAction` target group in `albs.ts` is not applied to an existing rule) |
 | `bakeTime` | Minutes before a blue/green deployment is stable | number | — | |
 | `enableExec` | ECS Exec | `boolean` | `false` | |
 | `autoScaling` | Target tracking | `{ enabled, minCapacity, maxCapacity, cpuThreshold?, memoryThreshold?, requestCountPerTarget?, scaleInCooldown?, scaleOutCooldown?, cpuPolicyName?, memoryPolicyName?, requestPolicyName? }` | — | `requestCountPerTarget` only with `ROLLING` and an ALB target group. Policy names default to `<PROJECT_NAME>-aws-ecs-<cpu\|mem\|req>-scaling-<service>` |
@@ -166,11 +181,11 @@ Only PostgreSQL (5432) is opened in `myaws-db-sg`.
 | `logMode`, `logMaxBufferSize` | awslogs delivery | `"blocking"`, `"non-blocking"`; e.g. `"25m"` | account setting; `10m` | |
 | `containerName`, `image`, `port`, `environment[]` | Container | strings; `{ name, value }` | **Required** except `environment` | |
 | `securityGroupNames`, `subnetNames` | Network | names | **Required** | |
-| `targetGroupName`, `targetGroupNameGreen`, `listenerName`, `testListenerName` | Link to the ALB | names set in `alb.ts` | — | |
+| `targetGroupName`, `targetGroupNameGreen`, `listenerName`, `testListenerName` | Link to the ALB | names set in `albs.ts` | — | |
 | `awsEcsClusterSettings.<cluster>.containerInsights` | Container Insights | `"enhanced"`, `"enabled"`, `"disabled"` | account setting | `enhanced` adds metric charges |
 | `tags` | Tags | map | — | |
 
-## CI/CD (`cicd/cicdsettings.ts`, `awsCicdConfigs[]`, feature `cicd`)
+## CI/CD (`cicd.ts`, `awsCicdConfigs[]`, feature `cicd`)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -212,7 +227,7 @@ Only PostgreSQL (5432) is opened in `myaws-db-sg`.
 |---|---|---|---|---|
 | `notificationTargets[]` | SNS topics | `{ key, name?, emails[], tags? }` | `ops` with `ALERT_EMAILS` | `name` default `<PROJECT_NAME>-aws-alerts-<key>`. Each recipient must confirm the subscription e-mail |
 | `metricFilters[]` | Log metric filters | `{ name, key?, logGroupName, pattern, metricName, metricNamespace, value?, defaultValue? }` | `[]` | `logGroupName` must exist in `cloudwatchlogs.ts`. `value` default `"1"` |
-| `alarms[]` | Metric alarms | `{ alarmName, key?, namespace, metricName, dimensions, statistic \| extendedStatistic, comparisonOperator, threshold, period, evaluationPeriods, notify?, notifyOnOk?, loadBalancer?, dbs?, enabled? }` | API errors, journal and replication check job failures, Aurora transaction logs (`TransactionLogsDiskUsage` above 1 GiB, `dbs`), 5xx and latency (p95 of `TargetResponseTime` above 1 s) of each ALB ([operations.md](../operations.md), "Alerting") | `loadBalancer`: ALB name in `alb.ts`; the alarm is created only when that ALB is built, with its `LoadBalancer` dimension. `dbs`: created only when the `dbs` feature is enabled. `extendedStatistic`: a percentile such as `p95` instead of `statistic`. `enabled: false`: not created | `notify`: keys of `notificationTargets`. `notifyOnOk` default `false` |
+| `alarms[]` | Metric alarms | `{ alarmName, key?, namespace, metricName, dimensions, statistic \| extendedStatistic, comparisonOperator, threshold, period, evaluationPeriods, notify?, notifyOnOk?, loadBalancer?, dbs?, enabled? }` | API errors, journal and replication check job failures, Aurora transaction logs (`TransactionLogsDiskUsage` above 1 GiB, `dbs`), 5xx and latency (p95 of `TargetResponseTime` above 1 s) of each ALB ([operations.md](../operations.md), "Alerting") | `loadBalancer`: ALB name in `albs.ts`; the alarm is created only when that ALB is built, with its `LoadBalancer` dimension. `dbs`: created only when the `dbs` feature is enabled. `extendedStatistic`: a percentile such as `p95` instead of `statistic`. `enabled: false`: not created | `notify`: keys of `notificationTargets`. `notifyOnOk` default `false` |
 | `uptimeCheck` | Route 53 health check of `/readyz` per built ALB, alarm in us-east-1 (from build stage 3) | `{ enabled, requestInterval, failureThreshold, notify[] }` | `true`, `30`, `3`, `ops` | `requestInterval`: 30 or 10 seconds. The alarms and their SNS topics (`notify` targets, with their own subscriptions to confirm) are created in us-east-1, where the health check metrics are |
 | `buildNotifications` | CI/CD build results by email (EventBridge rule on the built CodeBuild projects to SNS) | `{ states[], notify[] }` or `undefined` | `SUCCEEDED`, `FAILED`, `STOPPED` to `ops` | Created with the `cicd` feature. Adds a topic policy that lets EventBridge publish (it keeps the default statement, so the CloudWatch alarms keep publishing) |
 

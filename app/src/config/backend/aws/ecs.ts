@@ -48,7 +48,7 @@ export interface AwsEcsSettings {
   port: number;
   securityGroupNames: string[];
   subnetNames: string[];
-  /** Target groups / listeners of src/config/shared/aws/alb.ts */
+  /** Target groups / listeners of src/config/shared/aws/albs.ts */
   targetGroupName?: string;
   targetGroupNameGreen?: string;
   listenerName?: string;
@@ -103,8 +103,8 @@ export const awsEcsConfigs: AwsEcsSettings[] = [
     ],
     targetGroupName: "managed-api-tg-blue",
     targetGroupNameGreen: "managed-api-tg-green",
-    listenerName: "production-listener", // Must match the name set in alb.ts listenerConfig.name
-    testListenerName: "test-listener", // Must match the name set in alb.ts additionalListeners[].name
+    listenerName: "production-listener", // Must match the name set in albs.ts listenerConfig.name
+    testListenerName: "test-listener", // Must match the name set in albs.ts additionalListeners[].name
     tags: {
       ServiceType: "API",
       ManagedBy: "CDKTN",

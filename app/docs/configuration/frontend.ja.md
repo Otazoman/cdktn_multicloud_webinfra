@@ -71,9 +71,9 @@ zone: { createZone: true, delegateFromParent: true },
 
 エイリアスレコード（AWS）と通常の `A` レコード（Google、Azure）を、それぞれヘルスチェック付きで 1 つの重み付けセットに混ぜる構成は未確認です。dev で、Route 53 がエイリアスレコードにヘルスチェックを付けられること、ヘルスチェックが失敗したクラウドが答えから外れることを確認してください（FEAT-05 §12）。
 
-### 証明書の期限と更新の監視（`notifications.ts`）
+### 証明書の期限と更新の監視（`notification.ts`）
 
-`src/config/frontend/notifications.ts`：宛先の既定は `ALERT_EMAILS`（`src/config/shared/notifications.ts`）。フロントエンドの通知だけ別の宛先にするには `.env.<env>` に `FRONTEND_ALERT_EMAILS`（カンマ区切り）を設定します。
+`src/config/frontend/notification.ts`：宛先の既定は `ALERT_EMAILS`（`src/config/shared/notifications.ts`）。フロントエンドの通知だけ別の宛先にするには `.env.<env>` に `FRONTEND_ALERT_EMAILS`（カンマ区切り）を設定します。
 
 | クラウド | 内容 | 閾値の設定 |
 |---|---|---|
@@ -235,7 +235,7 @@ LB ごとに作るもの：グローバルの固定 IP、URL マップ（最初�
 - VNet `10.200.0.0/16`（`frontendAzureNetworkConfig.vnetAddressSpace`）と、Gateway だけを置く subnet `10.200.0.0/24`。バックエンドの VNet（`10.0.0.0/16`、`10.1.0.0/16`、`10.2.0.0/16`、`10.100.0.0/16`）と重ならない（フロントエンドのテストで確認）。
 - ストレージアカウント（StorageV2、LRS、TLS 1.2 以上、HTTPS のみ、匿名の BLOB コンテナーなし）と静的サイト。Gateway のバックエンドは、このアカウントの Web エンドポイント（`primary_web_host`）。HTTPS の 443 で、Host ヘッダーはそのホスト名に置き換え、ヘルスプローブも同じホスト名を使う。
 - Gateway：Standard の固定パブリック IP、ホスト名ごとの 443 の HTTPS リスナー（証明書付き）、ホスト名ごとの 80 の HTTP リスナー。証明書があれば HTTPS へ転送し、なければサイトを配信する。1 つの Gateway の複数のサイトは Host ヘッダーで振り分ける。
-- `LETS_ENCRYPT` のときだけ：Key Vault `multicloud-fe-kv-001`（`src/config/frontend/azure/keyvault.ts`。全世界で一意の名前、3〜24 文字）を **公開ネットワークアクセス有効・RBAC のみ** で作る（プライベートエンドポイントも Private DNS ゾーンもなし）。Gateway のユーザー割り当てマネージド ID に、この Key Vault の「Key Vault Secrets User」を付ける。VNet のない Container Apps 環境（`frontend-cert-env`）に、Gateway ごとの更新ジョブを置く（`src/constructs/container/azurecertjob.ts`。バックエンドのスクリプト `scripts/azure/cert-renew.sh` を使う）。ジョブのシステム ID には、Azure 公開ゾーンに「DNS Zone Contributor」、Key Vault に「Key Vault Certificates Officer」を付ける。deploy はジョブを 1 回起動して終わるまで待つ（`scripts/azure-cert-job-wait.sh`）。そのため、Gateway を作る前に証明書がある。Gateway はバージョンなしで証明書を参照するので、更新も拾う。
+- `LETS_ENCRYPT` のときだけ：Key Vault `multicloud-fe-kv-001`（`src/config/frontend/azure/keyvault.ts`。全世界で一意の名前、3〜24 文字）を **公開ネットワークアクセス有効・RBAC のみ** で作る（プライベートエンドポイントも Private DNS ゾーンもなし）。Gateway のユーザー割り当てマネージド ID に、この Key Vault の「Key Vault Secrets User」を付ける。VNet のない Container Apps 環境（`frontend-cert-env`）に、Gateway ごとの更新ジョブを置く（`src/constructs/container/azurecertjob.ts`。バックエンドのスクリプト `scripts/azure/cert-renew.sh` を使う）。ジョブのシステム ID には、Azure 公開ゾーンに「DNS Zone Contributor」、Key Vault に「Key Vault Certificates Officer」を付ける。deploy はジョブを 1 回起動して終わるまで待つ（`scripts/azure/cert-job-wait.sh`）。そのため、Gateway を作る前に証明書がある。Gateway はバージョンなしで証明書を参照するので、更新も拾う。
 - ホスト名ごとの A レコード（`features.dns`）。Azure 公開ゾーンに、Gateway の公開 IP を指す。
 
 出力：ストレージアカウント名、Web ホスト、Gateway の公開 IP（`azure-static-<key>-storage-account-name`、`azure-static-<key>-web-host`、`azure-static-gateway-<Gateway の key>-ip`）。

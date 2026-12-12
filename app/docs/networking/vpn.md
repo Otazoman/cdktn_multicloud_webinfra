@@ -23,7 +23,7 @@ Each pair flag creates a **direct** connection:
 
 | File | Role |
 |---|---|
-| `src/stacks/backend/vpnresources.ts` | Creates the hub gateway of each participating cloud (`hubGatewaySteps`), then runs each enabled pair (`pairwiseConnectionSteps`) |
+| `src/stacks/backend/vpn/orchestrator.ts` | Creates the hub gateway of each participating cloud (`hubGatewaySteps`), then runs each enabled pair (`pairwiseConnectionSteps`) |
 | `src/stacks/backend/vpn/awsgooglevpn.ts`, `awsazurevpn.ts`, `googleazurevpn.ts` | One module per pair, all with the signature `(ctx: CloudContext, resources: VpnResources, isSingleTunnel: boolean)` |
 | `src/stacks/backend/vpn/helpers.ts` | Shared helpers, including `azureVngApipaAddresses()` |
 | `src/config/backend/vpn/addressplan.ts` | BGP inside addresses (APIPA) and the Google–Azure pre-shared key |

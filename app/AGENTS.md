@@ -244,8 +244,8 @@ Configuration is split by stack:
   with regions and names; load balancer, CI/CD and certificate renewal settings),
   `apicontainer.ts` and `notifications.ts` (used by the backend and frontend stacks)
 - `src/config/backend/`: the backend stack (`<cloud>/`, `vpn/addressplan.ts`, `cicd.ts`,
-  `crosscloud.ts`, `replicationmonitoring.ts`). `crosscloud.ts` is the entry of the backend's
-  cross-cloud settings; it names them and points to the file that defines each one.
+  `replicationmonitoring.ts`). The index of the backend's cross-cloud settings is
+  `docs/configuration/README.md`.
   Settings are imported from the file that defines them (there are no barrel files).
 - `src/config/frontend/`: the frontend stack
 
@@ -266,8 +266,8 @@ A config file imports only:
 `src/stacks/backend/clouds/` holds one module per cloud (`clouds/<cloud>/index.ts`
 for the foundations, one file per feature, `context.ts`, `types.ts`, and
 `dns.ts` for the lookup of the public zones) and the cloud registry
-(`clouds/registry.ts`). `src/stacks/backend/vpnresources.ts` (+ `src/stacks/backend/vpn/`) and
-`src/stacks/backend/privatezoneresources.ts` (+ `src/stacks/backend/privatezone/`) are the cross-cloud
+(`clouds/registry.ts`). `src/stacks/backend/vpn/orchestrator.ts` (+ `src/stacks/backend/vpn/`) and
+`src/stacks/backend/privatezone/orchestrator.ts` (+ `src/stacks/backend/privatezone/`) are the cross-cloud
 modules of the backend stack. `src/stacks/base/` creates the public zones
 (`src/stacks/base/publiczones/<cloud>.ts`). `src/stacks/frontend/` holds the static sites per cloud
 (`src/stacks/frontend/<cloud>/staticsites.ts`), the public names (`publicname.ts`) and
@@ -362,8 +362,7 @@ The current project structure is approximately:
 ├── src                  all code (the layers below are described in 6)
 │   ├── stacks
 │   │   ├── base         BaseStack's modules
-│   │   │   ├── publiczoneresources.ts
-│   │   │   └── publiczones/     aws.ts / azure.ts / google.ts (create the public zones)
+│   │   │   └── publiczones/     orchestrator.ts / aws.ts / azure.ts / google.ts (create the public zones)
 │   │   ├── backend      BackendStack's modules
 │   │   │   ├── clouds
 │   │   │   │   ├── registry.ts  cloud registry
@@ -375,10 +374,8 @@ The current project structure is approximately:
 │   │   │   │       ├── context.ts   values shared between feature modules
 │   │   │   │       ├── types.ts
 │   │   │   │       └── dns.ts (lookup of the public zones) / storage.ts / database.ts / compute.ts / container.ts / cicd.ts ...
-│   │   │   ├── vpnresources.ts  cross-cloud VPN
-│   │   │   ├── vpn/             VPN modules per cloud pair, helpers.ts, types.ts
-│   │   │   ├── privatezoneresources.ts  cross-cloud private DNS
-│   │   │   └── privatezone/     aws.ts / azure.ts / google.ts / helpers.ts
+│   │   │   ├── vpn/             orchestrator.ts (cross-cloud VPN), VPN modules per cloud pair, helpers.ts, types.ts
+│   │   │   └── privatezone/     orchestrator.ts (cross-cloud private DNS), aws.ts / azure.ts / google.ts / helpers.ts
 │   │   └── frontend     FrontendStack's modules
 │   │       ├── aws | azure | google/staticsites.ts
 │   │       ├── enabledsites.ts  built sites and the global switch
@@ -393,7 +390,7 @@ The current project structure is approximately:
 │   └── utils            naming.ts, terraformdependency.ts, branchpattern.ts, env.ts
 ├── __tests__            tests, grouped by area
 │   ├── base | backend | frontend | config | shared | regression
-├── scripts              vm-init.sh, build-stage.sh, before-destroy.sh, azure/cert-renew.sh, dev/ (synth comparison tools)
+├── scripts              vm-init.sh, build-stage.sh, before-destroy.sh, azure/cert-renew.sh, azure/cert-job-wait.sh, dev/ (synth comparison tools)
 ├── assets, sslcerts     non-code files
 └── docs                 documentation (docs/ai: AI working notes)
 ```

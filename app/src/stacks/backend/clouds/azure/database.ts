@@ -1,4 +1,4 @@
-import { azureDatabaseConfig } from "../../../../config/backend/azure/azuredatabase/databases";
+import { azureDatabaseConfig } from "../../../../config/backend/azure/azuredatabase/database";
 import { isFeatureEnabled } from "../../../../config/features";
 import {
   createSharedPrivateDnsZones,

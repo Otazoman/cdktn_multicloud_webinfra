@@ -2,7 +2,7 @@
 
 [日本語](azure.ja.md)
 
-Directory: `src/config/backend/azure/`. `common.ts`, `applicationgateway.ts`, `cicd.ts` and `certrenewal.ts` are in `src/config/shared/azure/`, because more than one stack uses them. Feature switches are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
+Directory: `src/config/backend/azure/`. `common.ts`, `applicationgateways.ts`, `cicd.ts` and `certrenewal.ts` are in `src/config/shared/azure/`, because more than one stack uses them. Feature switches are in [common.md](common.md#cloud-and-feature-switches-clouds). Conventions (`build`, `key`, references by name) are in [README.md](README.md).
 
 ## Common (`common.ts`)
 
@@ -50,7 +50,7 @@ Azure frontend settings (static sites, Application Gateway, certificates) are in
 | `tags` | Tags | map | — | |
 | `rules[]` | Rules: `{ name, key?, priority, direction, access, protocol, sourcePortRange, destinationPortRange, sourceAddressPrefix, destinationAddressPrefix }` | `direction`: `Inbound`, `Outbound`; `access`: `Allow`, `Deny`; `priority`: 100–4096 | **Required** | Cross-cloud CIDRs, PostgreSQL and NFS are listed here |
 
-## Virtual machines (`vm.ts`, `azureVmsConfigparams[]`, feature `vms`)
+## Virtual machines (`vms.ts`, `azureVmsConfigparams[]`, feature `vms`)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -67,7 +67,7 @@ Azure frontend settings (static sites, Application Gateway, certificates) are in
 | `tags` | Tags | map | — | |
 | `vmInitScriptPath` | Initialization script | path | — | `./scripts/vm-init.sh` |
 
-## Database (`azuredatabase/databases.ts`, `azureDatabaseConfig`, feature `dbs`) — PostgreSQL only
+## Database (`azuredatabase/database.ts`, `azureDatabaseConfig`, feature `dbs`) — PostgreSQL only
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -81,7 +81,7 @@ Azure frontend settings (static sites, Application Gateway, certificates) are in
 | `serverAdminLogin`, `serverAdminPassword` | Admin | from `AZUREDB_ROOT_USER`, `AZUREDB_ROOT_PASSWORD` | | |
 | `skuName` | SKU | e.g. `B_Standard_B1ms`, `GP_Standard_D2ds_v4` | **Required** | Capacity errors may occur in some regions |
 | `storageMb`, `storageIops` | Storage | MB; IOPS | provider default | |
-| `autoGrowEnabled` | PostgreSQL: grow the storage automatically when nearly full (`auto_grow_enabled`) | boolean | `true` | Changes the existing server in place, and costs more storage. Set in `databases.ts`; the construct passes it on |
+| `autoGrowEnabled` | PostgreSQL: grow the storage automatically when nearly full (`auto_grow_enabled`) | boolean | `true` | Changes the existing server in place, and costs more storage. Set in `database.ts`; the construct passes it on |
 | `version` | PostgreSQL major version | e.g. `"18"` | **Required** | |
 | `backupRetentionDays` | Backup retention | 7–35 | provider default | |
 | `geoRedundantBackupEnabled` | Geo-redundant backup | `boolean` | `false` | |
@@ -93,7 +93,7 @@ Azure frontend settings (static sites, Application Gateway, certificates) are in
 | `cnameRecordName` | CNAME in the `azure.inner` private zone | name | — | |
 | `configurationParametersFile` | Server parameters | path | — | `postgresparameters.ts`; applied as `PostgresqlFlexibleServerConfiguration` |
 
-## Key Vault (`secrets.ts`, `azureKeyVaultConfig`, feature `dbs`)
+## Key Vault (`secret.ts`, `azureKeyVaultConfig`, feature `dbs`)
 
 Also created without `dbs` when a built Application Gateway has a
 `LETS_ENCRYPT` certificate (feature `containers`), which is kept here.
@@ -157,7 +157,7 @@ Also created without `dbs` when a built Application Gateway has a
 | `cnameRecordName` | CNAME in `azure.inner` | name | — | |
 | `appGwBackendName` | Backend of an Application Gateway that points to this app | backend `name` | — | |
 
-### Application Gateway (`applicationgateway.ts`, `azureAppGwConfigs[]`)
+### Application Gateway (`applicationgateways.ts`, `azureAppGwConfigs[]`)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -188,7 +188,7 @@ certificate is missing in the Key Vault or expires within
 the job's system-assigned identity with `DNS Zone Contributor` on the zone
 and `Key Vault Certificates Officer` on the Key Vault) and imports it. The
 gateway references the certificate without a version and picks up a new
-version within 4 hours. During the deploy, `scripts/azure-cert-job-wait.sh`
+version within 4 hours. During the deploy, `scripts/azure/cert-job-wait.sh`
 starts the job once and waits for it (ARM REST API with the `ARM_*` service
 principal), so that the certificate exists when the gateway is created.
 Let's Encrypt issues at most 5 certificates for the same names per 7 days;
@@ -206,7 +206,7 @@ every new environment uses one.
 | `deployWaitTimeoutSeconds` | Wait of the deploy for the job | seconds | `1800` | The deploy fails after it; run it again |
 | `replicaTimeoutSeconds` | Limit of one job run | seconds | `1500` | |
 
-## CI/CD (`devops_acr_config.ts`, `azureDevOpsAcrConfigs[]`, feature `cicd`)
+## CI/CD (`cicd.ts`, `azureDevOpsAcrConfigs[]`, feature `cicd`)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -218,7 +218,7 @@ every new environment uses one.
 | `subnetName` | Subnet of the private endpoint | subnet `name` | **Required** | |
 | `adminEnabled` | Admin user | `boolean` | — | |
 
-## CI/CD: Azure Pipelines (`cicd.ts`, `azureDevOpsConfig`, feature `cicd`)
+## CI/CD: Azure Pipelines (`src/config/shared/azure/cicd.ts`, `azureDevOpsConfig`, feature `cicd`)
 
 The pipeline runs `azure-pipelines.yml` of the application repository (`src/config/backend/cicd.ts`) on a Managed DevOps Pool (build agents created by Microsoft on demand, joined to the VNet), pushes the image to the ACR and updates the Container App. The manual steps (organization, project, GitHub connection, service principal membership, resource providers, DevOpsInfrastructure object ID) are in [getting-started.md](../getting-started.md). Requires `cdktn get` (Azure DevOps provider in `.gen/`).
 
@@ -237,12 +237,12 @@ The pipeline runs `azure-pipelines.yml` of the application repository (`src/conf
 | `pipeline.build` | Create the pipeline (and the pool) | `boolean` | `true` | |
 | `pipeline.name`, `pipeline.ymlPath` | Pipeline name; build definition in the repository | strings | `multicloud-api-deploy`, `azure-pipelines.yml` | Starts on pushes to `cicdTrigger.branches` (`src/config/backend/cicd.ts`) |
 | `pipeline.deployTarget.containerAppName` | Container App the pipeline deploys to | `name` in `containerapps.ts` (`build: true`) | `backend-api-service` | Terraform ignores its image; it pulls from the ACR with its own identity |
-| `pipeline.deployTarget.acrName` | Registry | `name` in `devops_acr_config.ts` | `mycompanyacr001` (via `envScopedName`) | |
+| `pipeline.deployTarget.acrName` | Registry | `name` in `cicd.ts` | `mycompanyacr001` (via `envScopedName`) | |
 | `pipeline.deployTarget.pullIdentityName` | Identity the Container App pulls with | string | `backend-api-service-acr-pull` | AcrPull only |
 
 Pipeline variables set by cdktn: `AZURE_CLIENT_ID`, `ACR_NAME`, `ACR_LOGIN_SERVER`, `RESOURCE_GROUP`, `CONTAINER_APP_NAME`.
 
-## Monitoring (`azuremonitor.ts`)
+## Monitoring (`monitoring.ts`)
 
 ### Log Analytics and action groups (`azureMonitorConfig`)
 
@@ -262,7 +262,7 @@ Pipeline variables set by cdktn: `AZURE_CLIENT_ID`, `ACR_NAME`, `ACR_LOGIN_SERVE
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
 | `logAlerts[]` | Log search alerts | `AzureLogAlertDefinition` without `scopes` / `actionGroups`, plus `scopes?`, `notify?: string[]` | `[]` | `notify`: `actionGroups` keys. `key?` fixes the address |
-| `metricAlerts[]` | Metric alerts | `AzureMetricAlertDefinition` without `scopes` / `actionGroups`, plus `target?: { type: "containerApp" \| "applicationGateway" \| "postgresFlexible", name }`, `scopes?`, `notify?`, `enabled?`; `dimensions?: [{ name, operator, values }]` | 5xx, unhealthy hosts (`UnhealthyHostCount` above 0) and latency (average `ApplicationGatewayTotalTime` above 1 s) of each Application Gateway; replication lag (`logical_replication_delay_in_bytes` above 1 GiB) and `storage_percent` above 80 of the PostgreSQL server (`postgresFlexible`, `name`: the database's `name` in `databases.ts`) | An `applicationGateway` alert is created only when that gateway is built; a `postgresFlexible` alert only when that database is built. `enabled: false`: not created |
+| `metricAlerts[]` | Metric alerts | `AzureMetricAlertDefinition` without `scopes` / `actionGroups`, plus `target?: { type: "containerApp" \| "applicationGateway" \| "postgresFlexible", name }`, `scopes?`, `notify?`, `enabled?`; `dimensions?: [{ name, operator, values }]` | 5xx, unhealthy hosts (`UnhealthyHostCount` above 0) and latency (average `ApplicationGatewayTotalTime` above 1 s) of each Application Gateway; replication lag (`logical_replication_delay_in_bytes` above 1 GiB) and `storage_percent` above 80 of the PostgreSQL server (`postgresFlexible`, `name`: the database's `name` in `database.ts`) | An `applicationGateway` alert is created only when that gateway is built; a `postgresFlexible` alert only when that database is built. `enabled: false`: not created |
 | `uptimeCheck` | Application Insights standard test of `/readyz` per built Application Gateway and its alert (from build stage 3) | `{ enabled, frequency, timeout, locationCount, failedLocationCount, geoLocations[], notify[] }` | `true`, `300`, `30`, `3`, `2`, 15 candidates from Japan East, `ops` | Creates Application Insights (`azureMonitorConfig.applicationInsightsName`) on the Log Analytics Workspace. Tests from the first `locationCount` entries of `geoLocations` (population tags, in order of preference); alerts when `failedLocationCount` of them fail. Microsoft recommends at least five locations and an alert at `locationCount - 2` (3 of 5). The synthesis stops on `frequency` other than 300, 600 or 900, `locationCount` outside 1 to the candidates (at most 16), `failedLocationCount` outside 1 to `locationCount`, or duplicate candidates | See `src/constructs/observability/azuremonitor.ts` for the fields |
 
 ### Log archive (`azureLogArchiveConfig`, feature `logArchive`)

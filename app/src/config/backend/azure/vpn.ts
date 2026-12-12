@@ -7,7 +7,7 @@ export const azureVpnparams = {
   publicIpNames: ["vpn-gateway-ip-1", "vpn-gateway-ip-2"],
   // VPN gateway IP configurations (sub-resources), one per instance
   ipConfigurationNames: ["vnetGatewayConfig-1", "vnetGatewayConfig-2"],
-  // Gateway logs to the Log Analytics Workspace (azuremonitor.ts) via a
+  // Gateway logs to the Log Analytics Workspace (monitoring.ts) via a
   // diagnostic setting. They go to the shared AzureDiagnostics table, whose
   // retention is azureMonitorConfig.deferredTableRetention.AzureDiagnostics
   // (set from build stage 3, once the table exists).

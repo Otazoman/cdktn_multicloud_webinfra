@@ -1,17 +1,17 @@
-import { CloudContext } from "./clouds/types";
-import { useVpn } from "../../config/commonsettings";
-import { isCloudConnected } from "../../config/connections";
-import { VpnResources } from "./vpn/types";
-import { setupAwsResources } from "./privatezone/aws";
+import { CloudContext } from "../clouds/types";
+import { useVpn } from "../../../config/commonsettings";
+import { isCloudConnected } from "../../../config/connections";
+import { VpnResources } from "../vpn/types";
+import { setupAwsResources } from "./aws";
 import {
   setupAzureForwardingAndInner,
   setupAzureResolver,
-} from "./privatezone/azure";
+} from "./azure";
 import {
   setupGoogleForwardingZones,
   setupGoogleInboundPolicy,
   setupGoogleInnerZone,
-} from "./privatezone/google";
+} from "./google";
 
 export interface PrivateZoneResources {
   aws?: any;

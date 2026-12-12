@@ -8,7 +8,7 @@
  *
  * IMPORTANT: Each `name` below must exactly match the log group name
  * referenced from the corresponding resource config file
- * (aurorards.ts / ecs.ts / cicdsettings.ts / vpn.ts), otherwise the
+ * (aurorards.ts / ecs.ts / cicd.ts / vpn.ts), otherwise the
  * resource construct will fail to find its Log Group.
  */
 export const cloudwatchLogGroupsConfig = [
@@ -27,7 +27,7 @@ export const cloudwatchLogGroupsConfig = [
   },
 
 
-  // --- CodeBuild: api-service-cicd (cicdsettings.ts -> awsCicdConfigs) ---
+  // --- CodeBuild: api-service-cicd (cicd.ts -> awsCicdConfigs) ---
   {
     name: "/aws/codebuild/api-service-cicd",
     retentionInDays: 7,

@@ -4,7 +4,7 @@ import * as path from "path";
 import { currentEnv } from "../../config/environment";
 import { createProviders } from "../../providers/providers";
 import { createPublicDnsDelegation } from "../../shared/publicdnsdelegation";
-import { createPublicZoneResources } from "./publiczoneresources";
+import { createPublicZoneResources } from "./publiczones/orchestrator";
 
 /**
  * BaseStack

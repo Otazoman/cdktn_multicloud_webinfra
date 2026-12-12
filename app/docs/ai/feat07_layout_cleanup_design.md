@@ -56,7 +56,7 @@ PR #7 で、コードを `base/` `backend/` `frontend/` `shared/` に、設定�
 | state の読み込み | `src/loaders/`。関数を呼んだときに読む（読み込み時の副作用なし） | 設定の読み込みで副作用を起こさない |
 | 環境変数のリスト分割 | `src/utils/env.ts` に 1 つだけ置く | 3 か所の重複をなくす |
 | barrel | 廃止し、定義元を直接 import する | 参照元を追いやすくする |
-| バックエンドのクラウド横断設定 | `config/backend/` に入口を作り、CI/CD 設定をそこと `backend/<cloud>/` 側にまとめる | フロントエンドの `sites.ts` と同じ形にする。具体的なファイル名は PR-a で提案する |
+| バックエンドのクラウド横断設定 | `config/backend/` に入口を作り、CI/CD 設定をそこと `backend/<cloud>/` 側にまとめる（入口 `crosscloud.ts` は 2026-12-12 に取り消し。§11.7 PR-c2 の 9） | フロントエンドの `sites.ts` と同じ形にする。具体的なファイル名は PR-a で提案する |
 | テスト | `__tests__/{base,backend,frontend,config,...}/` に分ける | 22 ファイルのフラット配置を解消する |
 | 利用者のローカル設定ファイル | パスが変わる。利用者が自分で書き換える（了承済み） | — |
 
@@ -346,7 +346,7 @@ app/
 - 手で編集する設定ファイルのうち、`addressPlan.ts`, `nsgRules.ts`, `firewallRules.ts`, `postgres-parameters.ts`（PR-c1）と、LB・監視・CI/CD の設定（PR-c2）の名前が変わる。`git pull` の前に手元の変更を退避して破棄し、最新のファイルを使う（利用者の方針）。
 - 資料の参照（約 750 か所）は PR の中で直す。
 
-### 11.6 要決定の一覧（PR-c2 の着手時に確認）
+### 11.6 要決定の一覧（2026-12-12 にすべて決定。§11.7 の PR-c2 の表）
 
 1. ネットワークのフォルダ名（`network/` に統一するか、`vpc/` と `vnet/` を残すか）。
 2. `*Resources.ts` の置き方（フォルダの中に入れるか、今の位置で名前だけ直すか）。
@@ -395,19 +395,21 @@ app/
 
 #### PR-c2: 名前の意味の統一
 
-| # | 項目 | 今 | 案 | 決定 |
-|---|---|---|---|---|
-| 1 | LB の設定 | `config/shared/aws/alb.ts`, `azure/applicationgateway.ts`, `google/cloudloadbalancing.ts` | `config/shared/<cloud>/loadbalancer.ts` | 着手時 |
-| 2 | フロントエンドの共有の入口 | `config/frontend/azure/appgateways.ts`, `google/loadbalancers.ts` | `config/frontend/<cloud>/loadbalancers.ts` | 着手時 |
-| 3 | 監視 | `config/backend/azure/azuremonitor.ts`（他は `monitoring.ts`） | `monitoring.ts` | 着手時 |
-| 4 | ログ | `config/backend/aws/cloudwatchlogs.ts`, `google/cloudlogging.ts` | `logging.ts` | 着手時 |
-| 5 | ネットワークのフォルダ | `vpc/`（AWS, Google）, `vnet/`（Azure） | `network/` か今のまま | 要決定 |
-| 6 | CI/CD の設定 | `aws/cicd/cicdsettings.ts`, `google/cicdsettings.ts`, `azure/devops_acr_config.ts` | `config/backend/<cloud>/cicd.ts`（`config/shared/azure/cicd.ts` は残す） | 着手時 |
-| 7 | 単数と複数 | 混在 | 一覧を持つ設定は複数形、部品は単数形。外れるものだけ直す | 着手時 |
-| 8 | `*resources.ts` | `stacks/base/publiczoneresources.ts` など 3 | フォルダの中に入れるか、名前だけ直すか | 要決定 |
-| 9 | `crosscloud.ts` | 再エクスポートだけ | 入口として中身を持たせるか、なくすか | 要決定 |
-| 10 | スクリプトの置き場所 | `scripts/azure-cert-job-wait.sh` | `scripts/azure/cert-job-wait.sh` | 着手時 |
-| 11 | 使われていないファイル | `constructs/iam/googleiam.ts`, aurorards の `postgresparameters.ts` | 削除 | 要決定（削除は承認が要る） |
+決定（2026-12-12、利用者）。下の表の「決定」が最終。
+
+| # | 項目 | 今 | 決定 |
+|---|---|---|---|
+| 1 | LB の設定 | `config/shared/aws/alb.ts`, `azure/applicationgateway.ts`, `google/cloudloadbalancing.ts` | 役割名にはしない（製品名を残す。5 と同じ考え方）。数だけ 7 で直す |
+| 2 | フロントエンドの共有の入口 | `config/frontend/azure/appgateways.ts`, `google/loadbalancers.ts` | 変えない（製品名） |
+| 3 | 監視 | `config/backend/azure/azuremonitor.ts`（他は `monitoring.ts`） | `azure/monitoring.ts` |
+| 4 | ログ | `config/backend/aws/cloudwatchlogs.ts`, `google/cloudlogging.ts` | 変えない（製品名） |
+| 5 | ネットワークのフォルダ | `vpc/`（AWS, Google）, `vnet/`（Azure） | 変えない（各クラウドの呼び名で探しやすい） |
+| 6 | CI/CD の設定 | `aws/cicd/cicdsettings.ts`, `google/cicdsettings.ts`, `azure/devops_acr_config.ts` | `config/backend/<cloud>/cicd.ts`（`config/shared/azure/cicd.ts` は providers が読むので残す） |
+| 7 | 単数と複数 | 混在 | 一覧を持つ設定は複数形、1 つのオブジェクトの設定と部品は単数形。調査（199 ファイル）の候補をすべて直す: `backend/azure/vm.ts`→`vms.ts`、`shared/azure/applicationgateway.ts`→`applicationgateways.ts`、`shared/aws/alb.ts`→`albs.ts`、`frontend/notifications.ts`→`notification.ts`、`backend/azure/azuredatabase/databases.ts`→`database.ts`、`backend/{aws,google,azure}/secrets.ts`→`secret.ts`、`constructs/secrets/{awssecrets,googlesecrets}.ts`→`awssecret.ts`・`googlesecret.ts`、`stacks/backend/clouds/{aws,google,azure}/secrets.ts`→`secret.ts`（`devops_acr_config.ts` は 6 で解消） |
+| 8 | `*resources.ts` | `stacks/base/publiczoneresources.ts`, `stacks/backend/vpnresources.ts`, `stacks/backend/privatezoneresources.ts` | 対応するフォルダの中の `orchestrator.ts`（`publiczones/`・`vpn/`・`privatezone/`）。「resources」は役割を表さないため。関数名は変えない |
+| 9 | `crosscloud.ts` | 再エクスポートと索引だけ | なくす。定義元を直接 import する。索引は `docs/configuration/README` に移す。PR-a の「backend のクラウド横断設定の入口」の決定（§3）を取り消す。理由: 値を持たない barrel で、PR-b の barrel の廃止と食い違う |
+| 10 | スクリプトの置き場所 | `scripts/azure-cert-job-wait.sh` | `scripts/azure/cert-job-wait.sh` |
+| 11 | 使われていないファイル | `constructs/iam/googleiam.ts`, aurorards の `postgresparameters.ts` | 削除。先に資料に書く: カスタムロールの部品の使い方と Git から戻す方法、Aurora のインスタンスのパラメータファイル（`instanceParameterGroupParametersFile`）のつなぎ方。経緯: aurorards の分は RDS（Aurora でない）の例の残り（`dea77d6` で例を削除）。`googleiam.ts` は少なくとも `7568c9a`（2026-10-04）から未使用 |
 
 ## 12. PR-c1 実装メモ（2026-12-12）
 
@@ -425,4 +427,20 @@ app/
   - `tsc --noEmit`: 成功。
   - jest: 25 スイート・397 テスト（前と同じ）。worktree では Git 管理外の `sslcerts/openssl/server.*` が要る（`__tests__/backend/googlecert.test.ts` の IMPORT）。
   - 合成: base・backend・frontend、各 32 ケース、構築の段階 1 と 3。ベースライン（`e677bd7`）と一致（worktree の絶対パスが入る state のパスだけをそろえて比較）。backend の 8 ケースの合成エラーは前と同じ（FEATURE-PLAN の INFRA）。
+
+## 13. PR-c2 実装メモ（2026-12-12）
+
+- ブランチ `refactor/feat07-pr-c2-names`（`docs/three-stack-docs` の上。PR #11 のマージの後に `main` 向けの PR にする）。決定は §11.7 の PR-c2 の表。
+- コミット:
+  - `2a6ba4c` docs(ai): PR-c2 の決定の記録
+  - `c7ad3ba` refactor: 入口を各フォルダの `orchestrator.ts` に（行 8）、`crosscloud.ts` の削除（行 9。11 ファイルを定義元からの直接の import に）
+  - `800c575` refactor: 監視・CI/CD・単数と複数・スクリプトの置き場所（行 3・6・7・10）
+  - `d440ef1` docs: 資料のパス、backend の設定の索引（`docs/configuration/README`）、削除した部品の使い方と戻し方
+  - `4562bcd` refactor: 未使用の 2 ファイルの削除（行 11）
+- 判断:
+  - `scripts/azure/cert-job-wait.sh` への移動で、合成結果の null_resource のプロビジョナーのコマンド（絶対パス）が変わる。`triggers` は `jobId` だけなので、Terraform の計画には差分が出ない。テストの期待値は、このパスと、エラーメッセージの中の設定ファイル名（`applicationgateways.ts`・`albs.ts`）だけを直した。
+  - `src/config/backend/aws/cicd/` は中身が 1 ファイルだったので、`aws/cicd.ts` にしてフォルダはなくなった。
+  - `src/config/backend/azure/cicd.ts`（ACR）と `src/config/shared/azure/cicd.ts`（Azure DevOps）は同じ名前になる。後者は providers が読むため shared に残す（決定どおり）。資料では節の見出しで区別している。
+  - 書き方の例外として残したもの: 識別子（`albConfigs`・`awsSecretsConfig` など）、construct の `src/constructs/observability/azuremonitor.ts`（PR-c2 の対象外）。
+- 検証（各コミット）: `tsc --noEmit` 成功。jest 25 スイート・397 テスト。合成（3 スタック × 32 ケース × 段階 1・3）は、スクリプトのパスを除いてベースラインと一致。
 

@@ -40,7 +40,7 @@ export interface AzureCertRenewalJobConfig {
   /** Role scopes: the public zone (TXT records) and the Key Vault (import) */
   dnsZoneId: string;
   keyVaultId: string;
-  /** Run during the deploy and waited for (scripts/azure-cert-job-wait.sh) */
+  /** Run during the deploy and waited for (scripts/azure/cert-job-wait.sh) */
   deployWait: { scriptPath: string; timeoutSeconds: number };
 }
 

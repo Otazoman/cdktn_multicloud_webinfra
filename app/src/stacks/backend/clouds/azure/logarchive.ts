@@ -1,5 +1,5 @@
 import { azureAcaConfigs, azureAcaEnvironmentDefaults, azureAcaEnvironmentSettings } from "../../../../config/backend/azure/containerapps";
-import { azureLogArchiveConfig, azureMonitorConfig } from "../../../../config/backend/azure/azuremonitor";
+import { azureLogArchiveConfig, azureMonitorConfig } from "../../../../config/backend/azure/monitoring";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAzureLogArchive } from "../../../../constructs/observability/azurelogarchive";
 import { AzureBuildContext } from "./context";
@@ -45,7 +45,7 @@ export function createAzureLogArchiveResources(ctx: AzureBuildContext): void {
 
   if (!config.storageAccount.name) {
     throw new Error(
-      "azureLogArchiveConfig.storageAccount.name (src/config/backend/azure/azuremonitor.ts) is required when " +
+      "azureLogArchiveConfig.storageAccount.name (src/config/backend/azure/monitoring.ts) is required when " +
         "clouds.azure.features.logArchive is enabled (storage account names are globally unique).",
     );
   }

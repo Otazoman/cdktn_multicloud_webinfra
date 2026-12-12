@@ -32,7 +32,7 @@ export type AwsAlarmConfig = Omit<
   /** Created only when the build stage is at least this (src/config/buildstage.ts). Default: 1 */
   fromStage?: number;
   /**
-   * ALB name in alb.ts: the alarm is created only when that ALB is built,
+   * ALB name in albs.ts: the alarm is created only when that ALB is built,
    * with its `LoadBalancer` dimension (e.g. for HTTPCode_ELB_5XX_Count)
    */
   loadBalancer?: string;

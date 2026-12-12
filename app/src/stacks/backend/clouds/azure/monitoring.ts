@@ -1,5 +1,5 @@
-import { azureAlertingConfig, azureMonitorConfig } from "../../../../config/backend/azure/azuremonitor";
-import { azureDatabaseConfig } from "../../../../config/backend/azure/azuredatabase/databases";
+import { azureAlertingConfig, azureMonitorConfig } from "../../../../config/backend/azure/monitoring";
+import { azureDatabaseConfig } from "../../../../config/backend/azure/azuredatabase/database";
 import { buildStage } from "../../../../loaders/buildstage";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAzureAvailabilityTests } from "../../../../constructs/observability/azureavailability";
@@ -44,7 +44,7 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
       if (!group) {
         throw new Error(
           `Notification target "${key}" referenced by alert "${alertName}" was not found. ` +
-            `Make sure it is defined in src/config/backend/azure/azuremonitor.ts (azureMonitorConfig.actionGroups) ` +
+            `Make sure it is defined in src/config/backend/azure/monitoring.ts (azureMonitorConfig.actionGroups) ` +
             `and azureMonitorConfig.isEnabled is true.`,
         );
       }
@@ -72,7 +72,7 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
       if (!id) {
         throw new Error(
           `Database "${target.name}" referenced by alert "${alertName}" was not found. ` +
-            `Make sure it is built in src/config/backend/azure/azuredatabase/databases.ts (build: true) ` +
+            `Make sure it is built in src/config/backend/azure/azuredatabase/database.ts (build: true) ` +
             `and clouds.azure.features.dbs is enabled.`,
         );
       }
@@ -188,7 +188,7 @@ export function createAzureMonitoring(ctx: AzureBuildContext): void {
 
 /** Stops the synthesis on values Azure would reject or that never alert. */
 function checkAzureUptimeConfig(config: typeof azureAlertingConfig.uptimeCheck): void {
-  const where = "azureAlertingConfig.uptimeCheck (src/config/backend/azure/azuremonitor.ts)";
+  const where = "azureAlertingConfig.uptimeCheck (src/config/backend/azure/monitoring.ts)";
   if (![300, 600, 900].includes(config.frequency)) {
     throw new Error(`${where}: frequency must be 300, 600 or 900 (got ${config.frequency})`);
   }

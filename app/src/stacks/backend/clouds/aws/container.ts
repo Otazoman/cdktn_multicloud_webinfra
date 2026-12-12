@@ -4,9 +4,11 @@ import { SchedulerSchedule } from "@cdktn/provider-aws/lib/scheduler-schedule";
 import { Route53Record } from "@cdktn/provider-aws/lib/route53-record";
 import * as fs from "fs";
 
-import { albConfigs } from "../../../../config/shared/aws/alb";
+import { albConfigs } from "../../../../config/shared/aws/albs";
 import { awsEcsClusterSettings, awsEcsConfigs } from "../../../../config/backend/aws/ecs";
-import { apiContainerConfig, awsCicdConfigs, replicationMonitoringConfig } from "../../../../config/backend/crosscloud";
+import { apiContainerConfig } from "../../../../config/shared/apicontainer";
+import { awsCicdConfigs } from "../../../../config/backend/aws/cicd";
+import { replicationMonitoringConfig } from "../../../../config/backend/replicationmonitoring";
 import { buildStage } from "../../../../loaders/buildstage";
 import {
   API_READINESS_PATH,
@@ -43,7 +45,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
   if (isFeatureEnabled("aws", "containers") && albConfigs) {
     assertUniqueLoadBalancerHostNames(
       "aws",
-      "src/config/shared/aws/alb.ts",
+      "src/config/shared/aws/albs.ts",
       albConfigs.filter((config) => config.build),
     );
     const awsAlbs: AwsAlbResourcesWithDns[] = albConfigs
@@ -113,7 +115,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
           if (httpsListeners.length > 0) {
             console.warn(
               `⚠️  Warning: ALB "${config.name}" has HTTPS listeners (${httpsListeners.join(", ")}) ` +
-                `but no certificate (certificateConfig in src/config/shared/aws/alb.ts; AWS_MANAGED needs ` +
+                `but no certificate (certificateConfig in src/config/shared/aws/albs.ts; AWS_MANAGED needs ` +
                 `features.dns). The deploy will fail: AWS requires a certificate for HTTPS listeners.`,
             );
           }
@@ -124,7 +126,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
           awsProvider,
           {
             ...config,
-            // The API target groups check /readyz from build stage 3 (src/config/shared/aws/alb.ts)
+            // The API target groups check /readyz from build stage 3 (src/config/shared/aws/albs.ts)
             targetGroups: config.targetGroups.map((tg) => ({
               ...tg,
               healthCheckPath: apiContainerConfig.readinessProbe(buildStage())
@@ -264,7 +266,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
             if (!albRes || !config.targetGroupName) {
               throw new Error(
                 `ECS service "${config.name}": autoScaling.requestCountPerTarget needs the ` +
-                  `target group "${config.targetGroupName}" of an ALB in src/config/shared/aws/alb.ts.`,
+                  `target group "${config.targetGroupName}" of an ALB in src/config/shared/aws/albs.ts.`,
               );
             }
             requestCountResourceLabel = `${albRes.alb.arnSuffix}/${albRes.targetGroups[config.targetGroupName].arnSuffix}`;
@@ -294,7 +296,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
             if (!secret) {
               throw new Error(
                 `ECS service "${config.name}" (API): secret "${apiContainerConfig.passwordSecretKey}" ` +
-                  `not found in src/config/backend/aws/secrets.ts`,
+                  `not found in src/config/backend/aws/secret.ts`,
               );
             }
             apiSecrets = api.passwordVariables.map((name) => ({

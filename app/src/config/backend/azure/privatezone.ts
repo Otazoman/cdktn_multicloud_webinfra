@@ -44,7 +44,7 @@ export const azurePrivateZoneParams = {
   ],
 
   // Azure Inner Domain Configuration
-  // Note: DB CNAME records are now generated dynamically from databases.ts (cnameRecordName field)
+  // Note: DB CNAME records are now generated dynamically from database.ts (cnameRecordName field)
   // Note: Azure Files CNAME records are generated dynamically from files.ts (cnameRecordName field)
   azureInnerDomain: {
     zoneName: "azure.inner",

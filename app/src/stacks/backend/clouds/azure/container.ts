@@ -6,10 +6,11 @@ import { TerraformResource } from "cdktn";
 import * as path from "path";
 
 import { azureAcaConfigs, azureAcaEnvironmentDefaults, azureAcaEnvironmentSettings } from "../../../../config/backend/azure/containerapps";
-import { azureAppGwConfigs } from "../../../../config/shared/azure/applicationgateway";
-import { apiContainerConfig, replicationMonitoringConfig } from "../../../../config/backend/crosscloud";
+import { azureAppGwConfigs } from "../../../../config/shared/azure/applicationgateways";
+import { apiContainerConfig } from "../../../../config/shared/apicontainer";
+import { replicationMonitoringConfig } from "../../../../config/backend/replicationmonitoring";
 import { buildStage } from "../../../../loaders/buildstage";
-import { AzureAppGwSettings } from "../../../../config/shared/azure/applicationgateway";
+import { AzureAppGwSettings } from "../../../../config/shared/azure/applicationgateways";
 import { azureCertRenewalConfig } from "../../../../config/shared/azure/certrenewal";
 import { subnets as azureSubnetConfigs } from "../../../../config/backend/azure/vnet/subnets";
 import { isFeatureEnabled } from "../../../../config/features";
@@ -95,7 +96,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             if (!acr) {
               throw new Error(
                 `Container App "${config.name}" (CI/CD deploy target): ACR "${cicdTarget.acrName}" ` +
-                  `not found (or build: false) in src/config/backend/azure/devops_acr_config.ts`,
+                  `not found (or build: false) in src/config/backend/azure/cicd.ts`,
               );
             }
             const pull = createAzureIdentityWithRoles(scope, azureProvider, {
@@ -412,7 +413,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
       if (azureAppGwConfigs) {
         assertUniqueLoadBalancerHostNames(
           "azure",
-          "src/config/shared/azure/applicationgateway.ts",
+          "src/config/shared/azure/applicationgateways.ts",
           azureAppGwConfigs.filter((config) => config.build),
         );
         const azureAppGws: AzureAppGwResourcesWithDns[] = azureAppGwConfigs
@@ -571,7 +572,7 @@ function resolveAppGwCertificates(
   const label = `Application Gateway "${config.name}" (Let's Encrypt certificates)`;
   const keyVault = ctx.keyVault;
   if (!keyVault) {
-    throw new Error(`${label}: the Key Vault (src/config/backend/azure/secrets.ts) was not created`);
+    throw new Error(`${label}: the Key Vault (src/config/backend/azure/secret.ts) was not created`);
   }
   const zone = publicZones[config.dnsConfig?.subdomain ?? ""];
   if (!zone) {
@@ -629,7 +630,7 @@ function resolveAppGwCertificates(
       dnsZoneId: zone.id,
       keyVaultId: keyVault.id,
       deployWait: {
-        scriptPath: path.join(process.cwd(), "scripts", "azure-cert-job-wait.sh"),
+        scriptPath: path.join(process.cwd(), "scripts", "azure", "cert-job-wait.sh"),
         timeoutSeconds: azureCertRenewalConfig.deployWaitTimeoutSeconds,
       },
     });

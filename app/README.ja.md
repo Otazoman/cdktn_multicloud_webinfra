@@ -16,8 +16,8 @@
 |---|---|
 | `app.ts` | エントリーポイント |
 | `src/stacks/` | 公開ゾーンの `BaseStack`、それ以外の `BackendStack`、静的サイトの `FrontendStack`。各スタックは下の自分の層のモジュールをつなぐだけ |
-| `src/stacks/base/` | クラウドの公開ゾーン（`publiczoneresources.ts`、`publiczones/<cloud>.ts`）。`BaseStack` が作る |
-| `src/stacks/backend/` | backend スタックのすべて: `clouds/`（下記）、`vpnresources.ts` + `vpn/`（VPN、クラウドのペアごとに 1 モジュール）、`privatezoneresources.ts` + `privatezone/`（プライベート DNS、クラウドごとに 1 モジュール） |
+| `src/stacks/base/` | クラウドの公開ゾーン（`publiczones/orchestrator.ts`、`publiczones/<cloud>.ts`）。`BaseStack` が作る |
+| `src/stacks/backend/` | backend スタックのすべて: `clouds/`（下記）、`vpn/orchestrator.ts` と `vpn/`（VPN、クラウドのペアごとに 1 モジュール）、`privatezone/orchestrator.ts` と `privatezone/`（プライベート DNS、クラウドごとに 1 モジュール） |
 | `src/stacks/frontend/` | クラウドごとの静的サイト（`<cloud>/staticsites.ts`）、公開の名前（`publicname.ts`）とその監視（`monitoring.ts`）。`FrontendStack` が作る |
 | `src/shared/` | 複数のスタックで使うもの: ホスト名（`hostnames.ts`）、公開 DNS の委任（`publicdnsdelegation.ts`）、公開ゾーンの名前（`publiczonenames.ts`）、`PublicZones` の型（`types.ts`） |
 | `src/providers/` | Terraform の provider の宣言（provider を作る唯一の場所） |

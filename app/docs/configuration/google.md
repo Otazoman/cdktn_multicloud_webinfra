@@ -95,7 +95,7 @@ One peering connection with several non-overlapping reserved ranges.
 | `aRecordName` | A record in `google.inner` | FQDN | — | |
 | `labels` | Labels | map | — | |
 
-## Secrets (`secrets.ts`, `googleSecretsConfig`, feature `dbs`)
+## Secrets (`secret.ts`, `googleSecretsConfig`, feature `dbs`)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -145,7 +145,7 @@ One peering connection with several non-overlapping reserved ranges.
 | `hostRules[]`, `pathMatchers[]` | Host / path routing | `{ hosts, pathMatcher }`; `{ name, defaultBackendName, pathRules: [{ paths, backendName }] }` | — | |
 | `gcpPublicZoneNames` | Public zone resource name per domain | map | `<PROJECT_NAME>-google-public-zone-<domain>` | |
 
-## CI/CD (`cicdsettings.ts`, `googleCicdConfigs[]`, feature `cicd`)
+## CI/CD (`cicd.ts`, `googleCicdConfigs[]`, feature `cicd`)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -227,3 +227,38 @@ One peering connection with several non-overlapping reserved ranges.
 | `ikeVersion` | IKE version | `1`, `2` | `2` | |
 | `customIpRanges` | Ranges advertised by the router | CIDR list | `10.100.0.0/16`, `35.199.192.0/19` | Cloud SQL / Filestore (PSA) and Google DNS |
 | `labels` | Labels | map | — | |
+
+## Custom IAM roles (removed construct)
+
+The construct `src/constructs/iam/googleiam.ts` (class `GcpIamResources`) created Google Cloud custom IAM roles, service accounts, and project-level role bindings for those service accounts. No stack used it, so the file was removed.
+
+- Constructor: `new GcpIamResources(scope, id, provider, config)`. `provider` is the `GoogleProvider`.
+- `GcpIamResourcesConfig`: `projectId` (required); `customRoles?` (`GcpCustomRoleDefinition[]`: `roleId`, `title`, `permissions`, `description?`); `serviceAccounts?` (`GcpServiceAccountDefinition[]`: `accountId`, `displayName?`, `projectRoles?`, where a custom role of the same construct is named by its `roleId` and any other role name is used as it is); `hooks?` (`onCustomRoleCreated`, `onServiceAccountCreated`).
+- The created resources are kept in `createdCustomRoles` (by `roleId`) and `createdServiceAccounts` (by `accountId`).
+
+Minimal usage (inside a stack constructor; adjust the import path to the importing file):
+
+```ts
+import { GcpIamResources } from "../constructs/iam/googleiam";
+
+const iam = new GcpIamResources(this, "gcp-iam", provider, {
+  projectId: "my-project-id",
+  customRoles: [
+    { roleId: "appDeployer", title: "App deployer", permissions: ["run.services.get"] },
+  ],
+  serviceAccounts: [
+    {
+      accountId: "app-deployer",
+      displayName: "App deployer",
+      projectRoles: ["appDeployer", "roles/logging.logWriter"],
+    },
+  ],
+});
+```
+
+To restore the construct, run from the repository root (`<commit>` is the commit that deleted the file, the first line of the `git log` output):
+
+```bash
+git log --diff-filter=D --oneline -- app/src/constructs/iam/googleiam.ts
+git show <commit>^:app/src/constructs/iam/googleiam.ts > app/src/constructs/iam/googleiam.ts
+```

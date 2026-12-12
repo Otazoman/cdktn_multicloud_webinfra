@@ -1,6 +1,6 @@
 import { DataAwsRoute53Zone } from "@cdktn/provider-aws/lib/data-aws-route53-zone";
 
-import { albConfigs } from "../../../../config/shared/aws/alb";
+import { albConfigs } from "../../../../config/shared/aws/albs";
 import { isFeatureEnabled } from "../../../../config/features";
 import { assertPublicZonesForLoadBalancers, publicZoneDomains } from "../../../../shared/hostnames";
 
@@ -16,7 +16,7 @@ export function lookupAwsPublicZones(ctx: AwsBuildContext): void {
 
   assertPublicZonesForLoadBalancers(
     "aws",
-    "src/config/shared/aws/alb.ts",
+    "src/config/shared/aws/albs.ts",
     albConfigs.filter((c) => c.build),
     publicZoneDomains("aws"),
   );

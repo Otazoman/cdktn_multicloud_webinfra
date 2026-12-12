@@ -2,7 +2,7 @@ import { apiContainerConfig } from "../../src/config/shared/apicontainer";
 import { awsEcsConfigs } from "../../src/config/backend/aws/ecs";
 import { gcpRunConfigs } from "../../src/config/backend/google/cloudrun";
 import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
-import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateway";
+import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateways";
 import { replicationMonitoringConfig } from "../../src/config/backend/replicationmonitoring";
 
 const resourcesOf = (synth: any, type: string): Record<string, any> =>
@@ -80,7 +80,7 @@ const envOf = (env: { name: string; value?: string }[] | undefined) =>
   Object.fromEntries((env ?? []).filter((e) => e.value !== undefined).map((e) => [e.name, e.value]));
 
 // These tests expect the plain HTTP Application Gateway, whatever the dev
-// config builds (src/config/shared/azure/applicationgateway.ts)
+// config builds (src/config/shared/azure/applicationgateways.ts)
 const appGwBuild = azureAppGwConfigs.map((c) => c.build);
 beforeAll(() => {
   azureAppGwConfigs.forEach((c) => (c.build = c.name === "plain-http-appgw"));

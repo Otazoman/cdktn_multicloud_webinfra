@@ -1,6 +1,6 @@
 import { DataAzurermDnsZone } from "@cdktn/provider-azurerm/lib/data-azurerm-dns-zone";
 
-import { azureAppGwConfigs } from "../../../../config/shared/azure/applicationgateway";
+import { azureAppGwConfigs } from "../../../../config/shared/azure/applicationgateways";
 import { RESOURCE_GROUP } from "../../../../config/shared/azure/common";
 import { isFeatureEnabled } from "../../../../config/features";
 import { assertPublicZonesForLoadBalancers, publicZoneDomains } from "../../../../shared/hostnames";
@@ -16,7 +16,7 @@ export function lookupAzurePublicZones(ctx: AzureBuildContext): void {
 
   assertPublicZonesForLoadBalancers(
     "azure",
-    "src/config/shared/azure/applicationgateway.ts",
+    "src/config/shared/azure/applicationgateways.ts",
     azureAppGwConfigs.filter((c) => c.build),
     publicZoneDomains("azure"),
   );

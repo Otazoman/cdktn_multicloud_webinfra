@@ -1,9 +1,9 @@
 import { Construct } from "constructs";
-import { createAwsPublicZones } from "./publiczones/aws";
-import { createAzurePublicZones } from "./publiczones/azure";
-import { createGooglePublicZones } from "./publiczones/google";
-import { PublicZones } from "../../shared/types";
-import { Providers } from "../../providers/providers";
+import { createAwsPublicZones } from "./aws";
+import { createAzurePublicZones } from "./azure";
+import { createGooglePublicZones } from "./google";
+import { PublicZones } from "../../../shared/types";
+import { Providers } from "../../../providers/providers";
 
 /**
  * Cross-cloud: the public DNS zones of every cloud (features.dns, listed in

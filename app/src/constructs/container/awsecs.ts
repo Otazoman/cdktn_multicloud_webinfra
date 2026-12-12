@@ -190,7 +190,7 @@ export function createAwsEcsFargateResources(
     if (!config.listenerArn) {
       throw new Error(
         `Blue/Green deployment for "${config.name}" requires listenerArn (production listener). ` +
-          `Ensure listenerName in ecs.ts matches a named listener in alb.ts.`,
+          `Ensure listenerName in ecs.ts matches a named listener in albs.ts.`,
       );
     }
     if (!config.infraRoleArn) {

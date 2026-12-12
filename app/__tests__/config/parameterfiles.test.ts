@@ -8,12 +8,12 @@
 import * as fs from "fs";
 import * as path from "path";
 import { auroraConfigs } from "../../src/config/backend/aws/aurorards/aurorards";
-import { azureDatabaseConfig } from "../../src/config/backend/azure/azuredatabase/databases";
+import { azureDatabaseConfig } from "../../src/config/backend/azure/azuredatabase/database";
 import { cloudSqlConfig } from "../../src/config/backend/google/cloudsql/cloudsql";
 
 const PARAMETER_FILE_KEYS = [
   "dbClusterParameterGroupParametersFile", // AWS Aurora (aurorards.ts)
-  "configurationParametersFile", // Azure PostgreSQL (databases.ts)
+  "configurationParametersFile", // Azure PostgreSQL (database.ts)
   "databaseFlagsFile", // Google Cloud SQL (cloudsql.ts)
 ];
 

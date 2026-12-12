@@ -27,7 +27,7 @@ export function createGoogleLogging(ctx: GoogleBuildContext): void {
     label: string;
   }> = [];
 
-  // Same condition as the Google VPN gateway (src/stacks/backend/vpnresources.ts)
+  // Same condition as the Google VPN gateway (src/stacks/backend/vpn/orchestrator.ts)
   if (useVpn && isCloudConnected("google")) {
     sources.push({
       key: "vpn",

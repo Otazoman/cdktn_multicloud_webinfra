@@ -101,7 +101,7 @@ Set these values in the same `.env.<env>` file as the credentials (section 2;
 | `GOOGLE_AZURE_VPN_PRESHARED_KEY` | Pre-shared key of the Google Cloud ↔ Azure VPN tunnels |
 | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | Object ID of the "DevOpsInfrastructure" service principal (Azure CI/CD, section 5 "Azure", step 10). Not secret, but tenant-specific and kept out of Git |
 | `ALERT_EMAILS` | Addresses that receive the alerts of every cloud (`features.alerting`), comma-separated. Kept out of Git. AWS sends each address a confirmation email first |
-| `FRONTEND_ALERT_EMAILS` | Optional. Addresses that receive the frontend alerts (certificate expiry, renewal job), comma-separated. If empty, `ALERT_EMAILS` is used. Kept out of Git (`src/config/frontend/notifications.ts`) |
+| `FRONTEND_ALERT_EMAILS` | Optional. Addresses that receive the frontend alerts (certificate expiry, renewal job), comma-separated. If empty, `ALERT_EMAILS` is used. Kept out of Git (`src/config/frontend/notification.ts`) |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Object IDs (comma-separated) of the users who set the database secrets in the Azure Key Vault from the Azure VM: `az ad signed-in-user show --query id -o tsv`. Without it, `az keyvault secret set` fails with `ForbiddenByRbac`. Not secret, but tenant-specific and kept out of Git |
 
 Docker Compose reads `.env.<env>`: wrap values that contain `$` in **single**
@@ -874,8 +874,8 @@ name and the country shown can differ) and separate lists of organizations.
 |---|---|---|
 | `$GITHUB_OWNER`, `$GITHUB_REPO` | `src/config/backend/cicd.ts` | `appRepository` (shared by every cloud) |
 | Branches that start the build | `src/config/backend/cicd.ts` | `cicdTrigger.branches` (`byEnv`: dev `dev`, stg `staging`, prod `prod`) |
-| `$AWS_CONNECTION_NAME` | `src/config/backend/aws/cicd/cicdsettings.ts` | `codebuild.codeConnectionName` (`byEnv`; default `multicloud-github`). The ARN is looked up by name at plan time |
-| `$GCP_CONNECTION_NAME` | `src/config/backend/google/cicdsettings.ts` | `githubTrigger.connectionName` (the connection must be in the region of `cloudbuildPrivatePool.location`, `$GCP_REGION`) |
+| `$AWS_CONNECTION_NAME` | `src/config/backend/aws/cicd.ts` | `codebuild.codeConnectionName` (`byEnv`; default `multicloud-github`). The ARN is looked up by name at plan time |
+| `$GCP_CONNECTION_NAME` | `src/config/backend/google/cicd.ts` | `githubTrigger.connectionName` (the connection must be in the region of `cloudbuildPrivatePool.location`, `$GCP_REGION`) |
 | `$ADO_ORG`, `$ADO_PROJECT`, the service connection name from step 7 (`github.com_$GITHUB_OWNER`) | `src/config/shared/azure/cicd.ts` | `organization`, `project`, `githubServiceConnectionName` (`byEnv`). The service principal of step 8 needs no config value (cdktn signs in with `ARM_CLIENT_ID` / `ARM_CLIENT_SECRET` / `ARM_TENANT_ID`) |
 | Object ID of step 10 | `.env.<env>` | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` |
 
