@@ -2,7 +2,7 @@ import { efsConfigs } from "../../../../config/backend/aws/efs";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAwsEfs } from "../../../../constructs/storage/awsefs";
 
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { AwsBuildContext } from "./context";
 
 /** 3. EFS (feature: storage) */

@@ -1,6 +1,6 @@
 /**
  * Google static sites (FEAT-05, feature: src/config/frontend/google/staticsites.ts).
- * Called from src/stacks/frontend/FrontendStack.ts. Each built site gets a private Cloud
+ * Called from src/stacks/frontend/frontendstack.ts. Each built site gets a private Cloud
  * Storage bucket behind a backend bucket (src/constructs/frontend/googlestaticsite.ts).
  * A dedicated site has its own global load balancer; a shared site is served by
  * a shared load balancer (src/config/frontend/google/loadbalancers.ts) with the
@@ -16,7 +16,7 @@ import { DnsRecordSet } from "@cdktn/provider-google/lib/dns-record-set";
 import { TerraformOutput } from "cdktn";
 import { Construct } from "constructs";
 
-import { googlePublicZoneName } from "../../../shared/publicZoneNames";
+import { googlePublicZoneName } from "../../../shared/publiczonenames";
 import { publicZoneDomains } from "../../../shared/hostnames";
 import { PROJECT_NAME, PUBLIC_DOMAIN } from "../../../config/shared/google/common";
 import {
@@ -30,7 +30,7 @@ import {
 } from "../../../config/frontend/google/staticsites";
 import { frontendSiteConfigs } from "../../../config/frontend/sites";
 import { isCloudEnabled, isFeatureEnabled } from "../../../config/features";
-import { enabledBuiltSites } from "../enabledSites";
+import { enabledBuiltSites } from "../enabledsites";
 import { createGoogleCertificateMap, createGoogleGlobalCertificate } from "../../../constructs/certificates/googlemanagedssl";
 import {
   createGoogleStaticLb,

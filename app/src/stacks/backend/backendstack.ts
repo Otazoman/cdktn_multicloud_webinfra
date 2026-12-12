@@ -6,11 +6,11 @@ import { CloudContext } from "./clouds/types";
 import { hostZones, useVpn } from "../../config/commonsettings";
 import { currentEnv } from "../../config/environment";
 import { createProviders } from "../../providers/providers";
-import { createPrivateZoneResources } from "./privateZoneResources";
-import { createVpnResources } from "./vpnResources";
+import { createPrivateZoneResources } from "./privatezoneresources";
+import { createVpnResources } from "./vpnresources";
 
 /**
- * MultiCloudBackendStack
+ * BackendStack
  *
  * Orchestrates resource creation across all registered clouds
  * (src/stacks/backend/clouds/registry.ts).
@@ -27,7 +27,7 @@ import { createVpnResources } from "./vpnResources";
  * (deployed first; this stack depends on it, see app.ts). The zones are looked
  * up here by name.
  */
-export class MultiCloudBackendStack extends TerraformStack {
+export class BackendStack extends TerraformStack {
   constructor(scope: Construct, id: string) {
     super(scope, id);
 

@@ -1,6 +1,6 @@
 /* VPC configuration parameters */
 import { LOCATION } from "../../../shared/google/common";
-import { firewallEgressRules, firewallIngressRules } from "./firewallRules";
+import { firewallEgressRules, firewallIngressRules } from "./firewallrules";
 import { subnets } from "./subnets";
 
 export const googleVpcResourcesparams = {

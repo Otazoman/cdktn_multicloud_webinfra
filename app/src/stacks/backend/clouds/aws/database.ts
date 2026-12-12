@@ -5,7 +5,7 @@ import {
   createAwsRelationalDatabases,
 } from "../../../../constructs/relationaldatabase/awsrelationaldatabase";
 
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { AwsBuildContext } from "./context";
 
 // ──────────────────────────────────────────────

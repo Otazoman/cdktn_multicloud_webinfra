@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Public DNS zones (features.dns)
 //
-// The public zones are created by the base stack (src/stacks/base/BaseStack.ts), not
+// The public zones are created by the base stack (src/stacks/base/basestack.ts), not
 // by the backend stack, so they are independent of the load balancers: a
 // zone exists whether or not a load balancer uses it. The backend stack
 // looks each zone up by name (data sources) and creates the A records.

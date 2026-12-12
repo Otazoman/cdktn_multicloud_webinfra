@@ -3,7 +3,7 @@ import { azureAppGwConfigs } from "../../../../config/shared/azure/applicationga
 import { azureKeyVaultConfig } from "../../../../config/backend/azure/secrets";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAzureKeyVault } from "../../../../constructs/secrets/azurekeyvault";
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { AzureBuildContext } from "./context";
 
 /**

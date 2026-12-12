@@ -1,7 +1,7 @@
 import { isFeatureEnabled } from "../../../../config/features";
 import { gceInstancesParams } from "../../../../config/backend/google/gce";
 import { createGoogleGceInstances } from "../../../../constructs/vmresources/googlegce";
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { GoogleBuildContext } from "./context";
 
 /** 5. GCE (feature: vms) */

@@ -6,7 +6,7 @@ import { MonitorMetricAlert } from "@cdktn/provider-azurerm/lib/monitor-metric-a
 import { MonitorScheduledQueryRulesAlertV2 } from "@cdktn/provider-azurerm/lib/monitor-scheduled-query-rules-alert-v2";
 import { AzurermProvider } from "@cdktn/provider-azurerm/lib/provider";
 import { Construct } from "constructs";
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 
 /**
  * Definition for Log Analytics Workspace.

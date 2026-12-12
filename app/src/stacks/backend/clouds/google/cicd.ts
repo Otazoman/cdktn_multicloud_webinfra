@@ -4,9 +4,9 @@ import { cloudSqlConfig } from "../../../../config/backend/google/cloudsql/cloud
 import { gcpRunConfigs } from "../../../../config/backend/google/cloudrun";
 import { googlePsaConfig } from "../../../../config/backend/google/psa";
 import { createGoogleCicdResources } from "../../../../constructs/cicd/googlecicd";
-import { branchPattern } from "../../../../utils/branchPattern";
+import { branchPattern } from "../../../../utils/branchpattern";
 import { GooglePrivateServiceAccess } from "../../../../constructs/vpcnetwork/googlepsa";
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { GoogleBuildContext } from "./context";
 
 /** Cloud Run services deployed by a built GitHub trigger (feature: cicd). */

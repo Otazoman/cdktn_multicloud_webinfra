@@ -2,7 +2,7 @@ import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
 import { SnsTopic } from "@cdktn/provider-aws/lib/sns-topic";
 import { SnsTopicSubscription } from "@cdktn/provider-aws/lib/sns-topic-subscription";
 import { Construct } from "constructs";
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 
 /**
  * SNS topic used as a notification target of CloudWatch alarms.

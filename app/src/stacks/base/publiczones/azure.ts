@@ -9,7 +9,7 @@ import { publicZoneDomains } from "../../../shared/hostnames";
 
 /**
  * Public DNS zones (feature: dns). Called from the base stack only
- * (src/stacks/base/BaseStack.ts); the zones are listed in src/config/publiczones.ts.
+ * (src/stacks/base/basestack.ts); the zones are listed in src/config/publiczones.ts.
  */
 export function createAzurePublicZones(
   scope: Construct,

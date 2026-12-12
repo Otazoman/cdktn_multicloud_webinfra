@@ -4,7 +4,7 @@
 // site through weighted records in one Route 53 public zone (the child AWS
 // account of the frontend), with one Route 53 health check per cloud.
 //
-// Called from src/stacks/frontend/FrontendStack.ts: the zone is created first (the
+// Called from src/stacks/frontend/frontendstack.ts: the zone is created first (the
 // certificates validate in it), the clouds' static sites are created with the
 // zone, and the weighted records come last (they need the clouds' endpoints).
 // ---------------------------------------------------------------------------

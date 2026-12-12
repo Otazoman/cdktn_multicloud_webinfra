@@ -1,6 +1,6 @@
 /**
  * Azure static sites (FEAT-05, feature: src/config/frontend/azure/staticsites.ts).
- * Called from src/stacks/frontend/FrontendStack.ts. Each built site gets a storage account
+ * Called from src/stacks/frontend/frontendstack.ts. Each built site gets a storage account
  * with a static website (src/constructs/frontend/azurestaticsite.ts) behind an
  * Application Gateway in the frontend VNet: a dedicated gateway per site, or a
  * shared gateway (src/config/frontend/azure/appgateways.ts) with an HTTPS listener
@@ -39,7 +39,7 @@ import {
   azureStaticSiteConfigs,
 } from "../../../config/frontend/azure/staticsites";
 import { frontendSiteConfigs } from "../../../config/frontend/sites";
-import { enabledBuiltSites } from "../enabledSites";
+import { enabledBuiltSites } from "../enabledsites";
 import { createAzureCertRenewalJob } from "../../../constructs/container/azurecertjob";
 import {
   createAzureCertEnvironment,
@@ -56,7 +56,7 @@ import {
 import { createAzureKeyVault } from "../../../constructs/secrets/azurekeyvault";
 import { Providers } from "../../../providers/providers";
 import { idPart, NAME_RULES, resourceName } from "../../../utils/naming";
-import { addTerraformDependency } from "../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../utils/terraformdependency";
 
 const CONFIG_FILE = "src/config/frontend/azure/staticsites.ts";
 const APPGW_CONFIG_FILE = "src/config/frontend/azure/appgateways.ts";

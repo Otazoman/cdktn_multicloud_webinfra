@@ -1,13 +1,13 @@
 /**
  * Public DNS zones and the stack split: the zones and the parent zone NS
- * records are in the base stack (src/stacks/base/BaseStack.ts), the backend stack
+ * records are in the base stack (src/stacks/base/basestack.ts), the backend stack
  * looks the zones up by name (data sources), and the backend depends on the
  * base stack (app.ts). The settings are mocked so that the test does not
  * depend on (or write) the real state directory.
  */
 import { Testing } from "cdktn";
-import { BaseStack } from "../../src/stacks/base/BaseStack";
-import { MultiCloudBackendStack } from "../../src/stacks/backend/MultiCloudBackendStack";
+import { BaseStack } from "../../src/stacks/base/basestack";
+import { BackendStack } from "../../src/stacks/backend/backendstack";
 import { publicZoneConfigs } from "../../src/config/publiczones";
 import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
 
@@ -150,7 +150,7 @@ describe("backend stack", () => {
   test("the backend depends on the base stack", () => {
     const app = Testing.app();
     const base = new BaseStack(app, "base");
-    const backend = new MultiCloudBackendStack(app, "backend");
+    const backend = new BackendStack(app, "backend");
     backend.addDependency(base);
 
     expect(backend.dependencies).toContain(base);

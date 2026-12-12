@@ -85,7 +85,7 @@ export const createAzureResources = (
   // ──────────────────────────────────────────────
   // 1.5. Azure Monitor (Log Analytics Workspace, Action Groups)
   // ──────────────────────────────────────────────
-  // Created up-front so that cross-cloud orchestrators (e.g., vpnResources.ts)
+  // Created up-front so that cross-cloud orchestrators (e.g., vpnresources.ts)
   // can reuse the Log Analytics Workspace ID instead of creating their own.
   // Action Groups are created only with features.alerting; the alerts that
   // use them are created last (monitoring.ts).

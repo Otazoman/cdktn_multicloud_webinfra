@@ -1,7 +1,7 @@
 import { azureVmsConfigparams } from "../../../../config/backend/azure/vm";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAzureVms } from "../../../../constructs/vmresources/azurevm";
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { AzureBuildContext } from "./context";
 
 /** 5. Azure VM (feature: vms) */

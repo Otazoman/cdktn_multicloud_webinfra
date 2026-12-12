@@ -19,7 +19,7 @@ import {
   createFrontendAwsCertAlarms,
   createFrontendGoogleSslMonitoring,
 } from "../../src/stacks/frontend/monitoring";
-import { frontendPublicNameSpecs } from "../../src/stacks/frontend/publicName";
+import { frontendPublicNameSpecs } from "../../src/stacks/frontend/publicname";
 import { synthCase } from "../../scripts/dev/synthMatrix";
 
 const savedSites = [...awsStaticSiteConfigs];

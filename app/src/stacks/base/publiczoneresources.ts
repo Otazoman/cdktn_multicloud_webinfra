@@ -1,7 +1,7 @@
 import { Construct } from "constructs";
-import { createAwsPublicZones } from "./publicZones/aws";
-import { createAzurePublicZones } from "./publicZones/azure";
-import { createGooglePublicZones } from "./publicZones/google";
+import { createAwsPublicZones } from "./publiczones/aws";
+import { createAzurePublicZones } from "./publiczones/azure";
+import { createGooglePublicZones } from "./publiczones/google";
 import { PublicZones } from "../../shared/types";
 import { Providers } from "../../providers/providers";
 

@@ -46,7 +46,7 @@ export const azureDatabaseConfig = {
       // DNS CNAME record name registered in azure.inner private zone
       cnameRecordName: "postgres-prod",
       configurationParametersFile:
-        "src/config/backend/azure/azuredatabase/postgres-parameters.ts",
+        "src/config/backend/azure/azuredatabase/postgresparameters.ts",
     },
   ],
 };

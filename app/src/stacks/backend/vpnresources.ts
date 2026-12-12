@@ -15,10 +15,10 @@ import {
   AzureVnetResources,
 } from "./clouds/azure/types";
 import { VpnResources } from "./vpn/types";
-import { setupAwsToAzureVpn } from "./vpn/awsAzureVpn";
+import { setupAwsToAzureVpn } from "./vpn/awsazurevpn";
 import { azureVngApipaAddresses } from "./vpn/helpers";
-import { setupAwsToGoogleVpn } from "./vpn/awsGoogleVpn";
-import { setupGoogleToAzureVpn } from "./vpn/googleAzureVpn";
+import { setupAwsToGoogleVpn } from "./vpn/awsgooglevpn";
+import { setupGoogleToAzureVpn } from "./vpn/googleazurevpn";
 
 /**
  * ---------------------------------------------------------------------------
@@ -35,7 +35,7 @@ import { setupGoogleToAzureVpn } from "./vpn/googleAzureVpn";
  *   - This file (entry point): hub gateways and the ordered list of
  *     pairwise connection steps.
  *   - `vpn/<cloud><Cloud>Vpn.ts`: one module per cloud pair
- *     (`awsGoogleVpn.ts`, `awsAzureVpn.ts`, `googleAzureVpn.ts`).
+ *     (`awsgooglevpn.ts`, `awsazurevpn.ts`, `googleazurevpn.ts`).
  *   - `vpn/helpers.ts`: constants and helpers shared by the pair modules.
  *
  *   1. If NewCloud needs a long-lived "hub" gateway resource (like the AWS
@@ -54,7 +54,7 @@ import { setupGoogleToAzureVpn } from "./vpn/googleAzureVpn";
  *      `pairwiseConnectionSteps` array inside createVpnResources(), with its
  *      own enable condition.
  *   4. For HA (BGP), add the pair's inside addresses to
- *      src/config/backend/vpn/addressPlan.ts (validated by __tests__/backend/addressPlan.test.ts).
+ *      src/config/backend/vpn/addressplan.ts (validated by __tests__/backend/addressPlan.test.ts).
  *      If the pair connects to Azure, also add one entry to
  *      AZURE_APIPA_SOURCES in vpn/helpers.ts so that the Azure VPN gateway
  *      owns the pair's Azure-side addresses.
@@ -120,7 +120,7 @@ function createAzureVpnGatewayConfig(
       azureAsn: azureVpnparams.azureAsn,
       pipAlloc: azureVpnparams.pipAlloc,
     },
-    // Azure-side BGP addresses of every enabled pair (src/config/backend/vpn/addressPlan.ts)
+    // Azure-side BGP addresses of every enabled pair (src/config/backend/vpn/addressplan.ts)
     apipaAddresses: azureVngApipaAddresses(),
     diagnosticSettings: {
       retentionInDays: azureVpnparams.retentionInDays,
@@ -233,7 +233,7 @@ export function createVpnResources(ctx: CloudContext): VpnResources {
           ),
         );
         // Includes the gateway subnet, used by the DNS Private Resolver
-        // dependency in privateZoneResources.ts.
+        // dependency in privatezoneresources.ts.
         resources.gateways.azure = azureVpnResult;
       },
     },

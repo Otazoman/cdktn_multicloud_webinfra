@@ -4,7 +4,7 @@ import {
   createSharedPrivateDnsZones,
 } from "../../../../constructs/dns/privatezone/azureprivatezone";
 import { createAzureDatabases } from "../../../../constructs/relationaldatabase/azuredatabase";
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { AzureBuildContext } from "./context";
 
 /** 4. Azure Database (feature: dbs) */

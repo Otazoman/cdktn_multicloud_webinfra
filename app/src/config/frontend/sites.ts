@@ -6,7 +6,7 @@
 // clouds.azure -> src/config/frontend/azure/staticsites.ts.
 //
 // publicName: one name served by every enabled cloud of the site (weighted
-// records in the zone of the name, src/stacks/frontend/publicName.ts). Omit it
+// records in the zone of the name, src/stacks/frontend/publicname.ts). Omit it
 // for a site that is served under the cloud names only (the default).
 // zone: createZone creates the public hosted zone of publicName in AWS (the
 // child account of the frontend); delegateFromParent adds its NS records to

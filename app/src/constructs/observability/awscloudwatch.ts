@@ -3,7 +3,7 @@ import { CloudwatchLogMetricFilter } from "@cdktn/provider-aws/lib/cloudwatch-lo
 import { CloudwatchMetricAlarm } from "@cdktn/provider-aws/lib/cloudwatch-metric-alarm";
 import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
 import { Construct } from "constructs";
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 
 /**
  * Configuration for a CloudWatch Log Group.

@@ -10,7 +10,7 @@ import { StorageBucket } from "@cdktn/provider-google/lib/storage-bucket";
 import { StorageBucketIamMember } from "@cdktn/provider-google/lib/storage-bucket-iam-member";
 import { Construct } from "constructs";
 
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 
 /** Service agent of the external Application Load Balancer (reads private buckets) */
 export const LB_SERVICE_AGENT_DOMAIN = "https-lb.iam.gserviceaccount.com";

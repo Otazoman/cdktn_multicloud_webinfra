@@ -354,12 +354,12 @@ test("two built sites with the same host name stop the synthesis", () => {
 });
 
 test("the frontend stack depends on base only (app.ts)", () => {
-  const { BaseStack } = require("../../src/stacks/base/BaseStack");
-  const { FrontendStack } = require("../../src/stacks/frontend/FrontendStack");
-  const { MultiCloudBackendStack } = require("../../src/stacks/backend/MultiCloudBackendStack");
+  const { BaseStack } = require("../../src/stacks/base/basestack");
+  const { FrontendStack } = require("../../src/stacks/frontend/frontendstack");
+  const { BackendStack } = require("../../src/stacks/backend/backendstack");
   const app = Testing.app();
   const base = new BaseStack(app, "base");
-  const backend = new MultiCloudBackendStack(app, "backend");
+  const backend = new BackendStack(app, "backend");
   backend.addDependency(base);
   const frontend = new FrontendStack(app, "frontend");
   frontend.addDependency(base);
