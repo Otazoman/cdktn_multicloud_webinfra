@@ -497,7 +497,7 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 
 ## 16. PR6 の配信と API への経路（API-23）の設計（2026-12-12）
 
-状態: 方針決定（2026-12-12、利用者）。実装は未着手。§16.6 の「要決定」は実装の前に確かめる。
+状態: 方針決定（2026-12-12、利用者）。§16.6 の要決定も同日に決めた。実装は未着手。
 この節は §10（パイプライン）、§11 の「各クラウドのパイプライン」「Azure の CI/CD」「フロントエンドのリポジトリ名」、§12 の Blob の保留の記述を置き換える。
 
 ### 16.1 決定事項
@@ -516,7 +516,10 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 | D4 ヘッダーの値 | `.env.<env>` に 1 つ置く（DB の管理者のパスワードと同じ扱い。Terraform の state にも入る）。cdktn が、入口の設定と各クラウドの API のシークレットストアに入れる。新旧 2 つを受け付ける仕組みは作らない（入れ替えのときの短い 403 は許容） | 利用者の判断（移行は考えない） |
 | D5 `api.<cloud>test…` | 残す（入口からの転送先と、D2 のパスのため）。ヘッダーのない要求は 403 | — |
 | D6 スタックの独立 | 保つ。入口からの転送先は名前（設定）で指定し、frontend は backend の値を参照しない | — |
+| D7 ヘッダーと値の名前 | ヘッダーは `X-Origin-Verify`、値の環境変数は `ORIGIN_VERIFY_TOKEN`（cdktn の `.env.<env>` と API のコンテナで同じ名前） | Google のカスタムヘッダーで使えない接頭辞（`X-Google`・`X-Goog-`・`X-GFE`・`X-Amz-`）に当たらず、アプリの環境変数とも重ならない |
 | 運用者の確認 | ヘッダー付きで直接呼ぶ（`curl -H "<ヘッダー名>: $値" https://api.<cloud>test…/graphql`）。手順書の基本にする | フロントエンドがない構成でも使える |
+| 消えたファイル | 3 クラウドとも、ビルドにないファイルを配信先からも消す（AWS `aws s3 sync --delete`、Google `gcloud storage rsync --delete-unmatched-destination-objects`、Azure `azcopy sync --delete-destination=true`） | 3 クラウドで同じ動きにし、古いファイルを残さない。`az storage blob upload-batch` は消さない。`az storage blob sync` はプレビューで、中身は azcopy。ストレージの論理削除（Microsoft の推奨）は使わない（サイトは git から配り直せる） |
+| GitHub の認証 | GitHub App。利用者が App を作り、`multipleclouds-frontend-app` にだけインストールする。権限は Administration（environment の作成）と Environments（environment の Variables）の書き込み、Metadata の読み取り。cdktn には App の ID、インストールの ID、秘密鍵のファイルのパスを `.env.<env>` で渡す（鍵そのものはリポジトリの外に置く） | 期限切れの作り直しがない。比べた案: fine-grained のトークン（作るのは簡単だが期限がある）。repo 単位の Variables は使わないので、Variables の権限は要らない |
 | Blob の匿名読み取り | 開けたまま（§12 の保留を継続）。GitHub の実行環境の IP は決まっていないため、ストレージのファイアウォールで閉じる案は採らない。アップロードは RBAC（Storage Blob Data Contributor）で行う | — |
 
 ### 16.2 利用者の要求の流れ
@@ -544,7 +547,7 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 | クラウド | `/api/*` の経路 | ヘッダーの付け方 | 未確認（§16.6） |
 |---|---|---|---|
 | AWS | CloudFront にオリジン（カスタム、`api.awstest…`、HTTPS）と、`/api/*` のキャッシュの動作（キャッシュしない、Host 以外のヘッダーとクエリを転送）を足す | オリジンのカスタムヘッダー | — |
-| Google | グローバル LB に、インターネット NEG（`api.googletest…`）のバックエンドサービスと、URL マップの `/api/*` のパスのルールを足す | バックエンドサービスのカスタムのリクエストヘッダー | インターネット NEG でカスタムヘッダーを付けられるか |
+| Google | グローバル LB に、インターネット NEG（`INTERNET_FQDN_PORT`、`api.googletest…`、HTTPS）のバックエンドサービスと、URL マップのパスのルール（`/api` と `/api/*`）を足す | バックエンドサービスのカスタムのリクエストヘッダー（`customRequestHeaders`。cdktn のプロバイダーにある） | — |
 | Azure | App Gateway に、FQDN（`api.azuretest…`）のバックエンドプールと、パスのルール `/api/*` を足す | 書き換えのルール（リクエストヘッダーの追加。Basic でも使える） | Basic のルール数の上限（5）とパスのルール |
 
 - 設定: `src/config/frontend/sites.ts` のサイトに、API の経路（使うか、転送先の名前の決め方）を足す。名前は既定で `api.<そのクラウドの PUBLIC_DOMAIN>`。
@@ -557,9 +560,9 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 | AWS | GitHub の OIDC のプロバイダー（`token.actions.githubusercontent.com`。アカウントに 1 つ）と、ロール 1 つ | `repo:Otazoman/multipleclouds-frontend-app:environment:<env>` | サイトのバケットへの書き込み・削除・一覧、CloudFront のキャッシュの削除 |
 | Google | Workload Identity のプールと OIDC のプロバイダー、サービスアカウント | 属性の条件でリポジトリと environment を絞る | サイトのバケットのオブジェクトの管理者、サービスアカウントの `workloadIdentityUser` |
 | Azure | ユーザー割り当てのマネージド ID と、連携の資格情報 | 同上（subject） | ストレージアカウントの Storage Blob Data Contributor |
-| GitHub | environment `<env>` と Variables（ロールの ARN、Workload Identity のプロバイダー、サービスアカウント、クライアント ID・テナント ID・サブスクリプション ID、各クラウドのバケット・ストレージアカウント・CloudFront の ID） | — | cdktn に渡す GitHub のトークン（`.env.<env>`。必要な権限は §16.6） |
+| GitHub | environment `<env>` と Variables（ロールの ARN、Workload Identity のプロバイダー、サービスアカウント、クライアント ID・テナント ID・サブスクリプション ID、各クラウドのバケット・ストレージアカウント・CloudFront の ID） | — | cdktn は GitHub App で入る（§16.1「GitHub の認証」） |
 
-ワークフロー（フロントエンドのリポジトリに置く）: ビルドのジョブ 1 つ（成果物を保存）→ クラウドごとの配信のジョブ（互いに独立。1 つのクラウドが失敗しても他は続く）。AWS は `s3 sync --delete` と `cloudfront create-invalidation`、Google は `gcloud storage rsync`、Azure は `az storage blob upload-batch --auth-mode login`（古いファイルの削除の方法は §16.6）。どのクラウドに配るかは、GitHub の Variables の有無で決める。
+ワークフロー（フロントエンドのリポジトリに置く）: ビルドのジョブ 1 つ（成果物を保存）→ クラウドごとの配信のジョブ（互いに独立。1 つのクラウドが失敗しても他は続く）。AWS は `s3 sync --delete` と `cloudfront create-invalidation`、Google は `gcloud storage rsync --delete-unmatched-destination-objects`、Azure は `azcopy sync --delete-destination=true`（`azure/login` の後、Entra ID で入る）。どのクラウドに配るかは、GitHub の Variables の有無で決める。
 
 ### 16.5 作業の順番
 
@@ -570,13 +573,11 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 5. **フロントエンドのリポジトリ（PR6c）**: 利用者がリポジトリを作り、サンプルのサイトとワークフローを置く。
 6. 構築で確認（課金あり）。
 
-### 16.6 要決定・未確認
+### 16.6 未確認（調べた結果、2026-12-12）
 
-- 要決定: ヘッダーの名前（案 `X-Origin-Verify`）。ヘッダーの値の環境変数名（案 `ORIGIN_VERIFY_TOKEN`）。
-- 要決定: Azure の Blob で、消したファイルを消す方法（`upload-batch` は消さない。`az storage blob sync` か、先に削除するか）。
-- 未確認: Google のグローバル LB のインターネット NEG にカスタムのリクエストヘッダーを付けられるか。
-- 未確認: Azure の Basic SKU で、パスのルールと書き換えのルールを使えるか、ルール数の上限（5）に収まるか。
-- 未確認: GitHub のトークンに必要な権限（environment の作成と Variables の書き込み。fine-grained のトークンで Administration と Variables の書き込みの見込み）。
+- 決めた: ヘッダーと値の名前（§16.1 D7）、消えたファイル、GitHub の認証（§16.1）。
+- 分かった（Google）: バックエンドサービスのカスタムのリクエストヘッダーは、インターネット NEG でも使える。URL マップのルールはバックエンドサービスとバケットのどちらも指せる。グローバルのインターネット NEG は LB のヘルスチェックを持てない（ヘルスチェックは Route 53 で行うので影響はない）。`/api` 単体が `/api/*` に一致するかは書かれていないので、両方をルールに書く。
+- 構築で確認（Azure）: Basic SKU で、パスのルールと、リクエストヘッダーを足す書き換えが使えるか。公式の表では書き換えは Basic でも使えると読めるが、パスのルールと Basic の書き換えの上限は書かれていない。URL の書き換えは Basic では使えない（今回は使わない）。
+- 実装で確認: GitHub のプロバイダーの App での認証（`app_auth` の ID、インストールの ID、秘密鍵の渡し方）。GitHub Actions で `azcopy` が Entra ID（`azure/login` の後）で動く設定。
 - 未確認: ALB のヘルスチェックはリスナーのルールを通らない（アプリで確かめるので影響はないが、記録として dev で確かめる）。
 - 構築で確認: 3 クラウドで `/api/graphql` が入口経由で動き、直接のアクセスが 403 になること。API が落ちたクラウドが重み付けから外れること。
-
