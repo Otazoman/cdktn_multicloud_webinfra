@@ -428,3 +428,19 @@ app/
   - jest: 25 スイート・397 テスト（前と同じ）。worktree では Git 管理外の `sslcerts/openssl/server.*` が要る（`__tests__/backend/googlecert.test.ts` の IMPORT）。
   - 合成: base・backend・frontend、各 32 ケース、構築の段階 1 と 3。ベースライン（`e677bd7`）と一致（worktree の絶対パスが入る state のパスだけをそろえて比較）。backend の 8 ケースの合成エラーは前と同じ（FEATURE-PLAN の INFRA）。
 
+## 13. PR-c2 実装メモ（2026-12-12）
+
+- ブランチ `refactor/feat07-pr-c2-names`（`docs/three-stack-docs` の上。PR #11 のマージの後に `main` 向けの PR にする）。決定は §11.7 の PR-c2 の表。
+- コミット:
+  - `2a6ba4c` docs(ai): PR-c2 の決定の記録
+  - `c7ad3ba` refactor: 入口を各フォルダの `orchestrator.ts` に（行 8）、`crosscloud.ts` の削除（行 9。11 ファイルを定義元からの直接の import に）
+  - `800c575` refactor: 監視・CI/CD・単数と複数・スクリプトの置き場所（行 3・6・7・10）
+  - `d440ef1` docs: 資料のパス、backend の設定の索引（`docs/configuration/README`）、削除した部品の使い方と戻し方
+  - `4562bcd` refactor: 未使用の 2 ファイルの削除（行 11）
+- 判断:
+  - `scripts/azure/cert-job-wait.sh` への移動で、合成結果の null_resource のプロビジョナーのコマンド（絶対パス）が変わる。`triggers` は `jobId` だけなので、Terraform の計画には差分が出ない。テストの期待値は、このパスと、エラーメッセージの中の設定ファイル名（`applicationgateways.ts`・`albs.ts`）だけを直した。
+  - `src/config/backend/aws/cicd/` は中身が 1 ファイルだったので、`aws/cicd.ts` にしてフォルダはなくなった。
+  - `src/config/backend/azure/cicd.ts`（ACR）と `src/config/shared/azure/cicd.ts`（Azure DevOps）は同じ名前になる。後者は providers が読むため shared に残す（決定どおり）。資料では節の見出しで区別している。
+  - 書き方の例外として残したもの: 識別子（`albConfigs`・`awsSecretsConfig` など）、construct の `src/constructs/observability/azuremonitor.ts`（PR-c2 の対象外）。
+- 検証（各コミット）: `tsc --noEmit` 成功。jest 25 スイート・397 テスト。合成（3 スタック × 32 ケース × 段階 1・3）は、スクリプトのパスを除いてベースラインと一致。
+
