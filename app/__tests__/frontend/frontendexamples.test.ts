@@ -3,9 +3,9 @@
  * committed commonsettings: only the enabled clouds create their part. In the
  * committed settings AWS and Google are disabled, Azure is enabled with dns on,
  * so the Azure example and the public name zone are created and the AWS and
- * Google parts are skipped (with a synthesis-time warning, see frontend-switch).
+ * Google parts are skipped (with a synthesis-time warning, see frontendswitch).
  */
-import { synthCase } from "../../scripts/dev/synthMatrix";
+import { synthCase } from "../../scripts/dev/synthmatrix";
 
 const resourcesOf = (synth: any, type: string): [string, any][] =>
   Object.entries(synth.resource?.[type] ?? {});

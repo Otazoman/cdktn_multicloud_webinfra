@@ -18,7 +18,7 @@ import {
   buildDependencyGraph,
   findDependencyCycle,
   synthCase,
-} from "../../scripts/dev/synthMatrix";
+} from "../../scripts/dev/synthmatrix";
 import { resourceName } from "../../src/utils/naming";
 
 const resourcesOf = (synth: any, type: string): any[] =>

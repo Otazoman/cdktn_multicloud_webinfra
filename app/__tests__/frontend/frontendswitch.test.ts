@@ -9,7 +9,7 @@ import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../../src/config/fr
 import { FrontendSiteSettings, frontendSiteConfigs } from "../../src/config/frontend/sites";
 import { enabledBuiltSites } from "../../src/stacks/frontend/enabledsites";
 import { frontendPublicNameSpecs } from "../../src/stacks/frontend/publicname";
-import { synthCase } from "../../scripts/dev/synthMatrix";
+import { synthCase } from "../../scripts/dev/synthmatrix";
 
 const savedSites = [...awsStaticSiteConfigs];
 const savedFrontends = [...frontendSiteConfigs];

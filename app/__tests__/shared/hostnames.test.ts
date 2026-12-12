@@ -7,7 +7,7 @@ import { albConfigs } from "../../src/config/shared/aws/alb";
 import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateway";
 import { gcpLbConfigs } from "../../src/config/shared/google/cloudloadbalancing";
 import { assertUniquePublicZoneNames } from "../../src/shared/hostnames";
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 
 const mutable: object[][] = [albConfigs, gcpLbConfigs, azureAppGwConfigs];
 const snapshots = mutable.map((list) => list.map((c) => structuredClone(c)));

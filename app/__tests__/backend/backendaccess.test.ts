@@ -4,7 +4,7 @@
  * (Cloud Run: ingress limited to the load balancer, src/constructs/container/
  * googlecloudrun.ts).
  */
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateway";
 import { albConfigs } from "../../src/config/shared/aws/alb";
 import { gcpLbConfigs } from "../../src/config/shared/google/cloudloadbalancing";

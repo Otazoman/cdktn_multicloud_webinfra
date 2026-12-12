@@ -21,7 +21,7 @@ import {
   googleStaticSiteConfigs,
 } from "../../src/config/frontend/google/staticsites";
 import { FrontendSiteSettings, frontendSiteConfigs } from "../../src/config/frontend/sites";
-import { synthCase } from "../../scripts/dev/synthMatrix";
+import { synthCase } from "../../scripts/dev/synthmatrix";
 import { Testing } from "cdktn";
 
 const savedSites = [...googleStaticSiteConfigs];

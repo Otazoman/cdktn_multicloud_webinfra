@@ -4,7 +4,7 @@
  * the logical replication subscriptions (src/config/backend/google/privatezone.ts).
  */
 import { apiContainerConfig } from "../../src/config/shared/apicontainer";
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 
 // Partial connections are rejected by a cluster of APIs: synthesize with the
 // clouds alone, whatever the environment's topology is

@@ -9,7 +9,7 @@ import { Testing } from "cdktn";
 import { BaseStack } from "../../src/stacks/base/basestack";
 import { BackendStack } from "../../src/stacks/backend/backendstack";
 import { publicZoneConfigs } from "../../src/config/publiczones";
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 
 const mockParentDns = {
   current: undefined as

@@ -1,7 +1,7 @@
 import { apiContainerConfig } from "../../src/config/shared/apicontainer";
 import { awsEcsConfigs } from "../../src/config/backend/aws/ecs";
 import { gcpRunConfigs } from "../../src/config/backend/google/cloudrun";
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateway";
 import { replicationMonitoringConfig } from "../../src/config/backend/replicationmonitoring";
 

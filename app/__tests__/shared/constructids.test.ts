@@ -20,7 +20,7 @@ import { subnets as azureSubnets } from "../../src/config/backend/azure/vnet/sub
 import { azureVmsConfigparams } from "../../src/config/backend/azure/vm";
 import { gceInstancesParams } from "../../src/config/backend/google/gce";
 import { googlePsaConfig } from "../../src/config/backend/google/psa";
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 
 // The committed public name (src/config/frontend/sites.ts) refers to the committed
 // examples: each test declares its own static sites, so the name is cleared too

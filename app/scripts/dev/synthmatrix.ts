@@ -1,7 +1,7 @@
 /**
  * Synthesis matrix helpers shared by the regression test
- * (__tests__/regression/synth-matrix.test.ts) and the before/after comparison script
- * (scripts/dev/synth-matrix.ts).
+ * (__tests__/regression/synthmatrix.test.ts) and the before/after comparison script
+ * (scripts/dev/synthmatrixcli.ts).
  *
  * The full stack is synthesized for every combination of `vpnMode` and the
  * VPN connection flags, for several feature sets, by overriding the exports

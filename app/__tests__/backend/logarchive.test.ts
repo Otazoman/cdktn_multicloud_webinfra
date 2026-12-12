@@ -13,7 +13,7 @@ import {
   buildDependencyGraph,
   findDependencyCycle,
   synthCase,
-} from "../../scripts/dev/synthMatrix";
+} from "../../scripts/dev/synthmatrix";
 
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});

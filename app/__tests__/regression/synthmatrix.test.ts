@@ -1,6 +1,6 @@
 /**
  * Regression test: synthesizes the full stack for every vpnMode x VPN
- * connection pattern (see scripts/dev/synthMatrix.ts) and checks invariants
+ * connection pattern (see scripts/dev/synthmatrix.ts) and checks invariants
  * that must always hold. No snapshot is stored because the synthesized output
  * contains secrets from the environment variables (.env.<env>).
  */
@@ -10,7 +10,7 @@ import {
   buildMatrixCases,
   findDependencyCycle,
   synthCase,
-} from "../../scripts/dev/synthMatrix";
+} from "../../scripts/dev/synthmatrix";
 
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});

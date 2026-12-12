@@ -5,7 +5,7 @@
  */
 import { gcpLbConfigs } from "../../src/config/shared/google/cloudloadbalancing";
 import { PUBLIC_DOMAIN } from "../../src/config/shared/google/common";
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});

@@ -54,7 +54,7 @@ import { setupGoogleToAzureVpn } from "./vpn/googleazurevpn";
  *      `pairwiseConnectionSteps` array inside createVpnResources(), with its
  *      own enable condition.
  *   4. For HA (BGP), add the pair's inside addresses to
- *      src/config/backend/vpn/addressplan.ts (validated by __tests__/backend/addressPlan.test.ts).
+ *      src/config/backend/vpn/addressplan.ts (validated by __tests__/backend/addressplan.test.ts).
  *      If the pair connects to Azure, also add one entry to
  *      AZURE_APIPA_SOURCES in vpn/helpers.ts so that the Azure VPN gateway
  *      owns the pair's Azure-side addresses.
