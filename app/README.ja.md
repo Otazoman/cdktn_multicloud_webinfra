@@ -2,11 +2,12 @@
 
 [English](README.md)
 
-このディレクトリには、AWS、Google Cloud、Azure にマルチクラウドのバックエンドを構築する cdktn（CDK Terrain）のアプリケーションがあります。
+このディレクトリには、AWS、Google Cloud、Azure にマルチクラウドのバックエンドを構築し、同じクラウドに静的なフロントエンドのサイトを作る cdktn（CDK Terrain）のアプリケーションがあります（公開の名前は Route 53 にあります）。
 
 - 準備: [docs/getting-started.ja.md](docs/getting-started.ja.md)
 - deploy / destroy の手順と既知の問題: [docs/operations.ja.md](docs/operations.ja.md)
 - すべての設定項目（項目、設定できる値、既定値）: [docs/configuration/](docs/configuration/README.ja.md)
+- フロントエンドのサイトの設定: [docs/configuration/frontend.ja.md](docs/configuration/frontend.ja.md)
 - 設計: [docs/architecture.ja.md](docs/architecture.ja.md)、[docs/networking/vpn.ja.md](docs/networking/vpn.ja.md)、[docs/adding-a-cloud.ja.md](docs/adding-a-cloud.ja.md)
 
 ## ディレクトリ構成
@@ -46,6 +47,7 @@
 | DNS | Route 53 | Cloud DNS | Azure DNS / Private DNS |
 | CI/CD | CodeBuild + ECR | Cloud Build + Artifact Registry | Container Registry（ACR、プライベートエンドポイント）。Azure DevOps のパイプラインは予定 |
 | 監視 | CloudWatch | Cloud Monitoring | Azure Monitor |
+| フロントエンド（静的サイト。公開の名前は Route 53 で重み付きのレコード） | CloudFront + S3 | Cloud Storage + グローバルのロードバランサー | Blob の静的 Web サイト + Application Gateway |
 
 ## コマンド
 
@@ -59,6 +61,8 @@
 | `cdktn diff base backend frontend` | 3 つのスタックの plan を表示する |
 | `cdktn deploy base backend frontend` | 適用する（`base` を先に。[docs/operations.ja.md](docs/operations.ja.md) の「スタック」を参照） |
 | `cdktn destroy frontend backend base` | すべてのリソースを削除する（[docs/operations.ja.md](docs/operations.ja.md) を参照） |
+| `cdktn deploy base frontend` | frontend だけを適用する（`base` だけが必要） |
+| `cdktn destroy frontend base` | frontend だけを削除する |
 | `npx tsc --noEmit -p .` | 型チェック |
 | `npx jest __tests__/regression/synthmatrix.test.ts` | 回帰テスト: 環境 × VPN の接続のすべてのパターンを合成し、守るべき条件を確認する |
 

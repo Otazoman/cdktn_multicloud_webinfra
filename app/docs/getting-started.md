@@ -16,6 +16,15 @@ This guide covers everything needed before the first `cdktn deploy`.
 
 - Docker and Docker Compose (tested with Docker 28.5 / Compose 2.40 on Ubuntu 24.04)
 - An account for each cloud you deploy to (AWS, Google Cloud project, Azure subscription)
+- Frontend static sites (`src/config/frontend/`):
+  - A frontend site with a `publicName` needs AWS credentials even when AWS is otherwise disabled, because the public name's zone is created in the AWS child account ([configuration/frontend.md](configuration/frontend.md#prerequisites-per-cloud)).
+  - An Azure frontend with the Basic SKU Application Gateway needs the preview feature registered once per subscription (wait until it shows `Registered`, then register the provider; see [operations.md](operations.md)):
+
+    ```bash
+    az feature register --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku
+    az feature show --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku --query properties.state
+    az provider register --namespace Microsoft.Network
+    ```
 
 All commands run inside the `cdktn-webinfra` container, which provides Node.js,
 the cdktn CLI, Terraform and OpenTofu (see `Dockerfile`).
@@ -92,6 +101,7 @@ Set these values in the same `.env.<env>` file as the credentials (section 2;
 | `GOOGLE_AZURE_VPN_PRESHARED_KEY` | Pre-shared key of the Google Cloud ↔ Azure VPN tunnels |
 | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | Object ID of the "DevOpsInfrastructure" service principal (Azure CI/CD, section 5 "Azure", step 10). Not secret, but tenant-specific and kept out of Git |
 | `ALERT_EMAILS` | Addresses that receive the alerts of every cloud (`features.alerting`), comma-separated. Kept out of Git. AWS sends each address a confirmation email first |
+| `FRONTEND_ALERT_EMAILS` | Optional. Addresses that receive the frontend alerts (certificate expiry, renewal job), comma-separated. If empty, `ALERT_EMAILS` is used. Kept out of Git (`src/config/frontend/notifications.ts`) |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Object IDs (comma-separated) of the users who set the database secrets in the Azure Key Vault from the Azure VM: `az ad signed-in-user show --query id -o tsv`. Without it, `az keyvault secret set` fails with `ForbiddenByRbac`. Not secret, but tenant-specific and kept out of Git |
 
 Docker Compose reads `.env.<env>`: wrap values that contain `$` in **single**
@@ -244,6 +254,8 @@ for the resources you enable:
   permissions: `GetConnectionToken`). The `codestar-connections` actions are
   the older name of the same service.
 
+**Frontend static sites** (`src/config/frontend/aws/`, `src/stacks/frontend/`): CloudFront (one distribution per site, with origin access control), S3 (one private bucket per site), ACM (certificates in us-east-1, validated by DNS in the zone), Route 53 (alias records, the public name's zone, weighted records and health checks), and a CloudWatch alarm and SNS topic in us-east-1 for certificate expiry (`src/stacks/frontend/monitoring.ts`). The IAM user needs the permissions of these services in addition to the list above.
+
 ### Google Cloud
 
 Enable the APIs for the features you use:
@@ -315,6 +327,12 @@ remove-iam-policy-binding` with the same `--member`, `--role` and
 
 ### Azure
 
+- **Resource group**: the resource group `rg_multicloud` (`RESOURCE_GROUP` in `src/config/shared/azure/common.ts`, used by the backend and the frontend) must exist before the first deploy. cdktn does not create it:
+
+  ```bash
+  az group create --name rg_multicloud --location "Japan East"
+  ```
+
 - **Container Apps**: register the `Microsoft.App` resource provider.
 
   ```bash
@@ -329,6 +347,7 @@ remove-iam-policy-binding` with the same `--member`, `--role` and
   group and the resources it contains). They are used by:
   - Key Vault (created with Azure Database): `Key Vault Secrets Officer` on
     the vault.
+  - Frontend Key Vault (`LETS_ENCRYPT` only, `src/config/frontend/azure/keyvault.ts`): `Key Vault Secrets Officer` for the identity that runs cdktn (added by the construct), `Key Vault Secrets User` for the gateway's identity, and for the certificate renewal job's identity `DNS Zone Contributor` on the public zone and `Key Vault Certificates Officer` on the vault (`src/stacks/frontend/azure/staticsites.ts`, `src/constructs/container/azurecertjob.ts`).
   - CI/CD: AcrPush on the ACR and Contributor on the target Container App
     (build agents), AcrPull on the ACR (the Container App), Reader and
     Network Contributor on the VNet (DevOpsInfrastructure).
@@ -408,6 +427,8 @@ it up once:
      ]
    }
    ```
+
+   The frontend public name (for example `feweb.tohonokai.com`, see [configuration/frontend.md](configuration/frontend.md#public-name-publicname)) must also be listed in the `ForAllValues` list above when the frontend uses `delegateFromParent`: the role changes its NS record too.
 
 3. In the **cdktn account**, let the cdktn IAM user assume the role (not
    needed with `AdministratorAccess`, directly or through a group). Run with
@@ -864,7 +885,7 @@ repository).
 
 ## 6. Configuration
 
-Every setting is described in [configuration/](configuration/README.md) (common, AWS, Google Cloud, Azure).
+Every setting is described in [configuration/](configuration/README.md) (common, AWS, Google Cloud, Azure, and [frontend](configuration/frontend.md)).
 
 Values that differ per environment are written with `byEnv()`
 (`src/config/environment.ts`) where they are set, for example:
@@ -941,6 +962,9 @@ Before the first deploy, check the preparation of the features you enabled:
 | AWS HTTPS load balancer | A certificate: `features.dns` for AWS-managed certificates, or certificate files (`IMPORT`); otherwise use the plain-HTTP pattern (synth warns) |
 | Azure HTTPS Application Gateway | `LETS_ENCRYPT` (default): `features.dns` (the Key Vault is created even without `features.dbs`), the NS records of the public zone in the parent zone (automatic with `state/<env>/parent-dns.json`; otherwise register them while the deploy waits for the certificate job), the identity of cdktn can create role assignments; `IMPORT`: PFX file and `AZURE_APPGW_SSL_CERT_PASSWORD` |
 | Google HTTPS load balancer | `CERTIFICATE_MANAGER` (default): `features.dns`, the NS records of the public zone in the parent zone (automatic with `state/<env>/parent-dns.json`), Certificate Manager API; `IMPORT`: certificate files. Without the zone no certificate is created (synth warns) |
+| Frontend: Azure static sites | The resource group `rg_multicloud` exists (section 5, "Azure"); with the Basic SKU, `AllowApplicationGatewayBasicSku` shows `Registered` (section 1); `features.frontend` and `features.dns` are on for Azure |
+| Frontend: public name | AWS credentials are set (the public name's zone is in the AWS child account); the name is listed in the `ForAllValues` list of the parent account's policy (section 5, "Public DNS sub-domain delegation"; [frontend.md](configuration/frontend.md#public-name-publicname)) |
+| Frontend: certificate alerts | The subscription of each address of `FRONTEND_ALERT_EMAILS` (or `ALERT_EMAILS`) to the SNS topic `<PROJECT_NAME>-frontend-cert-alerts` in us-east-1 is confirmed (AWS sends the confirmation email) |
 
 ```bash
 echo "$DEPLOY_ENV"      # the environment of this container

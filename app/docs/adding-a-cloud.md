@@ -2,8 +2,10 @@
 
 [日本語](adding-a-cloud.ja.md)
 
-This guide uses a hypothetical cloud `oci`. Existing cloud modules, the stack
-and constructs of other clouds do not need to change.
+This guide uses a hypothetical cloud `oci`. Existing cloud modules and constructs
+of other clouds do not need to change. Sections 1 to 6 cover the backend stack. Adding
+the cloud to the base stack (public zone) and the frontend stack (static site) is optional:
+see sections 7 and 8.
 
 ## 1. Settings
 
@@ -56,10 +58,38 @@ See [networking/vpn.md](networking/vpn.md).
 Add `src/stacks/backend/privatezone/oci.ts` for the OCI side and call it from
 `src/stacks/backend/privatezoneresources.ts`.
 
-## 7. Tests and checks
+## 7. Base: public zone (optional)
+
+Needed when the cloud has a public DNS zone (`clouds.oci.features.dns`), created by the base stack.
+
+1. `src/config/publiczones.ts`: add an entry to `publicZoneConfigs` (`build`, `cloud: "oci"`, `domain`).
+   The domain comes from `src/config/shared/oci/common.ts`.
+2. `src/stacks/base/publiczones/oci.ts`: create the zone, guarded by `isFeatureEnabled("oci", "dns")`
+   (as in `aws.ts`). Call it from `src/stacks/base/publiczoneresources.ts`.
+3. `src/shared/types.ts`: add `oci` to `PublicZones`.
+4. `src/shared/publiczonenames.ts`: add a name function if the zone needs one (as `googlePublicZoneName()` does).
+
+The backend stack looks the zone up by name (`src/stacks/backend/clouds/oci/dns.ts`), so it needs no other change.
+
+## 8. Frontend: static site (optional)
+
+Needed when the cloud serves frontend sites (`clouds.oci.features.frontend`), in the frontend stack.
+
+1. `src/config/frontend/oci/staticsites.ts`: the site settings (follow `src/config/frontend/aws/staticsites.ts`).
+2. `src/stacks/frontend/oci/staticsites.ts`: create the sites, guarded by `isFeatureEnabled("oci", "frontend")`
+   through `enabledBuiltSites()` (`src/stacks/frontend/enabledsites.ts`). Call it from
+   `src/stacks/frontend/frontendstack.ts`.
+3. `src/stacks/frontend/publicname.ts`: add `"oci"` to `CLOUDS` and to the endpoints of
+   `frontendCloudEndpoints()`, and pass the endpoints from `frontendstack.ts`.
+4. `src/config/frontend/sites.ts`: add an `oci` entry to `clouds` of each site that serves a public name.
+
+## 9. Tests and checks
 
 1. `scripts/dev/synthmatrix.ts`: add `oci` to `FEATURE_SETS.allOn.clouds` and
    the new pair flags to the matrix.
 2. `__tests__/regression/synthmatrix.test.ts`: add VPN assertions for the new pairs.
 3. `npx tsc --noEmit -p .`, `npx jest __tests__/regression/synthmatrix.test.ts __tests__/backend/addressplan.test.ts`,
-   then `cdktn diff`.
+   then `cdktn diff base backend frontend`.
+4. If sections 7 and 8 are changed: `npx jest __tests__/base __tests__/frontend`. The frontend tests are
+   in `__tests__/frontend/` (`frontendaws`, `frontendgoogle`, `frontendazure`, `frontendpublicname`,
+   `frontendswitch`, `frontendexamples`); add a test for the new cloud next to them.

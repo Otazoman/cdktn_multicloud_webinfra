@@ -8,13 +8,15 @@
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
-| `RESOURCE_GROUP` | すべての Azure リソースのリソースグループ | 文字列 | `rg_multicloud` | cdktn が作る |
+| `RESOURCE_GROUP` | すべての Azure リソースのリソースグループ（バックエンドとフロントエンド） | 文字列 | `rg_multicloud` | 初回の deploy の前に必要です。cdktn は作りません。手で作ります: `az group create --name rg_multicloud --location "Japan East"`（[getting-started.ja.md](../getting-started.ja.md#azure) を参照） |
 | `LOCATION` | リージョン | Azure のリージョンの表示名 | `Japan East` | |
 | `VNET_NAME` | 仮想ネットワークの名前 | 文字列 | `my-azure-vnet` | |
 | `PUBLIC_DOMAIN` | 公開 DNS のドメイン。Application Gateway のホスト名（`api.<ドメイン>`）と公開ゾーンはここから作られる | ドメインの文字列、`byEnv` | すべての環境で `azuretest.tohonokai.com` | `features.dns` を使うときだけ使われる |
 | `azureCommonparams.tags` | 共通のリソースに付けるタグ | マップ | `project: multicloud-vpn` | |
 
 Azure 全体で一意である必要がある名前は `envScopedName()` を使います。Key Vault、ACR、DB のサーバー、ストレージアカウントは、`stg` と `prod` で環境名が付きます（`dev` では付きません）。
+
+Azure のフロントエンドの設定（静的サイト、Application Gateway、証明書）は [frontend.ja.md](frontend.ja.md) にあります。
 
 ## 仮想ネットワーク（`vnet/vnet.ts`、`vnet/subnets.ts`、`vnet/nsgrules.ts`）
 

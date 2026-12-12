@@ -9,7 +9,8 @@ The settings are grouped by the stack that uses them: `src/config/backend/` (bac
 | Document | Covers |
 |---|---|
 | [common.md](common.md) | Environments, accounts, feature switches, VPN connections, naming, address plan, credentials and secrets (`.env.<env>`) |
-| [frontend.md](frontend.md) | `src/config/frontend/` (frontend sites, AWS and Google static sites) |
+| [common.md](common.md#parent-zone-delegation-srcconfigbaseparentdnsts) | `src/config/base/parentdns.ts` (base stack: NS records in the parent zone). `src/config/publiczones.ts` (base stack: public zones) is not documented yet |
+| [frontend.md](frontend.md) | `src/config/frontend/` (frontend sites: AWS, Google Cloud and Azure static sites, public names, certificate monitoring) |
 | [aws.md](aws.md) | `src/config/backend/aws/` |
 | [google.md](google.md) | `src/config/backend/google/` |
 | [azure.md](azure.md) | `src/config/backend/azure/` |

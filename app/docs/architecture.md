@@ -39,6 +39,19 @@ Import rules: `src/stacks/base/` and `src/stacks/frontend/` import only `src/sta
 
 ## Flow
 
+### Stacks
+
+| Stack | Creates | Order (`app.ts`) |
+|---|---|---|
+| `base` | Public DNS zones of the clouds (`features.dns`), and their NS records in the parent zone when `state/<env>/parent-dns.json` exists | Deployed first, destroyed last |
+| `backend` | Everything else: the clouds' networks, VMs, databases, containers, DNS records, VPN and private DNS | Depends on `base`; destroyed before `base` |
+| `frontend` | Static sites of each cloud, the public name (Route 53 zone and weighted records) and certificate expiry monitoring | Depends on `base` only; destroyed before `base` |
+
+The commands in [operations.md](operations.md) name all three stacks, e.g. `cdktn deploy base backend frontend`.
+`cdktn deploy base frontend` runs the frontend alone.
+
+### Backend stack
+
 1. `createProviders()` declares the AWS, Google Cloud and Azure providers.
    Auxiliary providers (null) are created on demand through `providers.null(alias)`.
 2. `createCloudResources()` runs each entry of `src/stacks/backend/clouds/registry.ts` and
@@ -55,12 +68,25 @@ Import rules: `src/stacks/base/` and `src/stacks/frontend/` import only `src/sta
    - delegation of the public zones from the parent zone (Route 53 of another
      AWS account), when `state/<env>/parent-dns.json` exists
 
+### Frontend stack
+
+1. Enabled sites: a site with `build: true` is created only when its cloud is enabled and
+   `features.frontend` is on. Otherwise it is skipped with a warning (`src/stacks/frontend/enabledsites.ts`).
+2. Static sites per cloud (`src/stacks/frontend/<cloud>/staticsites.ts`): AWS (CloudFront and S3),
+   Google (Cloud Storage and global load balancer) and Azure (Blob static website and Application Gateway).
+   The public name zone is created before the sites, because the certificates validate in it.
+3. Public name (`src/stacks/frontend/publicname.ts`): the weighted records of the public name point to the
+   endpoints of the sites. They are created after the sites.
+4. Monitoring (`src/stacks/frontend/monitoring.ts`): certificate expiry and renewal alerts.
+
 ## Switches
 
 | Setting (`src/config/commonsettings.ts`) | Read through | Meaning |
 |---|---|---|
 | `clouds.<cloud>.enabled` | `isCloudEnabled()` (`src/config/features.ts`) | Create the cloud at all |
 | `clouds.<cloud>.features.<feature>` | `isFeatureEnabled()` | Create a feature. Independent of VPN |
+| `clouds.<cloud>.features.frontend` | `isFeatureEnabled()` (`src/stacks/frontend/enabledsites.ts`) | The cloud's frontend static sites. A site is built only with `build: true` in its config, the cloud enabled, and this on |
+| `clouds.<cloud>.features.dns` | `isFeatureEnabled()` | The cloud's public DNS zone in the base stack (`src/stacks/base/publiczones/<cloud>.ts`). The certificates need this zone: AWS static sites with a certificate fail at synthesis without it (`src/stacks/frontend/aws/staticsites.ts`), and so do Azure sites with Let's Encrypt (`src/stacks/frontend/azure/staticsites.ts`) |
 | `awsToGoogle`, `awsToAzure`, `googleToAzure` | `isConnected()`, `isCloudConnected()`, `vpnConnections()` (`src/config/connections.ts`) | Direct VPN connection per pair |
 | `vpnMode` | `vpnMode === "singleTunnel"` | Single-tunnel VPN (`singleTunnel`) / HA VPN with BGP (`haBgp`); set per environment with `byEnv` |
 
@@ -100,4 +126,12 @@ See [configuration/common.md](configuration/common.md).
 | `__tests__/regression/synthmatrix.test.ts` | Synthesizes every `vpnMode` × VPN connection pattern for two feature sets (current config, everything enabled) and checks: no dependency cycles, valid `depends_on`, VPN pairs match the flags, Azure BGP addresses exist on the gateway |
 | `__tests__/backend/addressplan.test.ts` | VPN inside addresses: /30 host addresses, no overlap, Azure APIPA range |
 | `__tests__/shared/constructids.test.ts` | Reversing the config lists keeps every Terraform address; renaming with `key` set to the old name keeps the address |
+| `__tests__/base/publiczones.test.ts` | The public zones and parent zone NS records are in the base stack; the backend stack looks the zones up by name and depends on base |
+| `__tests__/base/parentdns.test.ts` | The NS records of each cloud's public zone are written into the parent zone through an aliased AWS provider |
+| `__tests__/frontend/frontendaws.test.ts` | AWS static sites: the S3 and CloudFront resources and the certificate |
+| `__tests__/frontend/frontendgoogle.test.ts` | Google static sites: the Cloud Storage bucket, the global load balancer and the certificate |
+| `__tests__/frontend/frontendazure.test.ts` | Azure static sites: the Blob static website, the Application Gateway and the certificates |
+| `__tests__/frontend/frontendpublicname.test.ts` | Public name: config checks, public zone, weighted records and health checks, certificate validation records, expiry monitoring |
+| `__tests__/frontend/frontendswitch.test.ts` | A built site is created only when its cloud is enabled and `features.frontend` is on; otherwise it is skipped with a warning |
+| `__tests__/frontend/frontendexamples.test.ts` | The committed frontend examples with the committed settings: only the enabled clouds create their part |
 | `scripts/dev/synthmatrixcli.ts` | Before/after comparison of the synthesized output for refactoring |

@@ -3,11 +3,13 @@
 [日本語](README.ja.md)
 
 This directory contains the cdktn (CDK Terrain) application that provisions the
-multi-cloud backend on AWS, Google Cloud and Azure.
+multi-cloud backend on AWS, Google Cloud and Azure, and the static frontend sites on the same clouds
+(with a public name on Route 53).
 
 For setup, see [docs/getting-started.md](docs/getting-started.md).
 For deploy / destroy procedures and known issues, see [docs/operations.md](docs/operations.md).
 For every setting (items, allowed values, defaults), see [docs/configuration/](docs/configuration/README.md).
+For the frontend sites, see [docs/configuration/frontend.md](docs/configuration/frontend.md).
 For the design, see [docs/architecture.md](docs/architecture.md),
 [docs/networking/vpn.md](docs/networking/vpn.md) and
 [docs/adding-a-cloud.md](docs/adding-a-cloud.md).
@@ -49,6 +51,7 @@ The `base` and `frontend` stacks do not import from `src/stacks/backend/`; `src/
 | DNS | Route 53 | Cloud DNS | Azure DNS / Private DNS |
 | CI/CD | CodeBuild + ECR | Cloud Build + Artifact Registry | Container Registry (ACR, private endpoint); Azure DevOps pipelines planned |
 | Monitoring | CloudWatch | Cloud Monitoring | Azure Monitor |
+| Frontend (static sites; public name on Route 53 with weighted records) | CloudFront + S3 | Cloud Storage + global load balancer | Blob static website + Application Gateway |
 
 ## Commands
 
@@ -62,6 +65,8 @@ Run inside the container from this directory.
 | `cdktn diff base backend frontend` | Show the plan of the three stacks |
 | `cdktn deploy base backend frontend` | Apply (`base` first; see [docs/operations.md](docs/operations.md), "Stacks") |
 | `cdktn destroy frontend backend base` | Delete all resources (see [docs/operations.md](docs/operations.md)) |
+| `cdktn deploy base frontend` | Apply the frontend only (it needs only `base`) |
+| `cdktn destroy frontend base` | Delete the frontend only |
 | `npx tsc --noEmit -p .` | Type check |
 | `npx jest __tests__/regression/synthmatrix.test.ts` | Regression test: synthesizes every env × VPN connection pattern and checks invariants |
 

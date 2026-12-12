@@ -8,13 +8,15 @@ Directory: `src/config/backend/azure/`. `common.ts`, `applicationgateway.ts`, `c
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `RESOURCE_GROUP` | Resource group of all Azure resources | string | `rg_multicloud` | Created by cdktn |
+| `RESOURCE_GROUP` | Resource group of all Azure resources (backend and frontend) | string | `rg_multicloud` | Must exist before the first deploy. Not created by cdktn: create it by hand, `az group create --name rg_multicloud --location "Japan East"` (see [getting-started.md](../getting-started.md#azure)) |
 | `LOCATION` | Region | Azure region display name | `Japan East` | |
 | `VNET_NAME` | Virtual network name | string | `my-azure-vnet` | |
 | `PUBLIC_DOMAIN` | Public DNS domain. Application Gateway host names (`api.<domain>`) and the public zone are built from it | domain string, `byEnv` | `azuretest.tohonokai.com` for all environments | Used only with `features.dns` |
 | `azureCommonparams.tags` | Tags applied to common resources | map | `project: multicloud-vpn` | |
 
 Names that must be unique in Azure use `envScopedName()`: Key Vault, ACR, database servers and storage accounts get the environment name appended in `stg` and `prod` (not in `dev`).
+
+Azure frontend settings (static sites, Application Gateway, certificates) are in [frontend.md](frontend.md).
 
 ## Virtual network (`vnet/vnet.ts`, `vnet/subnets.ts`, `vnet/nsgrules.ts`)
 

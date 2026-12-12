@@ -31,7 +31,7 @@ The app has three stacks (`app.ts`):
 |---|---|---|
 | `base` | Public DNS zones of the clouds (`src/config/publiczones.ts`, features.dns) and their NS records in the parent zone | `state/<env>/base.tfstate` |
 | `backend` | Everything else: networks, databases, platforms, load balancers, DNS A records, private DNS | `state/<env>/backend.tfstate` |
-| `frontend` | Frontend sites (`src/config/frontend/`): AWS static sites (S3 bucket, CloudFront, certificate, DNS records of the site) and Google static sites (Cloud Storage bucket, global load balancer, certificate, DNS records of the site) | `state/<env>/frontend.tfstate` |
+| `frontend` | Frontend sites (`src/config/frontend/`): AWS static sites (S3 bucket, CloudFront, certificate, DNS records of the site), Google static sites (Cloud Storage bucket, global load balancer, certificate, DNS records of the site) and Azure static sites (storage static website, Application Gateway, certificate; Let's Encrypt with Key Vault and a renewal job); a public name with weighted Route 53 records and health checks (`src/stacks/frontend/publicname.ts`); certificate monitoring (`src/stacks/frontend/monitoring.ts`) | `state/<env>/frontend.tfstate` |
 
 The backend and the frontend look the zones up by name, so `base` is deployed
 first and destroyed last. The frontend does not depend on the backend. The
@@ -86,24 +86,10 @@ this split are in its old state. Moving them to `base` (state migration) is
 not supported: destroy such an environment with the previous version first,
 then deploy this layout (`cdktn deploy base backend frontend`).
 
-### Move the state of an existing deployment
-
-Deployments made before environments were introduced keep their state in
-`terraform.app.tfstate`. Decide which environment the deployment becomes,
-make sure that environment's settings produce no changes, then move the
-files (in the container, nothing running):
-
-```bash
-ENV=dev
-mkdir -p "state/$ENV"
-mv terraform.app.tfstate "state/$ENV/backend.tfstate"
-[ -f terraform.app.tfstate.backup ] && mv terraform.app.tfstate.backup "state/$ENV/backend.tfstate.backup"
-cdktn diff backend   # in the container of that environment: expect no changes
-```
-
-Also move the credentials (repository root `.env`) and the secrets
-(`src/config/.env`) into `.env.<env>` (template: `.env.ENV.sample`), keeping only
-the tool versions in `.env`.
+Deployments made before per-environment state (state in `terraform.app.tfstate`)
+are not migrated either: destroy them with the previous version first, then
+deploy this layout. For this layout, put the credentials and secrets into
+`.env.<env>` (template: `.env.ENV.sample`), keeping only the tool versions in `.env`.
 
 ## Build an environment
 
@@ -130,6 +116,10 @@ be created earlier (AWS and Google Cloud from the 1st deploy, Azure from the
 placeholder image, and CI/CD switches them to the API's image. But a
 scheduled run before the API is deployed would fail, so they come with
 `readinessProbe`.
+
+The frontend stack does not depend on the build stages (`src/stacks/frontend/`
+and `src/config/frontend/` do not use `src/config/buildstage.ts`), so it is
+deployed the same way at every stage.
 
 | # | Step | Where |
 |---|---|---|
@@ -337,6 +327,12 @@ propagating) and run `cdktn deploy` again. Each new environment uses one of
 the 5 certificates Let's Encrypt issues for the same names per 7 days; set
 `acmeServer: "staging"` to rebuild more often (browsers do not trust it).
 
+The frontend's Application Gateways (`mode: "LETS_ENCRYPT"` in
+`src/config/frontend/azure/`) work the same way: each has its own renewal job in
+the frontend's Container Apps environment (`frontend-cert-env`), with the same
+schedule and renewal window (`src/config/shared/azure/certrenewal.ts`). See
+[configuration/frontend.md](configuration/frontend.md).
+
 ## Alerting
 
 Alerting is created per cloud when `clouds.<cloud>.features.alerting` is
@@ -432,6 +428,23 @@ The uptime check alarms use their own topic in us-east-1
 (`<topic>-us-east-1`, from build stage 3), so their subscriptions send
 another confirmation email; check them in the SNS console of US East (N.
 Virginia).
+
+### Frontend certificate monitoring
+
+The `frontend` stack watches the certificates of the frontend sites
+(`src/stacks/frontend/monitoring.ts`; thresholds and recipients in
+`src/config/frontend/notifications.ts`). The alerts go to `FRONTEND_ALERT_EMAILS`
+in `.env.<env>` (comma-separated), or to `ALERT_EMAILS` when that is not set.
+
+| Cloud | What is watched | Fires when |
+|---|---|---|
+| AWS | `DaysToExpiry` alarm per CloudFront certificate (metric and SNS topic in us-east-1) | The certificate has 30 days or less left (`aws.expiryThresholdDays`) |
+| Google Cloud | Uptime check of each dedicated site's host name with `validateSsl`, and an alert policy on the SSL certificate lifetime (email channel per recipient) | The certificate has 30 days or less left (`google.expiryThresholdDays`) |
+| Azure | Scheduled query alerts (15 minutes, action group) on the renewal job: its `[cert-renew]` failure lines in the console logs, and the errors of `frontend-cert-env` in the system logs | A renewal fails |
+
+The AWS SNS topic sends a confirmation email to each recipient, as the backend
+uptime alarms do: confirm it in the SNS console of US East (N. Virginia) (see
+"AWS — confirm email subscriptions" above).
 
 ## Secrets
 
