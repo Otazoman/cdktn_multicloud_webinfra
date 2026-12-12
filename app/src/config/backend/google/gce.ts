@@ -30,7 +30,7 @@ export const gceInstancesParams = {
       bootDiskDeviceName: "test-instance1-boot-disk",
       subnetworkName: "app-subnet",
       serviceAccountScopes: serviceAccountScopes,
-      startupScriptPath: "./scripts/vm_init.sh",
+      startupScriptPath: "./scripts/vm-init.sh",
     },
   ],
 };
