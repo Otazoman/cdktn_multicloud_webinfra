@@ -2,10 +2,11 @@
 
 [English](README.md)
 
-**AWS、Google Cloud、Azure** にまたがるバックエンドを、[CDK Terrain (cdktn)](https://github.com/open-constructs/cdk-terrain) と TypeScript でコード化したものです。
+**AWS、Google Cloud、Azure** にまたがるバックエンドと、同じクラウドの静的なフロントエンドのサイトを、[CDK Terrain (cdktn)](https://github.com/open-constructs/cdk-terrain) と TypeScript でコード化したものです。
 
 - クラウド間のサイト間 VPN（フルメッシュ、または 1 つのクラウドを経由するハブ & スポーク）
 - クラウドごとのネットワーク、VM、マネージド DB、ファイルストレージ、マネージドコンテナ、ロードバランサー、公開 / プライベート DNS、CI/CD。どれもフラグで ON/OFF できます
+- 静的なフロントエンドのサイト（CloudFront + S3、Cloud Storage + グローバルのロードバランサー、Blob の静的 Web サイト + Application Gateway）。Route 53 の公開の名前で、重み付きのレコードにより配信できます（任意）。証明書の期限の監視も含みます
 - 環境（`dev`、`stg`、`prod`）ごとに別のクラウドのアカウントを使い、`DEPLOY_ENV` で選びます
 - トンネル 1 本の VPN と、HA（BGP）の VPN を選べます
 
@@ -49,6 +50,7 @@ cdktn deploy base backend frontend       # リソースを作る
 - [VPN](app/docs/networking/vpn.ja.md) — 接続の形、BGP / APIPA の設計
 - [クラウドの追加](app/docs/adding-a-cloud.ja.md) — 手順
 - [設定リファレンス](app/docs/configuration/README.ja.md) — すべての設定項目
+- [フロントエンドの設定](app/docs/configuration/frontend.ja.md) — 静的サイト、公開の名前、証明書の監視
 - [アプリケーションの概要](app/README.ja.md) — ディレクトリ構成と開発用のコマンド
 
 ## ライセンス

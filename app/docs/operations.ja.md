@@ -26,7 +26,7 @@ echo "$DEPLOY_ENV"   # diff / deploy / destroy の前に環境を確認する
 |---|---|---|
 | `base` | クラウドの公開ゾーン（`src/config/publiczones.ts`、features.dns）と、親ゾーンへの NS レコード | `state/<環境名>/base.tfstate` |
 | `backend` | それ以外すべて：ネットワーク、データベース、基盤、ロードバランサー、DNS の A レコード、プライベート DNS | `state/<環境名>/backend.tfstate` |
-| `frontend` | フロントエンドのサイト（`src/config/frontend/`）：AWS の静的サイト（S3 バケット、CloudFront、証明書、サイトの DNS レコード）と Google の静的サイト（Cloud Storage バケット、グローバルのロードバランサー、証明書、サイトの DNS レコード） | `state/<環境名>/frontend.tfstate` |
+| `frontend` | フロントエンドのサイト（`src/config/frontend/`）：AWS の静的サイト（S3 バケット、CloudFront、証明書、サイトの DNS レコード）、Google の静的サイト（Cloud Storage バケット、グローバルのロードバランサー、証明書、サイトの DNS レコード）、Azure の静的サイト（静的 Web サイトのストレージ、Application Gateway、証明書。Let's Encrypt は Key Vault と更新ジョブを使う）。公開名（重み付きの Route 53 レコードとヘルスチェック、`src/stacks/frontend/publicname.ts`）。証明書の監視（`src/stacks/frontend/monitoring.ts`） | `state/<環境名>/frontend.tfstate` |
 
 backend と frontend はゾーンを名前で探すため、`base` を先に deploy し、最後に destroy します。frontend は backend に依存しません。この手順書のコマンドは 3 つのスタックすべてを指定します：
 
@@ -63,19 +63,7 @@ Azure の静的サイト（`src/config/frontend/azure/`）の注意：
 
 **既存の deploy：** このスタック分割の前に deploy した環境の公開ゾーンは、古い state にあります。`base` へ移す（state の移行）手順は用意しません。そのような環境は、先に前の版で destroy してから、この構成を deploy してください（`cdktn deploy base backend frontend`）。
 
-### 既存の deploy の state を移す
-
-環境の仕組みを入れる前の deploy は、state を `terraform.app.tfstate` に保存しています。その deploy をどの環境として引き継ぐかを決め、その環境の設定で変更が出ないことを確認してから、ファイルを移します（コンテナの中で、何も実行していないときに行います）。
-
-```bash
-ENV=dev
-mkdir -p "state/$ENV"
-mv terraform.app.tfstate "state/$ENV/backend.tfstate"
-[ -f terraform.app.tfstate.backup ] && mv terraform.app.tfstate.backup "state/$ENV/backend.tfstate.backup"
-cdktn diff backend   # その環境のコンテナで: 変更がないことを確認する
-```
-
-あわせて、認証情報（リポジトリ直下の `.env`）と秘密の値（`src/config/.env`）を `.env.<環境名>`（テンプレート: `.env.ENV.sample`）に移し、`.env` にはツールのバージョンだけを残します。
+環境ごとの state を入れる前の deploy（state は `terraform.app.tfstate`）も移行しません。先に前の版で destroy してから、この構成を deploy してください。この構成では、認証情報と秘密の値を `.env.<環境名>`（テンプレート: `.env.ENV.sample`）に入れ、`.env` にはツールのバージョンだけを残します。
 
 ## 環境を構築する
 
@@ -97,6 +85,8 @@ cdktn diff backend   # その環境のコンテナで: 変更がないことを�
 1 回目から、Azure はジョブが Key Vault のシークレットを使うので 2 回目から）。その場合ジョブは仮のイメージで作られ、
 CI/CD が API のイメージに切り替えます。ただ、API のデプロイより前にスケジュールの時刻が来ると失敗するため、
 `readinessProbe` と一緒に作ります。
+
+フロントエンドのスタックは構築の段階に依存しません（`src/stacks/frontend/` と `src/config/frontend/` は `src/config/buildstage.ts` を使わない）。そのため、どの段階でも同じ手順で deploy します。
 
 | # | 作業 | 場所 |
 |---|---|---|
@@ -238,6 +228,8 @@ az containerapp job start -n <ジョブ名> -g <リソースグループ>
 
 ログ（Log Analytics）: `ContainerAppConsoleLogs_CL | where ContainerJobName_s == "<ジョブ名>"`（`[cert-renew]` の行）。deploy が待ちの途中で失敗したら、ログを確かめ（多くは公開ゾーンの DNS の委任か、ロールの割り当ての反映待ち）、もう一度 `cdktn deploy` を実行します。Let's Encrypt は同じ名前の証明書を 7 日に 5 枚までしか発行せず、環境を作るたびに 1 枚使います。もっと頻繁に作り直すときは `acmeServer: "staging"` にします（ブラウザは信頼しない）。
 
+フロントエンドの Application Gateway（`src/config/frontend/azure/` の `mode: "LETS_ENCRYPT"`）も同じように動きます。それぞれに更新ジョブがあり、フロントエンドの Container Apps 環境（`frontend-cert-env`）で動きます。スケジュールと更新の期間は同じです（`src/config/shared/azure/certrenewal.ts`）。詳しくは [configuration/frontend.ja.md](configuration/frontend.ja.md) を参照してください。
+
 ## アラート
 
 `src/config/commonsettings.ts` で `clouds.<cloud>.features.alerting` を有効にすると、クラウドごとにアラートを作ります。
@@ -299,6 +291,18 @@ AWS では、ジョブは API と同じロググループに出力します。`a
 `cdktn deploy` の後、SNS が各アドレスに確認のメールを送ります。受信者がメールのリンクをクリックするまで、サブスクリプションは `PendingConfirmation` のままで、アラームは届きません。状態は SNS のコンソール（トピック → 対象のトピック → サブスクリプション）で確認します。Terraform ではサブスクリプションを確認できません。
 
 死活監視のアラームは、us-east-1 の別のトピック（`<トピック>-us-east-1`、構築の段階 3 から）を使います。そのため、確認のメールがもう一度届きます。状態は、米国東部（バージニア北部）の SNS のコンソールで確認します。
+
+### フロントエンドの証明書の監視
+
+`frontend` のスタックが、フロントエンドのサイトの証明書を監視します（`src/stacks/frontend/monitoring.ts`。しきい値と通知先は `src/config/frontend/notifications.ts`）。通知は `.env.<環境名>` の `FRONTEND_ALERT_EMAILS`（カンマ区切り）に届きます。設定されていなければ `ALERT_EMAILS` に届きます。
+
+| クラウド | 監視する内容 | 発報する条件 |
+|---|---|---|
+| AWS | 証明書ごとの `DaysToExpiry` のアラーム（CloudFront の証明書。指標と SNS トピックは us-east-1） | 証明書の残りが 30 日以下（`aws.expiryThresholdDays`） |
+| Google Cloud | 専用の各サイトのホスト名の稼働確認（`validateSsl`）と、SSL 証明書の有効期間のアラートポリシー（受信者ごとのメールの通知チャンネル） | 証明書の残りが 30 日以下（`google.expiryThresholdDays`） |
+| Azure | 更新ジョブに対するスケジュールクエリのアラート（15 分、アクショングループ）。コンソールログの `[cert-renew]` の失敗の行と、`frontend-cert-env` のシステムログのエラー | 更新が失敗する |
+
+AWS の SNS トピックは、受信者ごとに確認のメールを送ります。バックエンドの死活監視のアラームと同じです。米国東部（バージニア北部）の SNS のコンソールで確認してください（上の「AWS — メールのサブスクリプションを確認する」を参照）。
 
 ## シークレット
 

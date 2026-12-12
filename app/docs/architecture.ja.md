@@ -38,6 +38,19 @@ config の import の規則: `src/config/` は `src/config/`、`src/utils/env.ts
 
 ## 処理の流れ
 
+### スタック
+
+| スタック | 作るもの | 順序（`app.ts`） |
+|---|---|---|
+| `base` | クラウドの公開 DNS ゾーン（`features.dns`）と、`state/<環境名>/parent-dns.json` があるときは親ゾーンへの NS レコード | 最初に deploy し、最後に destroy する |
+| `backend` | それ以外すべて。クラウドのネットワーク、VM、データベース、コンテナ、DNS レコード、VPN、プライベート DNS | `base` に依存する。`base` より前に destroy する |
+| `frontend` | クラウドごとの静的サイト、公開の名前（Route 53 のゾーンと重み付きのレコード）、証明書の期限の監視 | `base` だけに依存する。`base` より前に destroy する |
+
+[operations.ja.md](operations.ja.md) のコマンドは 3 つのスタックすべてを指定します（例: `cdktn deploy base backend frontend`）。
+`cdktn deploy base frontend` で frontend だけを実行できます。
+
+### バックエンドのスタック
+
 1. `createProviders()` が AWS、Google Cloud、Azure の provider を宣言します。補助の provider（null）は、`providers.null(alias)` で必要なときに作られます。
 2. `createCloudResources()` が `src/stacks/backend/clouds/registry.ts` の各項目を実行し、出力を `CloudOutputs`（クラウドの ID がキー）に集めます。
 3. 各クラウドのモジュールは、`index.ts` で基盤を作ります（VPC / VNet。AWS では CloudWatch のロググループと IAM も、Azure では Azure Monitor も）。その後、機能ごとに 1 つの関数を呼びます。アラート（`monitoring.ts`）は、それより前に作ったリソースを対象にできるよう最後に実行します。機能のモジュールの間で共有する値は、`<Cloud>BuildContext`（`context.ts`）で渡します。
@@ -46,12 +59,21 @@ config の import の規則: `src/config/` は `src/config/`、`src/utils/env.ts
    - プライベート DNS: `hostZones` が有効なとき
    - 親ゾーン（別の AWS アカウントの Route 53）からの公開ゾーンの委任: `state/<環境名>/parent-dns.json` があるとき
 
+### フロントエンドのスタック
+
+1. 有効なサイト: `build: true` のサイトは、そのクラウドが有効で `features.frontend` がオンのときだけ作られます。そうでなければ警告を出して飛ばします（`src/stacks/frontend/enabledsites.ts`）。
+2. クラウドごとの静的サイト（`src/stacks/frontend/<cloud>/staticsites.ts`）: AWS（CloudFront と S3）、Google（Cloud Storage とグローバルのロードバランサー）、Azure（Blob の静的 Web サイトと Application Gateway）。証明書は公開の名前のゾーンで検証するため、公開の名前のゾーンはサイトより前に作ります。
+3. 公開の名前（`src/stacks/frontend/publicname.ts`）: 公開の名前の重み付きのレコードが、サイトのエンドポイントを指します。サイトの後に作ります。
+4. 監視（`src/stacks/frontend/monitoring.ts`）: 証明書の期限と更新の失敗のアラート。
+
 ## 切り替え
 
 | 設定（`src/config/commonsettings.ts`） | 読み方 | 意味 |
 |---|---|---|
 | `clouds.<cloud>.enabled` | `isCloudEnabled()`（`src/config/features.ts`） | そのクラウドを作るかどうか |
 | `clouds.<cloud>.features.<feature>` | `isFeatureEnabled()` | 機能を作るかどうか。VPN とは独立 |
+| `clouds.<cloud>.features.frontend` | `isFeatureEnabled()`（`src/stacks/frontend/enabledsites.ts`） | そのクラウドの静的サイト。サイトは、設定で `build: true` で、クラウドが有効で、これがオンのときだけ作る |
+| `clouds.<cloud>.features.dns` | `isFeatureEnabled()` | base のスタックで、そのクラウドの公開 DNS ゾーンを作る（`src/stacks/base/publiczones/<cloud>.ts`）。証明書のサイトはこのゾーンが必要です。ゾーンがないと合成でエラーになります（AWS のサイトは `src/stacks/frontend/aws/staticsites.ts`、Azure の Let's Encrypt のサイトは `src/stacks/frontend/azure/staticsites.ts`） |
 | `awsToGoogle`、`awsToAzure`、`googleToAzure` | `isConnected()`、`isCloudConnected()`、`vpnConnections()`（`src/config/connections.ts`） | ペアごとの直接の VPN 接続 |
 | `vpnMode` | `vpnMode === "singleTunnel"` | トンネル 1 本の VPN（`singleTunnel`）/ BGP を使う HA VPN（`haBgp`）。`byEnv` で環境ごとに設定 |
 
@@ -90,4 +112,12 @@ config の import の規則: `src/config/` は `src/config/`、`src/utils/env.ts
 | `__tests__/regression/synthmatrix.test.ts` | 2 つの機能の組み合わせ（今の設定、すべて有効）で、`vpnMode` × VPN の接続のすべてのパターンを合成し、次を確認する: 依存関係の循環がない、`depends_on` が正しい、VPN のペアがフラグと一致する、Azure の BGP アドレスがゲートウェイにある |
 | `__tests__/backend/addressplan.test.ts` | VPN の内側のアドレス: /30 のホストアドレス、重なりがない、Azure の APIPA の範囲 |
 | `__tests__/shared/constructids.test.ts` | 設定の一覧を逆順にしても、すべての Terraform のアドレスが変わらない。`key` に古い名前を書いて名前を変えても、アドレスが変わらない |
+| `__tests__/base/publiczones.test.ts` | 公開ゾーンと親ゾーンの NS レコードは base のスタックにある。backend のスタックはゾーンを名前で検索し、base に依存する |
+| `__tests__/base/parentdns.test.ts` | クラウドごとの公開ゾーンの NS レコードを、別名の AWS provider を通して親ゾーンに書く |
+| `__tests__/frontend/frontendaws.test.ts` | AWS の静的サイト: S3 と CloudFront のリソースと証明書 |
+| `__tests__/frontend/frontendgoogle.test.ts` | Google の静的サイト: Cloud Storage のバケット、グローバルのロードバランサー、証明書 |
+| `__tests__/frontend/frontendazure.test.ts` | Azure の静的サイト: Blob の静的 Web サイト、Application Gateway、証明書 |
+| `__tests__/frontend/frontendpublicname.test.ts` | 公開の名前: 設定の確認、公開ゾーン、重み付きのレコードとヘルスチェック、証明書の検証のレコード、期限の監視 |
+| `__tests__/frontend/frontendswitch.test.ts` | 構築されたサイトは、そのクラウドが有効で `features.frontend` がオンのときだけ作られる。そうでなければ警告を出して飛ばす |
+| `__tests__/frontend/frontendexamples.test.ts` | コミット済みの設定でのフロントエンドの例: 有効なクラウドの部分だけを作る |
 | `scripts/dev/synthmatrixcli.ts` | リファクタリングのための、合成結果の変更前後の比較 |

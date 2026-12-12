@@ -16,6 +16,15 @@
 
 - Docker と Docker Compose（Ubuntu 24.04 上の Docker 28.5 / Compose 2.40 で確認済み）
 - deploy 先の各クラウドのアカウント（AWS アカウント、Google Cloud プロジェクト、Azure サブスクリプション）
+- フロントエンドの静的サイト（`src/config/frontend/`）:
+  - `publicName` を使うフロントエンドのサイトには、AWS の認証情報が必要です。AWS を無効にしていても必要です。公開名のゾーンは AWS の子アカウントに作られるためです（[configuration/frontend.ja.md](configuration/frontend.ja.md) を参照）。
+  - Basic SKU の Application Gateway を使う Azure のフロントエンドには、プレビューの機能の登録が必要です。サブスクリプションごとに 1 回行い、`Registered` になるまで待ってからプロバイダーを登録します（[operations.ja.md](operations.ja.md) を参照）:
+
+    ```bash
+    az feature register --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku
+    az feature show --namespace Microsoft.Network --name AllowApplicationGatewayBasicSku --query properties.state
+    az provider register --namespace Microsoft.Network
+    ```
 
 コマンドはすべて `cdktn-webinfra` コンテナの中で実行します。コンテナには Node.js、cdktn CLI、Terraform、OpenTofu が入っています（`Dockerfile` を参照）。
 
@@ -70,6 +79,7 @@ cdktn get    # .gen/ を生成する（Azure DevOps の provider、cdktf.json）
 | `GOOGLE_AZURE_VPN_PRESHARED_KEY` | Google Cloud ↔ Azure の VPN トンネルの事前共有鍵 |
 | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | サービスプリンシパル「DevOpsInfrastructure」のオブジェクト ID（Azure の CI/CD、5 章「Azure」の手順 10）。秘密の値ではないが、テナントごとの値なので Git に入れない |
 | `ALERT_EMAILS` | すべてのクラウドのアラート（`features.alerting`）を受け取るアドレス（カンマ区切り）。Git に入れない。AWS は最初に各アドレスへ確認のメールを送る |
+| `FRONTEND_ALERT_EMAILS` | 任意。フロントエンドのアラート（証明書の期限、更新ジョブ）を受け取るアドレス（カンマ区切り）。空のときは `ALERT_EMAILS` を使う。Git に入れない（`src/config/frontend/notifications.ts`） |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Azure の VM から Key Vault に DB のシークレットを入れるユーザーのオブジェクト ID（カンマ区切り）。`az ad signed-in-user show --query id -o tsv` で確認できる。ないと `az keyvault secret set` が `ForbiddenByRbac` で失敗する。秘密の値ではないが、テナントごとの値なので Git に入れない |
 
 `.env.<環境名>` は Docker Compose が読みます。次の値は引用符で囲んでください。
@@ -202,6 +212,8 @@ cdktn が使う IAM ユーザーに、有効にするリソースの権限に加
 
   `codeconnections` の 2 つは、cdktn が GitHub の接続を名前（`codeConnectionName`）で探し、CodeBuild のプロジェクトと webhook に設定するための権限です。ないと、`cdktn diff` が `not authorized to perform: codeconnections:ListConnections` で失敗し、CodeBuild のプロジェクトの作成が `OAuthProviderException: User is not authorized to access connection` で失敗します（CodeBuild は呼び出し元の権限で接続のトークンを取得するため、`GetConnectionToken` が必要です）。`codestar-connections` は、同じサービスの旧名です。
 
+**フロントエンドの静的サイト**（`src/config/frontend/aws/`、`src/stacks/frontend/`）: CloudFront（サイトごとに 1 つのディストリビューション、オリジンアクセスコントロール付き）、S3（サイトごとに非公開のバケット 1 つ）、ACM（証明書は us-east-1。ゾーンの DNS で検証）、Route 53（エイリアスレコード、公開名のゾーン、加重レコード、ヘルスチェック）、有効期限を監視する CloudWatch のアラームと SNS のトピック（us-east-1。`src/stacks/frontend/monitoring.ts`）。IAM ユーザーには、上の一覧に加えて、これらのサービスの権限も必要です。
+
 ### Google Cloud
 
 使う機能の API を有効にします。
@@ -257,6 +269,12 @@ gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
 
 ### Azure
 
+- **リソースグループ**: リソースグループ `rg_multicloud`（`src/config/shared/azure/common.ts` の `RESOURCE_GROUP`。バックエンドとフロントエンドで使う）は、初回の deploy の前に必要です。cdktn は作りません:
+
+  ```bash
+  az group create --name rg_multicloud --location "Japan East"
+  ```
+
 - **Container Apps**: リソースプロバイダー `Microsoft.App` を登録します。
 
   ```bash
@@ -267,6 +285,7 @@ gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
 
 - **ロールの割り当て**: cdktn はロールの割り当てを作ります。そのため、cdktn を実行する ID（`ARM_CLIENT_ID`）には、ロールを割り当てる権限が必要です。サブスクリプション（またはリソースグループとその中のリソース）に対する**所有者**か**ユーザー アクセス管理者**を付けてください。使われる場面は次のとおりです。
   - Key Vault（Azure Database と一緒に作られます）: Key Vault に対する `Key Vault Secrets Officer`。
+  - フロントエンドの Key Vault（`LETS_ENCRYPT` のときだけ。`src/config/frontend/azure/keyvault.ts`）: cdktn を実行する ID に `Key Vault Secrets Officer`（construct が追加します）。ゲートウェイの ID に `Key Vault Secrets User`。証明書の更新ジョブの ID に、公開ゾーンへの `DNS Zone Contributor` と、Key Vault への `Key Vault Certificates Officer`（`src/stacks/frontend/azure/staticsites.ts`、`src/constructs/container/azurecertjob.ts`）。
   - CI/CD: ACR に対する AcrPush とデプロイ先の Container Apps に対する共同作成者（ビルドのエージェント）、ACR に対する AcrPull（Container Apps）、VNet に対する閲覧者とネットワーク共同作成者（DevOpsInfrastructure）。
 
 ### 公開 DNS のサブドメインの委任
@@ -331,6 +350,8 @@ gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
      ]
    }
    ```
+
+   フロントエンドの公開名（例: `feweb.tohonokai.com`。[configuration/frontend.ja.md](configuration/frontend.ja.md) を参照）も、フロントエンドが `delegateFromParent` を使う場合は、上の `ForAllValues` の一覧に入れます。ロールがその NS レコードも変更するためです。
 
 3. **cdktn のアカウント**で、cdktn の IAM ユーザーがロールを引き受けられるようにします（`AdministratorAccess` が直接またはグループ経由で付いていれば不要）。IAM を変更できる認証情報で実行します。
 
@@ -647,7 +668,7 @@ App をインストールするには、GitHub のリポジトリの管理者権
 
 ## 6. 設定
 
-すべての設定項目は [configuration/](configuration/README.md)（共通、AWS、Google Cloud、Azure。英語）で説明しています。
+すべての設定項目は [configuration/](configuration/README.md)（共通、AWS、Google Cloud、Azure、および [フロントエンド](configuration/frontend.ja.md)。英語）で説明しています。
 
 環境ごとに違う値は、その値を書く場所で `byEnv()`（`src/config/environment.ts`）を使って書きます。例:
 
@@ -703,6 +724,9 @@ build: byEnv({ default: false, stg: true }),   // 既定値 + 違う環境だけ
 | AWS の HTTPS のロードバランサー | 証明書があること（AWS マネージド証明書なら `features.dns`、または証明書ファイル（`IMPORT`））。ない場合は HTTP のパターンを使う（synth で警告が出る） |
 | Azure の HTTPS の Application Gateway | `LETS_ENCRYPT`（既定）: `features.dns`（Key Vault は `features.dbs` がなくても作られる）、親ゾーンへの公開ゾーンの NS の登録（`state/<環境名>/parent-dns.json` があれば自動。なければ deploy が証明書のジョブを待つ間に登録する）、cdktn の ID がロールを割り当てられること。`IMPORT`: PFX ファイルと `AZURE_APPGW_SSL_CERT_PASSWORD` |
 | Google の HTTPS のロードバランサー | `CERTIFICATE_MANAGER`（既定）: `features.dns`、親ゾーンへの公開ゾーンの NS の登録（`state/<環境名>/parent-dns.json` があれば自動）、Certificate Manager API。`IMPORT`: 証明書ファイル。ゾーンがないと証明書を作らない（synth で警告が出る） |
+| フロントエンド: Azure の静的サイト | リソースグループ `rg_multicloud` がある（5 章「Azure」）。Basic SKU を使う場合は `AllowApplicationGatewayBasicSku` が `Registered`（1 章）。Azure で `features.frontend` と `features.dns` が有効 |
+| フロントエンド: 公開名 | AWS の認証情報がある（公開名のゾーンは AWS の子アカウントにある）。親アカウントのポリシーの `ForAllValues` の一覧に公開名がある（5 章「公開 DNS のサブドメインの委任」、[frontend.ja.md](configuration/frontend.ja.md)） |
+| フロントエンド: 証明書のアラート | `FRONTEND_ALERT_EMAILS`（または `ALERT_EMAILS`）の各アドレスの購読を、us-east-1 の SNS のトピック `<PROJECT_NAME>-frontend-cert-alerts` で確認した（AWS が確認のメールを送る） |
 
 ```bash
 echo "$DEPLOY_ENV"      # このコンテナの環境
