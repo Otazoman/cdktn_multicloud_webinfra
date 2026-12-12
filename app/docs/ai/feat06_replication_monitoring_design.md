@@ -1,7 +1,7 @@
 # FEAT-06: レプリケーションの監視（API-20a）の設計
 
 - 状態: 実装済み（2026-12-06。アプリ: `src/replication-check.ts`、マイグレーション 0005。cdktn: 本書 §3〜§5 の cdktn 側）。構築での確認（§7）は未実施。
-- 関連: アプリの `docs/ai/FEATURE-PLAN.md` の API-20a（§3.1）。レプリケーションの仕組みは `docs/architecture.md`。
+- 関連: `FEATURE-PLAN.md`（このフォルダ）の API-20a（§3.1）。レプリケーションの仕組みはアプリの `docs/architecture.md`。
 
 ## 1. 目的と現状
 

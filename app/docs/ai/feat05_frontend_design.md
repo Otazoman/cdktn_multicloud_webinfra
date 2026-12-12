@@ -1,6 +1,6 @@
 # FEAT-05: フロントエンド（静的サイト）の設計
 
-- 状態: 設計中（初版 2026-12-05）。関連: アプリの `docs/ai/FEATURE-PLAN.md` の FE-01、API-23（API にフロントエンドからだけ届く仕組み）、API-25（WAF・レート制限）。
+- 状態: PR1〜PR5 実装済み。PR6（配信）と API-23 の設計は §16（2026-12-12）。初版 2026-12-05。関連: `FEATURE-PLAN.md`（このフォルダ）の FE-01、API-23（API にフロントエンドからだけ届く仕組み）、API-25（WAF・レート制限）。
 
 ## 1. 目的と要件
 
@@ -494,3 +494,89 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
   - Azure のアラート 2 種（コンソールの `[cert-renew]` の失敗行（`returned HTTP` / `ERROR`）と、環境のシステムログの `Error`）が、実際の失敗に一致すること。スクリプトはバックエンドと共用なので変えていない（ERR トラップは、バックエンドの synth も変わるため見送り。承認が要る）。Microsoft のドキュメントには、ジョブ実行の失敗の理由は載っていない（テーブル名と列名は確認済み。docs/configuration/frontend.md）。
   - Google の DNS 認証のレコードを Route 53 に書いたとき、証明書が発行されること。
 - 未実装・残り: Azure の synth テスト（CNAME と App Gateway の名前）は jest にない。`publicName` の既存ゾーン（`createZone: false`）は未対応（§12）。証明書が無効なクラウドに公開の名前があるときの検査は、各クラウドの orchestrator にある（AWS: `src/stacks/frontend/aws/staticsites.ts`、Google: 専用の入り口、Azure: `planGateways`）。`src/stacks/frontend/publicName.ts` の synth 時の検査はクラウドの built と名前の形式だけを見る。
+
+## 16. PR6 の配信と API への経路（API-23）の設計（2026-12-12）
+
+状態: 方針決定（2026-12-12、利用者）。実装は未着手。§16.6 の「要決定」は実装の前に確かめる。
+この節は §10（パイプライン）、§11 の「各クラウドのパイプライン」「Azure の CI/CD」「フロントエンドのリポジトリ名」、§12 の Blob の保留の記述を置き換える。
+
+### 16.1 決定事項
+
+| 項目 | 決定 | 理由・比べた案 |
+|---|---|---|
+| 配る仕組み | フロントエンドのリポジトリの GitHub Actions で 1 回ビルドし、3 クラウドへ配る。各クラウドへは OIDC で入る（鍵を置かない） | ビルドが 1 回で 3 クラウドに同じものが届く。静的サイトは VPC の中に入らない。比べた案: 各クラウドのパイプライン（CodeBuild・Cloud Build・Azure DevOps。バックエンドと同じ形だが 3 回ビルドし、Azure DevOps は 1 本しか作れない作りの改修が要る）。frontend に Azure DevOps は使わない |
+| 以前の決定の扱い | §11 の「各クラウドのパイプラインでビルドして配る」は「各クラウドへ配る」に、「Azure は GitHub Actions」は 3 クラウドとも GitHub Actions に置き換える | — |
+| リポジトリ | `Otazoman/multipleclouds-frontend-app`（API の `multipleclouds-api-app` と対）。利用者が手で作る | — |
+| ブランチと環境 | バックエンドと同じ: `dev` → dev、`staging` → stg、`prod` → prod、`main` は記録のみ。GitHub の environment を環境ごとに作り、OIDC の信頼も environment で絞る | — |
+| GitHub 側の値 | cdktn が GitHub のプロバイダー（`@cdktn/provider-github` 19.0.0。cdktn ^0.25 に対応）で、environment と Variables を作る。値はどれも秘密ではない（ロールの ARN など）ので Secrets は使わない | 比べた案: output に `gh variable set` の一覧を出して手で実行（依存関係が増えない）。値をリポジトリにコミットする案は、ARN にアカウント ID が入るので不可。依存関係の追加は実装の PR で承認を取る |
+| API への経路（API-23） | フロントエンドの入口が `/api/*` を同じクラウドの API に転送し、そのとき秘密のヘッダーを付ける。API はヘッダーのない要求を 403 にする | ブラウザで動くサイトに置いた秘密は誰でも読めるので、「フロントエンドからだけ」は保証できない。防ぐのは API の入口への直接のアクセス（スキャナーなど）。WAF（API-25）は費用のため使わない |
+| D1 ヘッダーを確かめる場所 | アプリ（API）のミドルウェア。3 クラウドで同じ | LB で断れるのは AWS の ALB だけ（Google は Cloud Armor で月約 12 ドル〜か未確認の回避策、Azure Application Gateway は WAF_v2 なしでは断れず月約 190 ドル増）。混在すると値の入れ場所と確かめ方が 3 通りになる |
+| D2 確認の対象から外すパス | `/`・`/healthz`・`/readyz`（と `/api` を付けた同じパス）。GET でデータを返さない | LB のヘルスチェックと Route 53 のヘルスチェックは任意のヘッダーを付けられない |
+| D3 入口からの経路 | `/api/*` は同じクラウドの API へ（他のクラウドには振り分けない）。公開の名前のヘルスチェックのパスは、API の経路を持つサイトでは `/api/readyz` にする（API が落ちたクラウドも重み付けから外れる） | — |
+| D4 ヘッダーの値 | `.env.<env>` に 1 つ置く（DB の管理者のパスワードと同じ扱い。Terraform の state にも入る）。cdktn が、入口の設定と各クラウドの API のシークレットストアに入れる。新旧 2 つを受け付ける仕組みは作らない（入れ替えのときの短い 403 は許容） | 利用者の判断（移行は考えない） |
+| D5 `api.<cloud>test…` | 残す（入口からの転送先と、D2 のパスのため）。ヘッダーのない要求は 403 | — |
+| D6 スタックの独立 | 保つ。入口からの転送先は名前（設定）で指定し、frontend は backend の値を参照しない | — |
+| 運用者の確認 | ヘッダー付きで直接呼ぶ（`curl -H "<ヘッダー名>: $値" https://api.<cloud>test…/graphql`）。手順書の基本にする | フロントエンドがない構成でも使える |
+| Blob の匿名読み取り | 開けたまま（§12 の保留を継続）。GitHub の実行環境の IP は決まっていないため、ストレージのファイアウォールで閉じる案は採らない。アップロードは RBAC（Storage Blob Data Contributor）で行う | — |
+
+### 16.2 利用者の要求の流れ
+
+```
+ブラウザ ──https://feweb.<domain>/...────────▶ Route 53（重み付け、ヘルスチェック /api/readyz）
+                                                  │ 正常なクラウドを 1 つ
+                         ┌────────────────────────┼────────────────────────┐
+                         ▼                        ▼                        ▼
+                   CloudFront             グローバル LB（Google）   App Gateway（Azure）
+                   /*     → S3            /*     → GCS               /*     → Blob
+                   /api/* → api.awstest   /api/* → api.googletest    /api/* → api.azuretest
+                          ＋ヘッダー              ＋ヘッダー                 ＋ヘッダー
+                         │                        │                        │
+                         ▼                        ▼                        ▼
+                   ALB → ECS（API）       リージョンの LB → Cloud Run  App Gateway → Container Apps
+                   ヘッダーがなければ 403（/、/healthz、/readyz を除く）
+```
+
+- ブラウザからは同じ名前（`/api/graphql`）で呼ぶので、CORS は要らなくなる。
+- API は `/api` を付けたパスでも同じ応答をする（入口でパスを書き換えない。Azure の Basic SKU は URL の書き換えができず、CloudFront も関数なしでは書き換えられないため）。
+
+### 16.3 クラウドごとの作り（cdktn の frontend スタック）
+
+| クラウド | `/api/*` の経路 | ヘッダーの付け方 | 未確認（§16.6） |
+|---|---|---|---|
+| AWS | CloudFront にオリジン（カスタム、`api.awstest…`、HTTPS）と、`/api/*` のキャッシュの動作（キャッシュしない、Host 以外のヘッダーとクエリを転送）を足す | オリジンのカスタムヘッダー | — |
+| Google | グローバル LB に、インターネット NEG（`api.googletest…`）のバックエンドサービスと、URL マップの `/api/*` のパスのルールを足す | バックエンドサービスのカスタムのリクエストヘッダー | インターネット NEG でカスタムヘッダーを付けられるか |
+| Azure | App Gateway に、FQDN（`api.azuretest…`）のバックエンドプールと、パスのルール `/api/*` を足す | 書き換えのルール（リクエストヘッダーの追加。Basic でも使える） | Basic のルール数の上限（5）とパスのルール |
+
+- 設定: `src/config/frontend/sites.ts` のサイトに、API の経路（使うか、転送先の名前の決め方）を足す。名前は既定で `api.<そのクラウドの PUBLIC_DOMAIN>`。
+- backend: 各クラウドの API のシークレットストア（Secrets Manager・Secret Manager・Key Vault）にヘッダーの値を入れ、API の環境変数に渡す。値は cdktn が入れる（DB のパスワードの A' と違い、ダミーではない）。
+
+### 16.4 GitHub Actions の配信（cdktn が作るもの）
+
+| クラウド | ID | 信頼の条件 | 権限 |
+|---|---|---|---|
+| AWS | GitHub の OIDC のプロバイダー（`token.actions.githubusercontent.com`。アカウントに 1 つ）と、ロール 1 つ | `repo:Otazoman/multipleclouds-frontend-app:environment:<env>` | サイトのバケットへの書き込み・削除・一覧、CloudFront のキャッシュの削除 |
+| Google | Workload Identity のプールと OIDC のプロバイダー、サービスアカウント | 属性の条件でリポジトリと environment を絞る | サイトのバケットのオブジェクトの管理者、サービスアカウントの `workloadIdentityUser` |
+| Azure | ユーザー割り当てのマネージド ID と、連携の資格情報 | 同上（subject） | ストレージアカウントの Storage Blob Data Contributor |
+| GitHub | environment `<env>` と Variables（ロールの ARN、Workload Identity のプロバイダー、サービスアカウント、クライアント ID・テナント ID・サブスクリプション ID、各クラウドのバケット・ストレージアカウント・CloudFront の ID） | — | cdktn に渡す GitHub のトークン（`.env.<env>`。必要な権限は §16.6） |
+
+ワークフロー（フロントエンドのリポジトリに置く）: ビルドのジョブ 1 つ（成果物を保存）→ クラウドごとの配信のジョブ（互いに独立。1 つのクラウドが失敗しても他は続く）。AWS は `s3 sync --delete` と `cloudfront create-invalidation`、Google は `gcloud storage rsync`、Azure は `az storage blob upload-batch --auth-mode login`（古いファイルの削除の方法は §16.6）。どのクラウドに配るかは、GitHub の Variables の有無で決める。
+
+### 16.5 作業の順番
+
+1. **アプリ（API-23a）**: ヘッダーのミドルウェア（値が設定されていれば確かめる）、`/api` を付けたパスの受け付け、テスト。
+2. **cdktn backend（API-23b）**: ヘッダーの値のシークレットと、API の環境変数。
+3. **cdktn frontend（PR6a）**: 3 クラウドの `/api/*` の経路とヘッダー、公開の名前のヘルスチェックのパス。
+4. **cdktn frontend（PR6b）**: 配信の ID（3 クラウド）と GitHub のプロバイダー（依存関係の追加の承認）。
+5. **フロントエンドのリポジトリ（PR6c）**: 利用者がリポジトリを作り、サンプルのサイトとワークフローを置く。
+6. 構築で確認（課金あり）。
+
+### 16.6 要決定・未確認
+
+- 要決定: ヘッダーの名前（案 `X-Origin-Verify`）。ヘッダーの値の環境変数名（案 `ORIGIN_VERIFY_TOKEN`）。
+- 要決定: Azure の Blob で、消したファイルを消す方法（`upload-batch` は消さない。`az storage blob sync` か、先に削除するか）。
+- 未確認: Google のグローバル LB のインターネット NEG にカスタムのリクエストヘッダーを付けられるか。
+- 未確認: Azure の Basic SKU で、パスのルールと書き換えのルールを使えるか、ルール数の上限（5）に収まるか。
+- 未確認: GitHub のトークンに必要な権限（environment の作成と Variables の書き込み。fine-grained のトークンで Administration と Variables の書き込みの見込み）。
+- 未確認: ALB のヘルスチェックはリスナーのルールを通らない（アプリで確かめるので影響はないが、記録として dev で確かめる）。
+- 構築で確認: 3 クラウドで `/api/graphql` が入口経由で動き、直接のアクセスが 403 になること。API が落ちたクラウドが重み付けから外れること。
+
