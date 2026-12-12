@@ -1,24 +1,24 @@
-import { awsVpnparams } from "../../config/backend/aws/vpn";
-import { azureCommonparams } from "../../config/shared/azure/common";
-import { azureVpnparams } from "../../config/backend/azure/vpn";
-import { googleVpnParams } from "../../config/backend/google/vpn";
-import { createAwsVpnGateway } from "../../constructs/vpnnetwork/awsvpngw";
-import { createAzureVpnGateway } from "../../constructs/vpnnetwork/azurevpngw";
-import { createGoogleVpnGateway } from "../../constructs/vpnnetwork/googlevpngw";
+import { awsVpnparams } from "../../../config/backend/aws/vpn";
+import { azureCommonparams } from "../../../config/shared/azure/common";
+import { azureVpnparams } from "../../../config/backend/azure/vpn";
+import { googleVpnParams } from "../../../config/backend/google/vpn";
+import { createAwsVpnGateway } from "../../../constructs/vpnnetwork/awsvpngw";
+import { createAzureVpnGateway } from "../../../constructs/vpnnetwork/azurevpngw";
+import { createGoogleVpnGateway } from "../../../constructs/vpnnetwork/googlevpngw";
 
-import { vpnMode } from "../../config/commonsettings";
-import { isCloudConnected, isConnected } from "../../config/connections";
-import { CloudContext } from "./clouds/types";
-import { resourceName } from "../../utils/naming";
+import { vpnMode } from "../../../config/commonsettings";
+import { isCloudConnected, isConnected } from "../../../config/connections";
+import { CloudContext } from "../clouds/types";
+import { resourceName } from "../../../utils/naming";
 import {
   AzureResourcesOutput,
   AzureVnetResources,
-} from "./clouds/azure/types";
-import { VpnResources } from "./vpn/types";
-import { setupAwsToAzureVpn } from "./vpn/awsazurevpn";
-import { azureVngApipaAddresses } from "./vpn/helpers";
-import { setupAwsToGoogleVpn } from "./vpn/awsgooglevpn";
-import { setupGoogleToAzureVpn } from "./vpn/googleazurevpn";
+} from "../clouds/azure/types";
+import { VpnResources } from "./types";
+import { setupAwsToAzureVpn } from "./awsazurevpn";
+import { azureVngApipaAddresses } from "./helpers";
+import { setupAwsToGoogleVpn } from "./awsgooglevpn";
+import { setupGoogleToAzureVpn } from "./googleazurevpn";
 
 /**
  * ---------------------------------------------------------------------------
@@ -233,7 +233,7 @@ export function createVpnResources(ctx: CloudContext): VpnResources {
           ),
         );
         // Includes the gateway subnet, used by the DNS Private Resolver
-        // dependency in privatezoneresources.ts.
+        // dependency in privatezone/orchestrator.ts.
         resources.gateways.azure = azureVpnResult;
       },
     },

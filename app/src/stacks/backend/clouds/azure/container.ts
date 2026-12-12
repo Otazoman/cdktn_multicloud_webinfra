@@ -7,7 +7,8 @@ import * as path from "path";
 
 import { azureAcaConfigs, azureAcaEnvironmentDefaults, azureAcaEnvironmentSettings } from "../../../../config/backend/azure/containerapps";
 import { azureAppGwConfigs } from "../../../../config/shared/azure/applicationgateway";
-import { apiContainerConfig, replicationMonitoringConfig } from "../../../../config/backend/crosscloud";
+import { apiContainerConfig } from "../../../../config/shared/apicontainer";
+import { replicationMonitoringConfig } from "../../../../config/backend/replicationmonitoring";
 import { buildStage } from "../../../../loaders/buildstage";
 import { AzureAppGwSettings } from "../../../../config/shared/azure/applicationgateway";
 import { azureCertRenewalConfig } from "../../../../config/shared/azure/certrenewal";

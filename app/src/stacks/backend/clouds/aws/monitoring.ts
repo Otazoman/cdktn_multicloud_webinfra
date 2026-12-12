@@ -3,7 +3,7 @@ import { CloudwatchEventTarget } from "@cdktn/provider-aws/lib/cloudwatch-event-
 import { DataAwsCallerIdentity } from "@cdktn/provider-aws/lib/data-aws-caller-identity";
 import { SnsTopicPolicy } from "@cdktn/provider-aws/lib/sns-topic-policy";
 import { awsAlertingConfig } from "../../../../config/backend/aws/monitoring";
-import { awsCicdConfigs } from "../../../../config/backend/crosscloud";
+import { awsCicdConfigs } from "../../../../config/backend/aws/cicd/cicdsettings";
 import { buildStage } from "../../../../loaders/buildstage";
 import { isFeatureEnabled } from "../../../../config/features";
 import { AwsCloudWatchResources } from "../../../../constructs/observability/awscloudwatch";

@@ -96,7 +96,7 @@ export const createAwsResources = (
   );
 
   // Store references on the output so cross-cloud orchestrators (e.g.
-  // vpnresources.ts) can look up already-created Log Group / Role ARNs
+  // vpn/orchestrator.ts) can look up already-created Log Group / Role ARNs
   // by name instead of creating their own.
   output.cloudwatchResources = cloudwatchResources;
   output.iamResources = iamResources;

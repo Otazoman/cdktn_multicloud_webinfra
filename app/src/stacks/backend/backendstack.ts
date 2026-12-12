@@ -6,8 +6,8 @@ import { CloudContext } from "./clouds/types";
 import { hostZones, useVpn } from "../../config/commonsettings";
 import { currentEnv } from "../../config/environment";
 import { createProviders } from "../../providers/providers";
-import { createPrivateZoneResources } from "./privatezoneresources";
-import { createVpnResources } from "./vpnresources";
+import { createPrivateZoneResources } from "./privatezone/orchestrator";
+import { createVpnResources } from "./vpn/orchestrator";
 
 /**
  * BackendStack

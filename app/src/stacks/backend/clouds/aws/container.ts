@@ -6,7 +6,9 @@ import * as fs from "fs";
 
 import { albConfigs } from "../../../../config/shared/aws/alb";
 import { awsEcsClusterSettings, awsEcsConfigs } from "../../../../config/backend/aws/ecs";
-import { apiContainerConfig, awsCicdConfigs, replicationMonitoringConfig } from "../../../../config/backend/crosscloud";
+import { apiContainerConfig } from "../../../../config/shared/apicontainer";
+import { awsCicdConfigs } from "../../../../config/backend/aws/cicd/cicdsettings";
+import { replicationMonitoringConfig } from "../../../../config/backend/replicationmonitoring";
 import { buildStage } from "../../../../loaders/buildstage";
 import {
   API_READINESS_PATH,
