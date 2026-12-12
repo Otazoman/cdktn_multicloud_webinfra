@@ -18,6 +18,7 @@ import { isCloudEnabled, isFeatureEnabled } from "../../../config/features";
 import { createAwsCertificate } from "../../../constructs/certificates/awsacm";
 import { createAwsStaticSite } from "../../../constructs/frontend/awsstaticsite";
 import { enabledBuiltSites } from "../enabledsites";
+import { API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
 import { Providers } from "../../../providers/providers";
 import { defaultResourceName, idPart, resourceName } from "../../../utils/naming";
 
@@ -107,6 +108,8 @@ export function createAwsStaticSites(
   // Declared whenever AWS is built (same as src/stacks/backend/clouds/aws/index.ts), so that
   // the certificates' provider exists for the destroy as well
   const usEast1 = providers.awsUsEast1();
+  // The API route of each site (src/config/frontend/sites.ts api)
+  const apiRoutes = apiRoutesOf("aws");
 
   for (const site of built) {
     const id = idOf(site);
@@ -193,6 +196,7 @@ export function createAwsStaticSites(
       priceClass: cloudfront?.priceClass,
       defaultRootObject: cloudfront?.defaultRootObject,
       spaFallback: cloudfront?.spaFallback,
+      api: apiRoutes[site.name] && { ...apiRoutes[site.name], paths: API_ROUTE_PATHS },
       tags: site.tags,
     });
 

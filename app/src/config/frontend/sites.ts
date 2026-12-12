@@ -19,6 +19,8 @@ import { byEnv } from "../environment";
 export const FRONTEND_DEFAULT_WEIGHT = 1;
 /** Health check of a cloud's name: request path */
 export const FRONTEND_DEFAULT_HEALTH_PATH = "/";
+/** Health check path of a site with the API route: the API's readiness through the entry */
+export const FRONTEND_API_HEALTH_PATH = "/api/readyz";
 /** Health check: seconds between requests */
 export const FRONTEND_DEFAULT_REQUEST_INTERVAL = 30;
 /** Health check: consecutive failures before the cloud is taken out */
@@ -36,6 +38,19 @@ export interface FrontendZoneSettings {
   createZone: boolean;
   /** Add the NS records of that zone to the parent zone (parent-dns.json) */
   delegateFromParent: boolean;
+}
+
+/**
+ * The API route of a site (API-23, app/docs/ai/feat05_frontend_design.md §16):
+ * each cloud's entry (CloudFront, global load balancer, Application Gateway)
+ * forwards /api and /api/* to the API of the same cloud, without rewriting
+ * the path, and adds the X-Origin-Verify header with ORIGIN_VERIFY_TOKEN
+ * (.env.<env>; unset: no header, and the API does not check either).
+ */
+export interface FrontendApiRouteSettings {
+  enabled: boolean;
+  /** API host name per cloud (default: api.<PUBLIC_DOMAIN of the cloud>) */
+  hostNames?: { aws?: string; google?: string; azure?: string };
 }
 
 export interface FrontendSiteSettings {
@@ -58,7 +73,13 @@ export interface FrontendSiteSettings {
     google?: FrontendCloudSite;
     azure?: FrontendCloudSite;
   };
-  /** Route 53 health check of each cloud's name (defaults above) */
+  /** /api/* to the API of each cloud (default: off) */
+  api?: FrontendApiRouteSettings;
+  /**
+   * Route 53 health check of each cloud's name (defaults above; the path is
+   * FRONTEND_API_HEALTH_PATH with the API route, so that a cloud whose API
+   * is down leaves the weighted records too)
+   */
   healthCheck?: {
     path?: string;
     requestInterval?: number;
@@ -78,6 +99,8 @@ export const frontendSiteConfigs: FrontendSiteSettings[] = [
       dev: "feweb.tohonokai.com",
     }),
     zone: { createZone: true, delegateFromParent: true },
+    // /api/* to each cloud's API (api.<PUBLIC_DOMAIN>), health check /api/readyz
+    api: { enabled: true },
     clouds: {
       aws: { staticSite: "feweb" },
       google: { staticSite: "feweb" },

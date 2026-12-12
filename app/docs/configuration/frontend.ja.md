@@ -18,14 +18,42 @@
 | `clouds.azure.staticSite` | サイトを配信する Azure の静的サイト（`src/config/frontend/azure/staticsites.ts`） | 作成対象の Azure 静的サイトの名前 | — | AWS の `clouds.aws.staticSite` と同じ決まり |
 | `clouds.aws.weight` | 公開の名前での AWS の重み | 0〜255 の整数 | `1`（`FRONTEND_DEFAULT_WEIGHT`） | `publicName` と一緒に使う（クラウドごと） |
 | `clouds.google.weight`、`clouds.azure.weight` | Google、Azure も同じ | 0〜255 の整数 | `1` | 同上 |
-| `healthCheck.path` | ヘルスチェックのパス | 文字列 | `/`（`FRONTEND_DEFAULT_HEALTH_PATH`） | `publicName` と一緒に使う（各クラウド自身のホスト名を HTTPS で確認） |
+| `healthCheck.path` | ヘルスチェックのパス | 文字列 | `/`（`FRONTEND_DEFAULT_HEALTH_PATH`）。`api.enabled` のとき `/api/readyz`（`FRONTEND_API_HEALTH_PATH`） | `publicName` と一緒に使う（各クラウド自身のホスト名を HTTPS で確認）。[API ルート](#api-ルートapi) を参照 |
 | `healthCheck.requestInterval` | ヘルスチェックの間隔（秒） | 数値 | `30`（`FRONTEND_DEFAULT_REQUEST_INTERVAL`） | `publicName` と一緒に使う |
 | `healthCheck.failureThreshold` | 外すまでの失敗回数 | 数値 | `3`（`FRONTEND_DEFAULT_FAILURE_THRESHOLD`） | `publicName` と一緒に使う |
 | `publicName` | サイトを有効な全クラウドで提供する 1 つの名前（環境ごと、`byEnv`） | DNS 名 | なし（公開の名前なし） | 各クラウドに証明書が要る（`certificateConfig.enabled: true`）。Google・Azure は専用の入り口のみ。AWS はどの静的サイトでも可 | 有効なクラウドが 1 つもこの公開の名前を配信しなければ、警告を出して飛ばします（ゾーン、レコード、ヘルスチェックを作らない）。
 | `zone.createZone` | `publicName` の Route 53 公開ゾーンを作る（AWS の子アカウント） | `true` | なし | `true` が必要（既存のゾーンは未対応） |
 | `zone.delegateFromParent` | そのゾーンの NS レコードを親ゾーンに追加する | 真偽値 | なし | `state/<env>/parent-dns.json` が要る（[../getting-started.ja.md](../getting-started.ja.md)）。ない場合は NS を手で登録する（警告が出る） |
+| `api` | API ルート：サイトの `/api` と `/api/*` を各クラウドの API に転送する | `{ enabled: 真偽値, hostNames?: { aws?, google?, azure? } }` | なし（API ルートなし） | 下の「API ルート（`api`）」を参照 |
 
 `src/config/commonsettings.ts` で `enabled: false` のクラウドは、公開の名前の重み付けレコードに入りません。
+
+### API ルート（`api`）
+
+例（`src/config/frontend/sites.ts`、`feweb` サイト）：
+
+```ts
+api: { enabled: true },
+```
+
+サイトの各クラウドの部分は、`/api` と `/api/*` を同じクラウドの API に転送します。パスは書き換えません。API はすべてのパスを `/api` の下でも返すためです。ブラウザはサイト自身の名前で `/api/graphql` を呼ぶので、CORS は要りません。
+
+クラウドの既定の API ホスト名は `api.<PUBLIC_DOMAIN>`（`src/config/shared/<クラウド>/common.ts`）です。別の名前にするには `hostNames.aws`、`hostNames.google`、`hostNames.azure` を設定します。
+
+クラウドごとに作るもの：
+
+- **AWS**：CloudFront のディストリビューションに、カスタムのオリジン（API のホスト名、HTTPS のみ）と、`/api` と `/api/*` のキャッシュの動作を作ります。キャッシュしません（マネージドポリシー `CachingDisabled`）。すべてのメソッドを許可し、ビューアーのヘッダー、Cookie、クエリ文字列を転送します（`Host` を除く。マネージドのオリジンリクエストポリシー `AllViewerExceptHostHeader`）。
+- **Google Cloud**：グローバルのロードバランサーに、グローバルのインターネット NEG（API のホスト名、ポート 443）とバックエンドサービス（HTTPS）を作ります。そのカスタムのリクエストヘッダーで `Host` を API のホスト名に置き換えます。URL マップは `/api` と `/api/*` をこのバックエンドに送ります。専用のロードバランサーでは、すべてのホストにパスのマッチャーを付けます。グローバルのインターネット NEG には、ロードバランサーのヘルスチェックを付けません。
+- **Azure**：Application Gateway に、API のホスト名を指すバックエンドプール（HTTPS 443、プローブ `/healthz`）を作ります。サイトを配信するリスナーに URL パスマップを付け、パスのルール `/api` と `/api/*` を入れます。ヘッダーを足す書き換えルールセットも作ります。
+
+**ヘッダー**：`.env.<env>` に `ORIGIN_VERIFY_TOKEN` を設定すると、転送する要求に `X-Origin-Verify: <値>` が付きます。同じ値を持つ API は、このヘッダーがない要求を拒否します。変数を設定しないとヘッダーは付かず、API も確認しません。詳しくは [../operations.ja.md](../operations.ja.md) の「オリジン検証トークン」を参照してください。
+
+**ヘルスチェック**：`api` を持つサイトは、既定で `/api/readyz` を確認します。API が止まったクラウドは、公開の名前の重み付けレコードからも外れます。ほかのサイトは `/` を確認します。`healthCheck.path` を書くと、どちらの既定値も上書きされます。
+
+**制限**：
+
+- AWS：`cloudfront.spaFallback: true` は API ルートと一緒に使えません。CloudFront のエラー応答が API の 403 と 404 の応答を置き換えてしまうため、synth はエラーで止まります。
+- Azure（Basic SKU）：ゲートウェイのバックエンドプールは最大 5 個です。API ルートを持つサイトは 2 個使うので、上限を超えると synth はエラーで止まります。Basic SKU がパスのルールとヘッダーの書き換えを受け付けるかは、まだ確認していません。実際のデプロイで確認してください。
 
 ### 公開の名前（`publicName`）
 

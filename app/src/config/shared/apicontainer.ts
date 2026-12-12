@@ -85,6 +85,8 @@ export const apiContainerConfig = {
     token: process.env.ORIGIN_VERIFY_TOKEN?.trim() || undefined,
     secretKey: "origin-verify-token",
     variable: "ORIGIN_VERIFY_TOKEN",
+    /** Header the frontend entries add (src/config/frontend/sites.ts api) */
+    header: "X-Origin-Verify",
   },
   /**
    * Azure: reference the Key Vault secret from the Container App. A Container

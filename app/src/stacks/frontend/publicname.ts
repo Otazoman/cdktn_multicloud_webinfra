@@ -17,6 +17,7 @@ import { awsStaticSiteConfigs } from "../../config/frontend/aws/staticsites";
 import { googleStaticSiteConfigs } from "../../config/frontend/google/staticsites";
 import { azureStaticSiteConfigs } from "../../config/frontend/azure/staticsites";
 import {
+  FRONTEND_API_HEALTH_PATH,
   FRONTEND_DEFAULT_FAILURE_THRESHOLD,
   FRONTEND_DEFAULT_HEALTH_PATH,
   FRONTEND_DEFAULT_REQUEST_INTERVAL,
@@ -138,7 +139,9 @@ export function frontendPublicNameSpecs(): FrontendPublicNameSpec[] {
       site,
       name,
       clouds,
-      healthPath: site.healthCheck?.path ?? FRONTEND_DEFAULT_HEALTH_PATH,
+      healthPath:
+        site.healthCheck?.path ??
+        (site.api?.enabled ? FRONTEND_API_HEALTH_PATH : FRONTEND_DEFAULT_HEALTH_PATH),
       requestInterval: site.healthCheck?.requestInterval ?? FRONTEND_DEFAULT_REQUEST_INTERVAL,
       failureThreshold: site.healthCheck?.failureThreshold ?? FRONTEND_DEFAULT_FAILURE_THRESHOLD,
       createZone: site.zone.createZone,
