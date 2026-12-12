@@ -2,7 +2,7 @@ import { CloudRunV2Service } from "@cdktn/provider-google/lib/cloud-run-v2-servi
 import { CloudRunV2ServiceIamMember } from "@cdktn/provider-google/lib/cloud-run-v2-service-iam-member";
 import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
 import { Construct } from "constructs";
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 
 /**
  * Cloud Run Container Configuration

@@ -3,15 +3,15 @@ import { Construct } from "constructs";
 import * as path from "path";
 import { currentEnv } from "../../config/environment";
 import { createProviders } from "../../providers/providers";
-import { createPublicDnsDelegation } from "../../shared/publicDnsDelegation";
-import { createPublicZoneResources } from "./publicZoneResources";
+import { createPublicDnsDelegation } from "../../shared/publicdnsdelegation";
+import { createPublicZoneResources } from "./publiczoneresources";
 
 /**
  * BaseStack
  *
  * Public DNS zones (features.dns, src/config/publiczones.ts) and their NS
  * delegation from the parent zone (src/config/base/parentdns.ts). Deployed before
- * MultiCloudBackendStack, which looks the zones up by name.
+ * BackendStack, which looks the zones up by name.
  */
 export class BaseStack extends TerraformStack {
   constructor(scope: Construct, id: string) {

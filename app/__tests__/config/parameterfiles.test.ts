@@ -18,9 +18,9 @@ const PARAMETER_FILE_KEYS = [
 ];
 
 const EXPECTED_FILES = [
-  "src/config/backend/aws/aurorards/aurora-postgres-cluster-parameters.ts",
-  "src/config/backend/azure/azuredatabase/postgres-parameters.ts",
-  "src/config/backend/google/cloudsql/postgres-parameters.ts",
+  "src/config/backend/aws/aurorards/aurorapostgresclusterparameters.ts",
+  "src/config/backend/azure/azuredatabase/postgresparameters.ts",
+  "src/config/backend/google/cloudsql/postgresparameters.ts",
 ];
 
 function referencedParameterFiles(value: unknown, found: string[] = []): string[] {

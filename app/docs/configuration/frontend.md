@@ -2,7 +2,7 @@
 
 [日本語](frontend.ja.md)
 
-Directory: `src/config/frontend/`. The frontend sites are created by the `frontend` stack (`src/stacks/frontend/FrontendStack.ts`), which depends only on `base`. Conventions (`build`, `key`, `names`, references by name) are in [README.md](README.md). AWS, Google and Azure static sites are implemented.
+Directory: `src/config/frontend/`. The frontend sites are created by the `frontend` stack (`src/stacks/frontend/frontendstack.ts`), which depends only on `base`. Conventions (`build`, `key`, `names`, references by name) are in [README.md](README.md). AWS, Google and Azure static sites are implemented.
 
 ## Sites (`sites.ts`)
 

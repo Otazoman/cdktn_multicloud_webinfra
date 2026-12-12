@@ -7,9 +7,9 @@
 import { clouds } from "../../src/config/commonsettings";
 import { AwsStaticSiteSettings, awsStaticSiteConfigs } from "../../src/config/frontend/aws/staticsites";
 import { FrontendSiteSettings, frontendSiteConfigs } from "../../src/config/frontend/sites";
-import { enabledBuiltSites } from "../../src/stacks/frontend/enabledSites";
-import { frontendPublicNameSpecs } from "../../src/stacks/frontend/publicName";
-import { synthCase } from "../../scripts/dev/synthMatrix";
+import { enabledBuiltSites } from "../../src/stacks/frontend/enabledsites";
+import { frontendPublicNameSpecs } from "../../src/stacks/frontend/publicname";
+import { synthCase } from "../../scripts/dev/synthmatrix";
 
 const savedSites = [...awsStaticSiteConfigs];
 const savedFrontends = [...frontendSiteConfigs];

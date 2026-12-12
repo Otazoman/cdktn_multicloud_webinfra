@@ -28,6 +28,6 @@ export const azureVmsConfigparams = [
       Name: "MyAzureVM1",
       Owner: "Team-A",
     },
-    vmInitScriptPath: "./scripts/vm_init.sh",
+    vmInitScriptPath: "./scripts/vm-init.sh",
   },
 ];

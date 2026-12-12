@@ -19,8 +19,8 @@ import {
   createFrontendAwsCertAlarms,
   createFrontendGoogleSslMonitoring,
 } from "../../src/stacks/frontend/monitoring";
-import { frontendPublicNameSpecs } from "../../src/stacks/frontend/publicName";
-import { synthCase } from "../../scripts/dev/synthMatrix";
+import { frontendPublicNameSpecs } from "../../src/stacks/frontend/publicname";
+import { synthCase } from "../../scripts/dev/synthmatrix";
 
 const savedSites = [...awsStaticSiteConfigs];
 const savedFrontends = [...frontendSiteConfigs];
@@ -43,7 +43,7 @@ afterEach(() => {
   azureStaticSiteConfigs.splice(0, azureStaticSiteConfigs.length, ...savedAzureSites);
 });
 
-/** AWS on, with the public zones (features.dns), as in frontend-aws.test.ts */
+/** AWS on, with the public zones (features.dns), as in frontendaws.test.ts */
 const awsOn = {
   clouds: {
     ...clouds,

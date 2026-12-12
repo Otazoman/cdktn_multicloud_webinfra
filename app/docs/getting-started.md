@@ -342,7 +342,7 @@ public zones are created, delegate them from the parent zone.
 
 When the parent zone is in Route 53 (usually of another AWS account), cdktn
 writes the NS records of every public zone into it during the deploy
-(`src/shared/publicDnsDelegation.ts`), so no manual registration is needed,
+(`src/shared/publicdnsdelegation.ts`), so no manual registration is needed,
 also after a destroy and a new deploy (the name servers may change). cdktn
 assumes an IAM role of the parent account with its own AWS credentials. Set
 it up once:
@@ -891,7 +891,7 @@ Global switches are in `src/config/commonsettings.ts`:
 | `clouds.<cloud>.features` | Per-cloud features: `vms`, `dbs` (managed databases), `storage` (file storage), `containers` (managed containers and their load balancers), `cicd`, `dns` (public DNS zones and records), `alerting` (notification targets and alarms), `logArchive` (archive container logs to object storage) |
 
 BGP inside addresses (APIPA) of each VPN pair, used with `haBgp`, are set in
-`src/config/backend/vpn/addressPlan.ts`; `npx jest __tests__/backend/addressPlan.test.ts` checks
+`src/config/backend/vpn/addressplan.ts`; `npx jest __tests__/backend/addressplan.test.ts` checks
 them. ASNs are set per cloud in `src/config/backend/<cloud>/vpn.ts`.
 
 Features do not depend on VPN connections: a feature is created whenever its

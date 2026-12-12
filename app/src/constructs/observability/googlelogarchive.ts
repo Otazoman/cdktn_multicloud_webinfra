@@ -3,7 +3,7 @@ import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
 import { StorageBucket } from "@cdktn/provider-google/lib/storage-bucket";
 import { StorageBucketIamMember } from "@cdktn/provider-google/lib/storage-bucket-iam-member";
 import { Construct } from "constructs";
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 
 export interface GoogleLogArchiveParams {
   project: string;

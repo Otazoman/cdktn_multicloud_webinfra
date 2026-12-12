@@ -6,7 +6,7 @@
  * zones. The settings are mocked so that the test does not depend on (or
  * write) the real state directory.
  */
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 
 const mockSettings = {
   current: undefined as

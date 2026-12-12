@@ -98,7 +98,7 @@ export interface AzureResourcesOutput {
   lbs?: AzureAppGwResourcesWithDns[];
   /**
    * Azure Monitor construct created up-front, exposed so that cross-cloud
-   * orchestrators (e.g. vpnResources.ts) can look up the already-created
+   * orchestrators (e.g. vpnresources.ts) can look up the already-created
    * Log Analytics Workspace ID by name instead of creating their own.
    */
   monitorResources?: {

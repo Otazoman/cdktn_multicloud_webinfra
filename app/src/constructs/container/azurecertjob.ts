@@ -8,7 +8,7 @@ import { Construct } from "constructs";
 import * as fs from "fs";
 
 import { idPart } from "../../utils/naming";
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 import { createAzureRoleAssignments } from "../iam/azureidentity";
 
 export interface AzureCertRenewalJobConfig {

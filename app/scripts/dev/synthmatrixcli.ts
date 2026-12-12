@@ -2,8 +2,8 @@
  * Before/after comparison of the synthesized stack for refactoring.
  *
  * Usage (from app/):
- *   npx ts-node scripts/dev/synth-matrix.ts synth <out.json>
- *   npx ts-node scripts/dev/synth-matrix.ts compare <before.json> <after.json> [--ignore-depends-on]
+ *   npx ts-node scripts/dev/synthmatrixcli.ts synth <out.json>
+ *   npx ts-node scripts/dev/synthmatrixcli.ts compare <before.json> <after.json> [--ignore-depends-on]
  *
  * Typical flow: run `synth` before a change, make the change, run `synth`
  * again, then `compare`. A pure refactoring must report "IDENTICAL".
@@ -19,7 +19,7 @@ import {
   canonicalize,
   findDependencyCycle,
   synthCase,
-} from "./synthMatrix";
+} from "./synthmatrix";
 
 function synth(outFile: string): void {
   const result: Record<string, any> = {};

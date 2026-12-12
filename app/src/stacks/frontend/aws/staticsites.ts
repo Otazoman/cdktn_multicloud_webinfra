@@ -1,6 +1,6 @@
 /**
  * AWS static sites (FEAT-05, feature: src/config/frontend/aws/staticsites.ts).
- * Called from src/stacks/frontend/FrontendStack.ts. Each built site gets a private S3
+ * Called from src/stacks/frontend/frontendstack.ts. Each built site gets a private S3
  * bucket behind a CloudFront distribution (src/constructs/frontend/awsstaticsite.ts),
  * an ACM certificate in us-east-1 (optional) and the alias records of its
  * host name in the AWS public zone that contains it.
@@ -17,7 +17,7 @@ import { frontendSiteConfigs } from "../../../config/frontend/sites";
 import { isCloudEnabled, isFeatureEnabled } from "../../../config/features";
 import { createAwsCertificate } from "../../../constructs/certificates/awsacm";
 import { createAwsStaticSite } from "../../../constructs/frontend/awsstaticsite";
-import { enabledBuiltSites } from "../enabledSites";
+import { enabledBuiltSites } from "../enabledsites";
 import { Providers } from "../../../providers/providers";
 import { defaultResourceName, idPart, resourceName } from "../../../utils/naming";
 

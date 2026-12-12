@@ -18,14 +18,14 @@ import {
   frontendCloudEndpoints,
   frontendPublicNameSpecs,
   publicNamesByCloud,
-} from "./publicName";
+} from "./publicname";
 
 /**
  * FrontendStack
  *
  * Frontend sites (src/config/frontend/): the static sites of each cloud. Deployed
  * after BaseStack (the public zones are looked up by name); it does not
- * depend on MultiCloudBackendStack (app.ts).
+ * depend on BackendStack (app.ts).
  */
 export class FrontendStack extends TerraformStack {
   constructor(scope: Construct, id: string) {

@@ -12,7 +12,7 @@
 | `LOCATION` | リージョン | リージョンコード | `asia-northeast1` | |
 | `PUBLIC_DOMAIN` | 公開 DNS のドメイン。LB のホスト名（`api.<ドメイン>`）、マネージド証明書のドメイン、公開ゾーンはここから作られる | ドメインの文字列、`byEnv` | すべての環境で `googletest.tohonokai.com` | `features.dns` または HTTPS のパターンを使うときだけ使われる |
 
-## VPC（`vpc/vpc.ts`、`vpc/subnets.ts`、`vpc/firewallRules.ts`）
+## VPC（`vpc/vpc.ts`、`vpc/subnets.ts`、`vpc/firewallrules.ts`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -38,7 +38,7 @@
 | `bootDiskImage`、`bootDiskSize`、`bootDiskType`、`bootDiskDeviceName` | ブートディスク | イメージのパス、GiB、`pd-standard` など、文字列 | **必須** | |
 | `subnetworkName` | サブネット | サブネットの `name` | **必須** | |
 | `serviceAccountScopes` | 既定のサービスアカウントの OAuth スコープ | URL | **必須** | |
-| `startupScriptPath` | 起動スクリプト | パス | — | `./scripts/vm_init.sh` |
+| `startupScriptPath` | 起動スクリプト | パス | — | `./scripts/vm-init.sh` |
 
 ## プライベート サービス アクセス（`psa.ts`、`googlePsaConfig`）
 
@@ -77,7 +77,7 @@
 | `insightsEnabled`、`queryStringLength`、`recordApplicationTags`、`recordClientAddress` | Query Insights | `boolean`、数値、`boolean`、`boolean` | **必須** | |
 | `deletionProtection` | 削除保護 | `boolean` | **必須** | `true` では destroy できない |
 | `labels` | ラベル | マップ | **必須** | |
-| `databaseFlagsFile` | DB のフラグのファイル | パス | — | `postgres-parameters.ts` は `postgresDatabaseFlags[]` `{ name, value }` を export する。アクティブ / アクティブのために `cloudsql.logical_decoding=on` を設定している |
+| `databaseFlagsFile` | DB のフラグのファイル | パス | — | `postgresparameters.ts` は `postgresDatabaseFlags[]` `{ name, value }` を export する。アクティブ / アクティブのために `cloudsql.logical_decoding=on` を設定している |
 
 ## Filestore（`filestore.ts`、`filestoreConfigs`、機能 `storage`）
 

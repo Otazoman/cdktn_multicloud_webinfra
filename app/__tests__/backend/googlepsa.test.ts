@@ -3,7 +3,7 @@
  * the API refuses to delete the connection (deletion_policy REMOVE_PEERING).
  */
 import { googlePsaConfig } from "../../src/config/backend/google/psa";
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});

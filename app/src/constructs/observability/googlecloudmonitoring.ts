@@ -3,7 +3,7 @@ import { MonitoringAlertPolicy } from "@cdktn/provider-google/lib/monitoring-ale
 import { MonitoringNotificationChannel } from "@cdktn/provider-google/lib/monitoring-notification-channel";
 import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
 import { Construct } from "constructs";
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 
 /**
  * Configuration for a Google Cloud Logging Log-based Metric.

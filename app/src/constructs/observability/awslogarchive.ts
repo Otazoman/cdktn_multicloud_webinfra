@@ -14,7 +14,7 @@ import { S3BucketPublicAccessBlock } from "@cdktn/provider-aws/lib/s3-bucket-pub
 import { SchedulerSchedule } from "@cdktn/provider-aws/lib/scheduler-schedule";
 import { AssetType, TerraformAsset } from "cdktn";
 import { Construct } from "constructs";
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 
 const EXPORT_LAMBDA_DIR = path.resolve(
   __dirname,

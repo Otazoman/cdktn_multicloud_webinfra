@@ -2,7 +2,7 @@ import { ec2Configs } from "../../../../config/backend/aws/ec2";
 import { isFeatureEnabled } from "../../../../config/features";
 import { createAwsEc2Instances } from "../../../../constructs/vmresources/awsec2";
 
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { AwsBuildContext } from "./context";
 
 /** 5. EC2 (feature: vms) */

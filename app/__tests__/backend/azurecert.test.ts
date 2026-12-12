@@ -4,7 +4,7 @@
  * the deploy), and the gateway references it with its own identity.
  */
 import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateway";
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 
 const mockParentDns = {
   current: undefined as

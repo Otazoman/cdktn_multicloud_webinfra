@@ -4,7 +4,7 @@ import { googlePsaConfig } from "../../../../config/backend/google/psa";
 import { createGoogleFilestoreInstances } from "../../../../constructs/storage/googlefilestore";
 import { GooglePrivateServiceAccess } from "../../../../constructs/vpcnetwork/googlepsa";
 import { GoogleResourcesOutput } from "./types";
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { GoogleBuildContext } from "./context";
 
 /** 3. Filestore, Private Service Access shared with Cloud SQL (feature: storage) */

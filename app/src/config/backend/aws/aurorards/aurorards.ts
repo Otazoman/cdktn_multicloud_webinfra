@@ -41,7 +41,7 @@ export const auroraConfigs = [
     vpcSecurityGroupNames: ["myaws-db-sg"],
     dbClusterParameterGroupFamily: "aurora-postgresql18",
     dbClusterParameterGroupParametersFile:
-      "src/config/backend/aws/aurorards/aurora-postgres-cluster-parameters.ts", // Path to cluster parameter file
+      "src/config/backend/aws/aurorards/aurorapostgresclusterparameters.ts", // Path to cluster parameter file
     skipFinalSnapshot: true,
     instanceClass: "db.t4g.medium",
     // 1: a single instance. 2 or more: a writer and readers (failover targets)

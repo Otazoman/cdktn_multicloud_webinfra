@@ -12,6 +12,6 @@ export const ec2Configs = [
     subnetKey: "my-aws-vpc-private-subnet1a",
     securityGroupIds: ["myaws-ec2-sg"],
     diskSize: 8,
-    userDataScriptPath: "./scripts/vm_init.sh",
+    userDataScriptPath: "./scripts/vm-init.sh",
   },
 ];

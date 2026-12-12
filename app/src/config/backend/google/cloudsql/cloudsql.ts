@@ -52,7 +52,7 @@ export const cloudSqlConfig = {
         owner: "team-a",
         environment: "dev",
       },
-      databaseFlagsFile: "src/config/backend/google/cloudsql/postgres-parameters.ts",
+      databaseFlagsFile: "src/config/backend/google/cloudsql/postgresparameters.ts",
     },
   ],
 };

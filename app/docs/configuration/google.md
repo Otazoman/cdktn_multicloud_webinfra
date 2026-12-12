@@ -12,7 +12,7 @@ Directory: `src/config/backend/google/`. `common.ts` and `cloudloadbalancing.ts`
 | `LOCATION` | Region | region code | `asia-northeast1` | |
 | `PUBLIC_DOMAIN` | Public DNS domain. LB host names (`api.<domain>`), managed certificate domains and the public zone are built from it | domain string, `byEnv` | `googletest.tohonokai.com` for all environments | Used only with `features.dns` or HTTPS patterns |
 
-## VPC (`vpc/vpc.ts`, `vpc/subnets.ts`, `vpc/firewallRules.ts`)
+## VPC (`vpc/vpc.ts`, `vpc/subnets.ts`, `vpc/firewallrules.ts`)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -38,7 +38,7 @@ Directory: `src/config/backend/google/`. `common.ts` and `cloudloadbalancing.ts`
 | `bootDiskImage`, `bootDiskSize`, `bootDiskType`, `bootDiskDeviceName` | Boot disk | image path; GiB; `pd-standard` etc.; string | **Required** | |
 | `subnetworkName` | Subnet | subnet `name` | **Required** | |
 | `serviceAccountScopes` | OAuth scopes of the default service account | URLs | **Required** | |
-| `startupScriptPath` | Startup script | path | — | `./scripts/vm_init.sh` |
+| `startupScriptPath` | Startup script | path | — | `./scripts/vm-init.sh` |
 
 ## Private Service Access (`psa.ts`, `googlePsaConfig`)
 
@@ -77,7 +77,7 @@ One peering connection with several non-overlapping reserved ranges.
 | `insightsEnabled`, `queryStringLength`, `recordApplicationTags`, `recordClientAddress` | Query Insights | `boolean`; number; `boolean`; `boolean` | **Required** | |
 | `deletionProtection` | Deletion protection | `boolean` | **Required** | `true` blocks destroy |
 | `labels` | Labels | map | **Required** | |
-| `databaseFlagsFile` | File with database flags | path | — | `postgres-parameters.ts` exports `postgresDatabaseFlags[]` `{ name, value }`. `cloudsql.logical_decoding=on` is set for active/active |
+| `databaseFlagsFile` | File with database flags | path | — | `postgresparameters.ts` exports `postgresDatabaseFlags[]` `{ name, value }`. `cloudsql.logical_decoding=on` is set for active/active |
 
 ## Filestore (`filestore.ts`, `filestoreConfigs`, feature `storage`)
 

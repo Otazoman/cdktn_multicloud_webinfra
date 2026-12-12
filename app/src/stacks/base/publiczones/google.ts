@@ -6,11 +6,11 @@ import { Construct } from "constructs";
 import { isFeatureEnabled } from "../../../config/features";
 import { PROJECT_NAME } from "../../../config/shared/google/common";
 import { publicZoneDomains } from "../../../shared/hostnames";
-import { googlePublicZoneName } from "../../../shared/publicZoneNames";
+import { googlePublicZoneName } from "../../../shared/publiczonenames";
 
 /**
  * Public DNS zones (feature: dns). Called from the base stack only
- * (src/stacks/base/BaseStack.ts); the zones are listed in src/config/publiczones.ts.
+ * (src/stacks/base/basestack.ts); the zones are listed in src/config/publiczones.ts.
  */
 export function createGooglePublicZones(
   scope: Construct,

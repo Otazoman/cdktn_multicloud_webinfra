@@ -330,7 +330,7 @@ cdktn に渡した値（`CHANGE_ME` と、`.env.<環境名>` の DB の管理者
 ### 前提
 
 - 値を入れるクラウドに、作業用の VM があること。`src/config/commonsettings.ts` の `clouds.<cloud>.features.vms` を有効にして deploy します。Azure の Key Vault にはプライベートエンドポイントからしか接続できないため、Azure の値は Azure の VM（VNet の中）からしか入れられません。作業が終わったら、`vms` を無効に戻してもかまいません。
-- 作業用の VM に、AWS CLI v2、Google Cloud CLI、Azure CLI が入っていること（VM の作成時に `scripts/vm_init.sh` がインストールします）。`aws --version`、`gcloud --version`、`az version` で確認します。
+- 作業用の VM に、AWS CLI v2、Google Cloud CLI、Azure CLI が入っていること（VM の作成時に `scripts/vm-init.sh` がインストールします）。`aws --version`、`gcloud --version`、`az version` で確認します。
 - 自分のアカウントに、次の権限があること。
   - AWS: シークレットに対する `secretsmanager:PutSecretValue` と `secretsmanager:GetSecretValue`。
   - Google Cloud: `roles/secretmanager.secretVersionAdder` と `roles/secretmanager.secretAccessor`（Secret Manager API を有効にしておくこと。getting-started.ja.md を参照）。
@@ -390,7 +390,7 @@ API のパスワードをそのクラウドのシークレットストアから�
 
 ### クラウドの CLI の更新
 
-`gcloud` と `az` は `sudo apt update && sudo apt upgrade` で更新します。AWS CLI は、インストーラをもう一度実行して更新します（Google Cloud の VM は `scripts/vm_init.sh` が起動スクリプトなので、起動のたびに更新されます）。
+`gcloud` と `az` は `sudo apt update && sudo apt upgrade` で更新します。AWS CLI は、インストーラをもう一度実行して更新します（Google Cloud の VM は `scripts/vm-init.sh` が起動スクリプトなので、起動のたびに更新されます）。
 
 ```bash
 cd "$(mktemp -d)"

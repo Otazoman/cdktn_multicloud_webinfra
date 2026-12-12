@@ -12,7 +12,7 @@
 //                  because src/providers/providers.ts reads it)
 //   Replication    src/config/backend/replicationmonitoring.ts
 //   API container  src/config/shared/apicontainer.ts
-//   VPN            src/config/backend/vpn/addressPlan.ts
+//   VPN            src/config/backend/vpn/addressplan.ts
 //
 // Consumers in src/stacks/backend/ import these settings from here.
 // ---------------------------------------------------------------------------
@@ -23,4 +23,4 @@ export { googleCicdConfigs } from "./google/cicdsettings";
 export { azureDevOpsConfig } from "../shared/azure/cicd";
 export { replicationMonitoringConfig } from "./replicationmonitoring";
 export { apiContainerConfig } from "../shared/apicontainer";
-export { vpnAddressPlan } from "./vpn/addressPlan";
+export { vpnAddressPlan } from "./vpn/addressplan";

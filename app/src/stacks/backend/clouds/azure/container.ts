@@ -35,7 +35,7 @@ import {
 import { AzureAppGwResourcesWithDns } from "./types";
 import { LoadBalancerDnsInfo } from "../common";
 import { NAME_RULES, resourceName, idPart } from "../../../../utils/naming";
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { addApiHealthUrl } from "../healthurls";
 import { assertUniqueLoadBalancerHostNames } from "../../../../shared/hostnames";
 import { AzureBuildContext } from "./context";

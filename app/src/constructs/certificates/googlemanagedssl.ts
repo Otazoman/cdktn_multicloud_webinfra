@@ -11,7 +11,7 @@ import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
 import { Construct } from "constructs";
 import * as fs from "fs";
 
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 import { idPart } from "../../utils/naming";
 
 /**

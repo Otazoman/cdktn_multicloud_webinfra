@@ -84,7 +84,7 @@ export interface AwsResourcesOutput {
   lbs?: AwsAlbResourcesWithDns[];
   /**
    * CloudWatch Logs construct created up-front, exposed so that
-   * cross-cloud orchestrators (e.g. vpnResources.ts) can look up
+   * cross-cloud orchestrators (e.g. vpnresources.ts) can look up
    * already-created Log Group ARNs by name instead of creating their own.
    */
   cloudwatchResources?: {

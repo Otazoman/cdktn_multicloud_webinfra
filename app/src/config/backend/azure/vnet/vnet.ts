@@ -1,5 +1,5 @@
 import { LOCATION, RESOURCE_GROUP, VNET_NAME } from "../../../shared/azure/common";
-import { nsgConfigs } from "./nsgRules";
+import { nsgConfigs } from "./nsgrules";
 import { bastionSubnetcidr, subnets } from "./subnets";
 
 /* Virtual Network (VNet) configuration parameters */

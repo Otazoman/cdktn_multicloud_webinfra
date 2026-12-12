@@ -4,7 +4,7 @@ import { isFeatureEnabled } from "../../../../config/features";
 import { gcpLbConfigs } from "../../../../config/shared/google/cloudloadbalancing";
 import { PROJECT_NAME } from "../../../../config/shared/google/common";
 import { assertPublicZonesForLoadBalancers, publicZoneDomains } from "../../../../shared/hostnames";
-import { googlePublicZoneName } from "../../../../shared/publicZoneNames";
+import { googlePublicZoneName } from "../../../../shared/publiczonenames";
 import { GoogleBuildContext } from "./context";
 
 /**

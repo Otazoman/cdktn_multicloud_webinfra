@@ -31,7 +31,7 @@ import { createGoogleLbResources } from "../../../../constructs/loadbalancer/goo
 import { LoadBalancerDnsInfo } from "../common";
 import { GoogleLbResourcesWithDns } from "./types";
 import { googleCicdDeployTargets } from "./cicd";
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { addApiHealthUrl } from "../healthurls";
 import { assertUniqueLoadBalancerHostNames } from "../../../../shared/hostnames";
 import { GoogleBuildContext } from "./context";

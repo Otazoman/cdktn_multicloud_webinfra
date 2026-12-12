@@ -27,7 +27,7 @@ import { createAwsAlbResources } from "../../../../constructs/loadbalancer/awsal
 import { AwsAlbResourcesWithDns } from "./types";
 import { LoadBalancerDnsInfo } from "../common";
 
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { addApiHealthUrl } from "../healthurls";
 import { assertUniqueLoadBalancerHostNames } from "../../../../shared/hostnames";
 import { AwsBuildContext } from "./context";

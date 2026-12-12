@@ -376,7 +376,7 @@ export function createAwsVpcResources(
     privateRouteTable,
     // Backwards-compatible: array of SecurityGroup resources
     securityGroups,
-    // Mapping name -> SecurityGroup resource (used by privateZoneResources)
+    // Mapping name -> SecurityGroup resource (used by privatezoneresources)
     securityGroupsByName,
     // Mapping name -> security group id
     securityGroupMapping,

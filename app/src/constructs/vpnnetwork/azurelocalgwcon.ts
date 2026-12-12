@@ -3,7 +3,7 @@ import { AzurermProvider } from "@cdktn/provider-azurerm/lib/provider";
 import { VirtualNetworkGatewayConnection } from "@cdktn/provider-azurerm/lib/virtual-network-gateway-connection";
 import { Construct } from "constructs";
 import { resourceName } from "../../utils/naming";
-import { addTerraformDependency } from "../../utils/terraformDependency";
+import { addTerraformDependency } from "../../utils/terraformdependency";
 
 interface AzureGatewayResources {
   localGateways: LocalNetworkGateway[];

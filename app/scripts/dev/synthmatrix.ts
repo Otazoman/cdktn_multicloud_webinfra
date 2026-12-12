@@ -1,7 +1,7 @@
 /**
  * Synthesis matrix helpers shared by the regression test
- * (__tests__/regression/synth-matrix.test.ts) and the before/after comparison script
- * (scripts/dev/synth-matrix.ts).
+ * (__tests__/regression/synthmatrix.test.ts) and the before/after comparison script
+ * (scripts/dev/synthmatrixcli.ts).
  *
  * The full stack is synthesized for every combination of `vpnMode` and the
  * VPN connection flags, for several feature sets, by overriding the exports
@@ -81,9 +81,9 @@ export function buildMatrixCases(
 }
 
 /**
- * The stacks of the app: `base` (public DNS zones, src/stacks/base/BaseStack.ts),
- * `backend` (everything else, src/stacks/backend/MultiCloudBackendStack.ts) and
- * `frontend` (static sites, src/stacks/frontend/FrontendStack.ts).
+ * The stacks of the app: `base` (public DNS zones, src/stacks/base/basestack.ts),
+ * `backend` (everything else, src/stacks/backend/backendstack.ts) and
+ * `frontend` (static sites, src/stacks/frontend/frontendstack.ts).
  */
 export type StackName = "base" | "backend" | "frontend";
 
@@ -97,11 +97,11 @@ export function synthCase(
 ): any {
   process.env.DEPLOY_ENV = process.env.DEPLOY_ENV || "dev";
   const settings = require(path.join(APP_DIR, "src/config/commonsettings"));
-  const { BaseStack } = require(path.join(APP_DIR, "src/stacks/base/BaseStack"));
-  const { MultiCloudBackendStack } = require(
-    path.join(APP_DIR, "src/stacks/backend/MultiCloudBackendStack"),
+  const { BaseStack } = require(path.join(APP_DIR, "src/stacks/base/basestack"));
+  const { BackendStack } = require(
+    path.join(APP_DIR, "src/stacks/backend/backendstack"),
   );
-  const { FrontendStack } = require(path.join(APP_DIR, "src/stacks/frontend/FrontendStack"));
+  const { FrontendStack } = require(path.join(APP_DIR, "src/stacks/frontend/frontendstack"));
 
   const original = { ...settings };
   const { log, warn } = console;
@@ -116,7 +116,7 @@ export function synthCase(
         ? new BaseStack(app, "base")
         : stack === "frontend"
           ? new FrontendStack(app, "frontend")
-          : new MultiCloudBackendStack(app, "backend");
+          : new BackendStack(app, "backend");
     return JSON.parse(Testing.synth(target));
   } finally {
     console.log = log;

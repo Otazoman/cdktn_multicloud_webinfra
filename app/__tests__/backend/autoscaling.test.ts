@@ -5,7 +5,7 @@
 import { AwsEcsSettings, awsEcsConfigs } from "../../src/config/backend/aws/ecs";
 import { azureAcaConfigs } from "../../src/config/backend/azure/containerapps";
 import { gcpRunConfigs } from "../../src/config/backend/google/cloudrun";
-import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthMatrix";
+import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 
 const resourcesOf = (synth: any, type: string): any[] =>
   Object.values(synth.resource?.[type] ?? {});

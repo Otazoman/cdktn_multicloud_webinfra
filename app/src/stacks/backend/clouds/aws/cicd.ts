@@ -5,9 +5,9 @@ import { awsCicdConfigs, cicdTrigger } from "../../../../config/backend/crossclo
 import { isFeatureEnabled } from "../../../../config/features";
 
 import { createAwsCicdResources } from "../../../../constructs/cicd/awscicd";
-import { branchPattern } from "../../../../utils/branchPattern";
+import { branchPattern } from "../../../../utils/branchpattern";
 import { idPart } from "../../../../utils/naming";
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { AwsBuildContext } from "./context";
 
 /** 8. ECR + CodeBuild (feature: cicd) */

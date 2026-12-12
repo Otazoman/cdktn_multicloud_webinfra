@@ -10,7 +10,7 @@ import { createAzureDevOpsAcrResources } from "../../../../constructs/cicd/azure
 import { createAzureDevOpsPipeline } from "../../../../constructs/cicd/azuredevopspipeline";
 import { createAzureDevOpsPool } from "../../../../constructs/cicd/azuredevopspool";
 import { createAzureRoleAssignments } from "../../../../constructs/iam/azureidentity";
-import { addTerraformDependency } from "../../../../utils/terraformDependency";
+import { addTerraformDependency } from "../../../../utils/terraformdependency";
 import { AzureBuildContext } from "./context";
 
 /** 5.5. Container Registry (feature: cicd). Runs before containers, which pull from these registries */

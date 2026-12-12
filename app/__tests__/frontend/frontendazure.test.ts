@@ -19,7 +19,7 @@ import {
   FrontendSiteSettings,
   frontendSiteConfigs,
 } from "../../src/config/frontend/sites";
-import { synthCase } from "../../scripts/dev/synthMatrix";
+import { synthCase } from "../../scripts/dev/synthmatrix";
 
 const savedSites = [...azureStaticSiteConfigs];
 const savedGateways = [...azureFrontendAppGwConfigs];

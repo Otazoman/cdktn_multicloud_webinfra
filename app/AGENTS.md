@@ -199,14 +199,14 @@ If additional improvements are identified, report them separately and do not imp
 The app has three stacks, created in `app.ts`. Each stack is defined in `src/stacks/<stack>/`
 and owns one layer of modules:
 
-- `base` (`src/stacks/base/BaseStack.ts`): public DNS zones and their delegation
-- `backend` (`src/stacks/backend/MultiCloudBackendStack.ts`): everything else
-- `frontend` (`src/stacks/frontend/FrontendStack.ts`): static sites and public names
+- `base` (`src/stacks/base/basestack.ts`): public DNS zones and their delegation
+- `backend` (`src/stacks/backend/backendstack.ts`): everything else
+- `frontend` (`src/stacks/frontend/frontendstack.ts`): static sites and public names
 
 All code is under `src/`. The project follows this general dependency direction:
 
 ```text
-src/stacks/<stack>  (BaseStack / MultiCloudBackendStack / FrontendStack and the modules of the stack)
+src/stacks/<stack>  (BaseStack / BackendStack / FrontendStack and the modules of the stack)
    ↓
 src/shared/ (used by more than one stack)
    ↓
@@ -243,7 +243,7 @@ Configuration is split by stack:
 - `src/config/shared/`: settings that more than one stack reads: `<cloud>/` (`common.ts`
   with regions and names; load balancer, CI/CD and certificate renewal settings),
   `apicontainer.ts` and `notifications.ts` (used by the backend and frontend stacks)
-- `src/config/backend/`: the backend stack (`<cloud>/`, `vpn/addressPlan.ts`, `cicd.ts`,
+- `src/config/backend/`: the backend stack (`<cloud>/`, `vpn/addressplan.ts`, `cicd.ts`,
   `crosscloud.ts`, `replicationmonitoring.ts`). `crosscloud.ts` is the entry of the backend's
   cross-cloud settings; it names them and points to the file that defines each one.
   Settings are imported from the file that defines them (there are no barrel files).
@@ -266,14 +266,14 @@ A config file imports only:
 `src/stacks/backend/clouds/` holds one module per cloud (`clouds/<cloud>/index.ts`
 for the foundations, one file per feature, `context.ts`, `types.ts`, and
 `dns.ts` for the lookup of the public zones) and the cloud registry
-(`clouds/registry.ts`). `src/stacks/backend/vpnResources.ts` (+ `src/stacks/backend/vpn/`) and
-`src/stacks/backend/privateZoneResources.ts` (+ `src/stacks/backend/privatezone/`) are the cross-cloud
+(`clouds/registry.ts`). `src/stacks/backend/vpnresources.ts` (+ `src/stacks/backend/vpn/`) and
+`src/stacks/backend/privatezoneresources.ts` (+ `src/stacks/backend/privatezone/`) are the cross-cloud
 modules of the backend stack. `src/stacks/base/` creates the public zones
-(`src/stacks/base/publicZones/<cloud>.ts`). `src/stacks/frontend/` holds the static sites per cloud
-(`src/stacks/frontend/<cloud>/staticsites.ts`), the public names (`publicName.ts`) and
+(`src/stacks/base/publiczones/<cloud>.ts`). `src/stacks/frontend/` holds the static sites per cloud
+(`src/stacks/frontend/<cloud>/staticsites.ts`), the public names (`publicname.ts`) and
 their monitoring (`monitoring.ts`). `src/shared/` holds what more than one stack
 uses: host names (`hostnames.ts`), the public DNS delegation
-(`publicDnsDelegation.ts`), the public zone names (`publicZoneNames.ts`) and
+(`publicdnsdelegation.ts`), the public zone names (`publiczonenames.ts`) and
 the `PublicZones` type (`types.ts`).
 
 These modules are responsible for:
@@ -335,7 +335,7 @@ Resource composition and orchestration should generally remain in the stack modu
 
 Responsible for orchestration.
 
-Stacks (`src/stacks/*`, the entries `BaseStack.ts`, `MultiCloudBackendStack.ts`, `FrontendStack.ts`
+Stacks (`src/stacks/*`, the entries `basestack.ts`, `backendstack.ts`, `frontendstack.ts`
 and the modules of their own layer) should primarily connect resources together.
 
 Stacks:
@@ -358,13 +358,13 @@ The current project structure is approximately:
 
 ```text
 /app
-├── app.ts               entry point: BaseStack, MultiCloudBackendStack, FrontendStack
+├── app.ts               entry point: BaseStack, BackendStack, FrontendStack
 ├── src                  all code (the layers below are described in 6)
 │   ├── stacks
 │   │   ├── base         BaseStack's modules
-│   │   │   ├── publicZoneResources.ts
-│   │   │   └── publicZones/     aws.ts / azure.ts / google.ts (create the public zones)
-│   │   ├── backend      MultiCloudBackendStack's modules
+│   │   │   ├── publiczoneresources.ts
+│   │   │   └── publiczones/     aws.ts / azure.ts / google.ts (create the public zones)
+│   │   ├── backend      BackendStack's modules
 │   │   │   ├── clouds
 │   │   │   │   ├── registry.ts  cloud registry
 │   │   │   │   ├── types.ts     CloudOutputs / CloudModule / CloudContext
@@ -375,25 +375,25 @@ The current project structure is approximately:
 │   │   │   │       ├── context.ts   values shared between feature modules
 │   │   │   │       ├── types.ts
 │   │   │   │       └── dns.ts (lookup of the public zones) / storage.ts / database.ts / compute.ts / container.ts / cicd.ts ...
-│   │   │   ├── vpnResources.ts  cross-cloud VPN
+│   │   │   ├── vpnresources.ts  cross-cloud VPN
 │   │   │   ├── vpn/             VPN modules per cloud pair, helpers.ts, types.ts
-│   │   │   ├── privateZoneResources.ts  cross-cloud private DNS
+│   │   │   ├── privatezoneresources.ts  cross-cloud private DNS
 │   │   │   └── privatezone/     aws.ts / azure.ts / google.ts / helpers.ts
 │   │   └── frontend     FrontendStack's modules
 │   │       ├── aws | azure | google/staticsites.ts
-│   │       ├── enabledSites.ts  built sites and the global switch
-│   │       ├── publicName.ts    public names (weighted Route 53 records)
+│   │       ├── enabledsites.ts  built sites and the global switch
+│   │       ├── publicname.ts    public names (weighted Route 53 records)
 │   │       └── monitoring.ts    certificate expiry monitoring
 │   ├── config           see 6.1 and 8
 │   ├── constructs       one directory per resource category
 │   ├── loaders          state files (parent-dns.json, build-stage.json), read when called
 │   ├── providers        providers.ts (the only place providers are created)
 │   ├── shared           used by more than one stack
-│   │   ├── hostnames.ts, publicDnsDelegation.ts, publicZoneNames.ts, types.ts
-│   └── utils            naming.ts, terraformDependency.ts, branchPattern.ts, env.ts
+│   │   ├── hostnames.ts, publicdnsdelegation.ts, publiczonenames.ts, types.ts
+│   └── utils            naming.ts, terraformdependency.ts, branchpattern.ts, env.ts
 ├── __tests__            tests, grouped by area
 │   ├── base | backend | frontend | config | shared | regression
-├── scripts              vm_init.sh, build-stage.sh, before-destroy.sh, azure/cert-renew.sh, dev/ (synth comparison tools)
+├── scripts              vm-init.sh, build-stage.sh, before-destroy.sh, azure/cert-renew.sh, dev/ (synth comparison tools)
 ├── assets, sslcerts     non-code files
 └── docs                 documentation (docs/ai: AI working notes)
 ```
@@ -514,7 +514,7 @@ Follow existing project conventions when they differ from these general rules.
   `src/constructs/vpcnetwork/googlepsa.ts`) are kept as they are. Converting a class
   construct to a function changes the construct tree and therefore the
   Terraform address of every resource inside it.
-- Use `addTerraformDependency()` (`src/utils/terraformDependency.ts`) for explicit
+- Use `addTerraformDependency()` (`src/utils/terraformdependency.ts`) for explicit
   ordering. `node.addDependency()` is not rendered into `depends_on` by cdktn.
 - Take resource names from parameters (set in config files) and fall back to
   `resourceName()` (`src/utils/naming.ts`); do not build names inside constructs.
@@ -525,7 +525,7 @@ Follow existing project conventions when they differ from these general rules.
   adding or removing an entry would change the addresses of the entries after
   it and replace them. Pass names through `idPart()` (`src/utils/naming.ts`).
   Positions that are part of the resource itself (VPN tunnel 1 / 2, Aurora
-  instance number) are allowed. `__tests__/shared/construct-ids.test.ts` checks this
+  instance number) are allowed. `__tests__/shared/constructids.test.ts` checks this
   by reversing config lists.
 
 ---

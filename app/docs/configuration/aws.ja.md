@@ -63,7 +63,7 @@
 | `subnetKey` | サブネット | サブネットの `name` | **必須** | |
 | `securityGroupIds` | セキュリティグループ | `securityGroups` の名前 | **必須** | |
 | `diskSize` | ルートボリュームのサイズ（GiB） | 数値 | AMI の既定 | |
-| `userDataScriptPath` | ユーザーデータのスクリプト | パス | — | `./scripts/vm_init.sh` |
+| `userDataScriptPath` | ユーザーデータのスクリプト | パス | — | `./scripts/vm-init.sh` |
 
 ## EFS（`efs.ts`、`efsConfigs[]`、機能 `storage`）
 

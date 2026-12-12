@@ -2,7 +2,7 @@
 
 [English](frontend.md)
 
-ディレクトリ：`src/config/frontend/`。フロントエンドのサイトは `frontend` スタック（`src/stacks/frontend/FrontendStack.ts`）が作ります。このスタックは `base` だけに依存します。共通の決まり（`build`、`key`、`names`、名前による参照）は [README.ja.md](README.ja.md) にあります。AWS、Google、Azure の静的サイトを実装しています。
+ディレクトリ：`src/config/frontend/`。フロントエンドのサイトは `frontend` スタック（`src/stacks/frontend/frontendstack.ts`）が作ります。このスタックは `base` だけに依存します。共通の決まり（`build`、`key`、`names`、名前による参照）は [README.ja.md](README.ja.md) にあります。AWS、Google、Azure の静的サイトを実装しています。
 
 ## サイト（`sites.ts`）
 

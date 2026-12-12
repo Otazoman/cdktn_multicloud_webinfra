@@ -63,7 +63,7 @@ Only PostgreSQL (5432) is opened in `myaws-db-sg`.
 | `subnetKey` | Subnet | subnet `name` | **Required** | |
 | `securityGroupIds` | Security groups | names in `securityGroups` | **Required** | |
 | `diskSize` | Root volume size (GiB) | number | AMI default | |
-| `userDataScriptPath` | User data script | path | — | `./scripts/vm_init.sh` |
+| `userDataScriptPath` | User data script | path | — | `./scripts/vm-init.sh` |
 
 ## EFS (`efs.ts`, `efsConfigs[]`, feature `storage`)
 

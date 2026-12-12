@@ -2,7 +2,7 @@
 
 [日本語](common.ja.md)
 
-Files: `src/config/commonsettings.ts`, `src/config/environment.ts`, `src/config/naming.ts`, `src/config/backend/vpn/addressPlan.ts`, and the repository-root `.env`, `.env.<env>`.
+Files: `src/config/commonsettings.ts`, `src/config/environment.ts`, `src/config/naming.ts`, `src/config/backend/vpn/addressplan.ts`, and the repository-root `.env`, `.env.<env>`.
 
 Do not import `commonsettings.ts` values directly in code; use `src/config/features.ts` (`isCloudEnabled`, `isFeatureEnabled`) and `src/config/connections.ts` (`vpnConnections`, `isConnected`).
 
@@ -65,11 +65,11 @@ A feature is created when both the cloud and the feature are enabled. VPN connec
 | `vpnMode` | VPN method | `"singleTunnel"`: one tunnel per connection, static routes (Classic VPN on Google Cloud). `"haBgp"`: two tunnels per connection, BGP (HA VPN) | `byEnv`: `dev` `singleTunnel`, `stg` `singleTunnel`, `prod` `haBgp` | See [VPN](../networking/vpn.md) |
 | `hostZones` | Private DNS zones and cross-cloud DNS forwarding | `boolean` | `false` | A cluster also works without it (e.g. to save its cost): the databases are then reached by their endpoints and the Azure database's recorded private IP (`topology` below) |
 
-### VPN address plan (`src/config/backend/vpn/addressPlan.ts`, `haBgp` only)
+### VPN address plan (`src/config/backend/vpn/addressplan.ts`, `haBgp` only)
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `vpnAddressPlan.awsAzure.tunnels[i][t]` | BGP inside addresses of the AWS–Azure tunnels (`i`: Azure gateway instance, `t`: AWS tunnel) | `{ insideCidr, awsIp, azureIp }`, `/30` in `169.254.0.0/16` | `169.254.21.0/30`, `.21.4/30`, `.22.0/30`, `.22.4/30` | Both IPs must be hosts of the `/30`. Azure side must be within `169.254.21.0`–`169.254.22.255`. Checked by `__tests__/backend/addressPlan.test.ts` |
+| `vpnAddressPlan.awsAzure.tunnels[i][t]` | BGP inside addresses of the AWS–Azure tunnels (`i`: Azure gateway instance, `t`: AWS tunnel) | `{ insideCidr, awsIp, azureIp }`, `/30` in `169.254.0.0/16` | `169.254.21.0/30`, `.21.4/30`, `.22.0/30`, `.22.4/30` | Both IPs must be hosts of the `/30`. Azure side must be within `169.254.21.0`–`169.254.22.255`. Checked by `__tests__/backend/addressplan.test.ts` |
 | `vpnAddressPlan.googleAzure.tunnels[i]` | Same for Google–Azure | `{ insideCidr, googleIp, azureIp }` | `169.254.21.8/30`, `169.254.22.8/30` | `/30` ranges must not overlap across all pairs |
 | `vpnAddressPlan.googleAzure.presharedKey` | Pre-shared key of the Google–Azure tunnels | string from `GOOGLE_AZURE_VPN_PRESHARED_KEY` | **Required** for Google–Azure | AWS–Google uses the addresses assigned by AWS (no entry) |
 
@@ -140,7 +140,7 @@ The ECS service ignores task definition changes (CI/CD deploys new revisions). A
 | `GOOGLEDB_ROOT_USER`, `GOOGLEDB_ROOT_PASSWORD` | Admin user of Cloud SQL | `src/config/backend/google/cloudsql/cloudsql.ts` | |
 | `AZUREDB_ROOT_USER`, `AZUREDB_ROOT_PASSWORD` | Admin user of Azure Database for PostgreSQL | `src/config/backend/azure/azuredatabase/databases.ts` | |
 | `AZURE_APPGW_SSL_CERT_PASSWORD` | Password of the PFX certificate | `src/config/shared/azure/applicationgateway.ts` | Only for the HTTPS pattern that imports a PFX |
-| `GOOGLE_AZURE_VPN_PRESHARED_KEY` | Pre-shared key | `src/config/backend/vpn/addressPlan.ts` | |
+| `GOOGLE_AZURE_VPN_PRESHARED_KEY` | Pre-shared key | `src/config/backend/vpn/addressplan.ts` | |
 | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | Object ID of the DevOpsInfrastructure service principal | `src/config/shared/azure/cicd.ts` | Azure CI/CD only. Not secret, but tenant-specific: kept out of Git |
 | `ALERT_EMAILS` | Addresses of the alerts (comma-separated) | `src/config/shared/notifications.ts` (`ops` target of every cloud) | Kept out of Git |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Object IDs (comma-separated) allowed to set the Key Vault secrets | `src/config/backend/azure/secrets.ts` (`secretsOfficerPrincipalIds`) | Not secret, but tenant-specific: kept out of Git |
