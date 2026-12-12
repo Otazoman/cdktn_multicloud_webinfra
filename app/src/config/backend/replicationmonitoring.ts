@@ -7,10 +7,10 @@
 //   src/replication-check.ts) with the API's image and settings, on a
 //   schedule of its own (every 5 minutes), and fails with a "Replication
 //   check failed" log line on any problem (src/config/backend/<cloud>/monitoring.ts
-//   and src/config/backend/azure/azuremonitor.ts alert on it)
+//   and src/config/backend/azure/monitoring.ts alert on it)
 // - the thresholds are passed to the job as environment variables and also
 //   used by the native metric alarms of the databases (src/config/backend/<cloud>/
-//   monitoring.ts, src/config/backend/azure/azuremonitor.ts)
+//   monitoring.ts, src/config/backend/azure/monitoring.ts)
 // ---------------------------------------------------------------------------
 
 import type { BuildStage } from "../buildstage";

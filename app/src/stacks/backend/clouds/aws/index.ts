@@ -8,7 +8,7 @@
  *   2. Public DNS Zone          (features.dns)                    dns.ts
  *   3. EFS                      (features.storage)                storage.ts
  *   4. RDS / Aurora             (features.dbs)                    database.ts
- *   4.5. Secrets Manager        (features.dbs)                    secrets.ts
+ *   4.5. Secrets Manager        (features.dbs)                    secret.ts
  *   5. EC2                      (features.vms)                    compute.ts
  *   6. ACM Certificate + ALB + ECS, 7. DNS A-records
  *                               (features.containers [+ dns])     container.ts
@@ -38,7 +38,7 @@ import { AwsBuildContext } from "./context";
 import { lookupAwsPublicZones } from "./dns";
 import { createAwsStorage } from "./storage";
 import { createAwsDatabases } from "./database";
-import { createAwsSecretResources } from "./secrets";
+import { createAwsSecretResources } from "./secret";
 import { createAwsVms } from "./compute";
 import { createAwsContainers } from "./container";
 import { createAwsCicd } from "./cicd";
@@ -140,7 +140,7 @@ export const createAwsResources = (
   };
 
   // Helper: resolve an IAM Role ARN by the role name given in a config
-  // file (e.g. ecs.ts / aurorards.ts / cicdsettings.ts). Throws early if
+  // file (e.g. ecs.ts / aurorards.ts / cicd.ts). Throws early if
   // the referenced role name does not exist in iam.ts, so a typo in a
   // config file is caught immediately instead of silently deploying
   // without the intended role.

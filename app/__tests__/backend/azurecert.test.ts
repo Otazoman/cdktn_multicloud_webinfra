@@ -3,7 +3,7 @@
  * issues the certificate into the Key Vault (started and waited for during
  * the deploy), and the gateway references it with its own identity.
  */
-import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateway";
+import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateways";
 import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 
 const mockParentDns = {
@@ -75,7 +75,7 @@ test("LETS_ENCRYPT: renewal job with its roles, waited for before the gateway", 
     k.startsWith("cert-renew-wait-"),
   );
   const exec = wait.provisioner[0]["local-exec"];
-  expect(exec.command).toMatch(/^bash .*scripts\/azure-cert-job-wait\.sh$/);
+  expect(exec.command).toMatch(/^bash .*scripts\/azure\/cert-job-wait\.sh$/);
   expect(exec.environment.JOB_NAME).toContain(`azurerm_container_app_job.${jobKey}.name`);
   expect(wait.depends_on).toEqual(
     expect.arrayContaining([expect.stringMatching(/^azurerm_role_assignment\./)]),

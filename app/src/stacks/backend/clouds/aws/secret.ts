@@ -1,6 +1,6 @@
-import { awsSecretsConfig } from "../../../../config/backend/aws/secrets";
+import { awsSecretsConfig } from "../../../../config/backend/aws/secret";
 import { isFeatureEnabled } from "../../../../config/features";
-import { createAwsSecrets } from "../../../../constructs/secrets/awssecrets";
+import { createAwsSecrets } from "../../../../constructs/secrets/awssecret";
 import { AwsBuildContext } from "./context";
 
 /** 4.5. Secrets Manager secrets of the databases (feature: dbs) */

@@ -1,7 +1,7 @@
 import { DataAwsCodestarconnectionsConnection } from "@cdktn/provider-aws/lib/data-aws-codestarconnections-connection";
 import { Resource as NullResource } from "@cdktn/provider-null/lib/resource";
 import { awsEcsConfigs } from "../../../../config/backend/aws/ecs";
-import { awsCicdConfigs } from "../../../../config/backend/aws/cicd/cicdsettings";
+import { awsCicdConfigs } from "../../../../config/backend/aws/cicd";
 import { cicdTrigger } from "../../../../config/backend/cicd";
 import { isFeatureEnabled } from "../../../../config/features";
 
@@ -25,7 +25,7 @@ export function createAwsCicd(ctx: AwsBuildContext): void {
         let loadedBuildspec: string | undefined = undefined;
 
         // Resolve IAM role and CloudWatch Log Group directly from the
-        // names configured in cicdsettings.ts, instead of hardcoded names.
+        // names configured in cicd.ts, instead of hardcoded names.
         const serviceRoleArn = getIamRoleArn(
           config.codebuild.serviceRoleName,
           `CodeBuild project "${config.name}" (serviceRoleName)`,
@@ -75,7 +75,7 @@ export function createAwsCicd(ctx: AwsBuildContext): void {
         } else {
           console.warn(
             `⚠️  Warning: codeConnectionName is not set for CodeBuild project "${config.name}"; ` +
-              `no webhook is created (src/config/backend/aws/cicd/cicdsettings.ts).`,
+              `no webhook is created (src/config/backend/aws/cicd.ts).`,
           );
         }
 
@@ -104,9 +104,9 @@ export function createAwsCicd(ctx: AwsBuildContext): void {
               repositoryUrl: config.codebuild.repositoryUrl,
               environmentVariables: config.codebuild.environmentVariables,
               buildspec: loadedBuildspec,
-              // IAM role resolved from cicdsettings.ts above
+              // IAM role resolved from cicd.ts above
               serviceRoleArn,
-              // CloudWatch Log Group resolved from cicdsettings.ts above
+              // CloudWatch Log Group resolved from cicd.ts above
               cloudwatchLogGroupName: logGroupName,
               serviceRoleName: config.codebuild.serviceRoleName,
               connectionArn,

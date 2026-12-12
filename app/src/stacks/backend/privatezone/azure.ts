@@ -165,7 +165,7 @@ export const setupAzureForwardingAndInner = (
     );
     azureOutput.azureInnerZone = azureInnerZone;
 
-    // 2a. DB CNAME records (dynamically generated from databases.ts cnameRecordName field)
+    // 2a. DB CNAME records (dynamically generated from database.ts cnameRecordName field)
     // azureDatabaseResources carries { fqdn, cnameRecordName } collected in databaseResources.ts
     const cnameRecordsToCreate = (azureDatabaseResources ?? [])
       .filter((r) => r.cnameRecordName && r.fqdn)

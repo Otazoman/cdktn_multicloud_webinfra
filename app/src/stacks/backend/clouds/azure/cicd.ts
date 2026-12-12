@@ -3,7 +3,7 @@ import { Resource as NullResource } from "@cdktn/provider-null/lib/resource";
 import { VirtualNetwork } from "@cdktn/provider-azurerm/lib/virtual-network";
 
 import { azureAcaConfigs } from "../../../../config/backend/azure/containerapps";
-import { azureDevOpsAcrConfigs } from "../../../../config/backend/azure/devops_acr_config";
+import { azureDevOpsAcrConfigs } from "../../../../config/backend/azure/cicd";
 import { appRepository, cicdTrigger } from "../../../../config/backend/cicd";
 import { azureDevOpsConfig } from "../../../../config/shared/azure/cicd";
 import { isFeatureEnabled } from "../../../../config/features";
@@ -101,7 +101,7 @@ export function createAzurePipelines(ctx: AzureBuildContext): void {
   const registry = acrRegistryMap.get(target.acrName);
   if (!registry) {
     throw new Error(
-      `${label}: ACR "${target.acrName}" not found (or build: false) in src/config/backend/azure/devops_acr_config.ts`,
+      `${label}: ACR "${target.acrName}" not found (or build: false) in src/config/backend/azure/cicd.ts`,
     );
   }
   const app = containerApps.get(target.containerAppName);

@@ -8,7 +8,7 @@ import type { AzureAppGwConfig } from "../../../constructs/loadbalancer/azureapp
  * LETS_ENCRYPT: issued by Let's Encrypt and renewed automatically by the
  *   renewal job (certrenewal.ts) into the Key Vault, which the gateway
  *   references. Needs the public zone (features.dns) and the Container Apps
- *   environment; the Key Vault (secrets.ts) is created for it even without
+ *   environment; the Key Vault (secret.ts) is created for it even without
  *   features.dbs.
  * IMPORT (or omitted): the PFX file `data` with its `password`.
  */

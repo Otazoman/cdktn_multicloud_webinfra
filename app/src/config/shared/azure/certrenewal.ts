@@ -1,6 +1,6 @@
 /**
  * Renewal job of the Let's Encrypt certificates of the Application Gateway
- * (sslCertificates entries with mode "LETS_ENCRYPT" in applicationgateway.ts).
+ * (sslCertificates entries with mode "LETS_ENCRYPT" in applicationgateways.ts).
  *
  * A Container Apps job in the API's environment (VNet: reaches the Key Vault
  * through its private endpoint) runs scripts/azure/cert-renew.sh on a
@@ -10,7 +10,7 @@
  * Application Gateway references the certificate without a version and picks
  * up a new version within 4 hours.
  *
- * During the deploy, scripts/azure-cert-job-wait.sh starts the job once and
+ * During the deploy, scripts/azure/cert-job-wait.sh starts the job once and
  * waits for it, so that the certificate exists when the Application Gateway
  * is created. It needs the public zone delegated from the parent zone
  * (state/<env>/parent-dns.json) or registered by hand while it waits.

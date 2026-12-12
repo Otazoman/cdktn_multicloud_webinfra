@@ -17,7 +17,7 @@ import { clouds } from "../../src/config/commonsettings";
 import { securityGroups as awsSecurityGroups } from "../../src/config/backend/aws/vpc/securitygroups";
 import { subnets as awsSubnets } from "../../src/config/backend/aws/vpc/subnets";
 import { subnets as azureSubnets } from "../../src/config/backend/azure/vnet/subnets";
-import { azureVmsConfigparams } from "../../src/config/backend/azure/vm";
+import { azureVmsConfigparams } from "../../src/config/backend/azure/vms";
 import { gceInstancesParams } from "../../src/config/backend/google/gce";
 import { googlePsaConfig } from "../../src/config/backend/google/psa";
 import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";

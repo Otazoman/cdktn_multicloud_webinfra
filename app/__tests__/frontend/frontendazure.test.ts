@@ -335,7 +335,7 @@ test("renewal job: frontend environment without VNet, roles on the zone and the 
     expect.arrayContaining([expect.stringContaining("role_assignment")])
   );
   expect(nullRes.provisioner[0]["local-exec"].command).toContain(
-    "azure-cert-job-wait.sh"
+    "azure/cert-job-wait.sh"
   );
   expect(nullRes.provisioner[0]["local-exec"].environment.JOB_NAME).toContain(
     "azurerm_container_app_job"

@@ -1,5 +1,5 @@
-import { appRepositoryUrl } from "../../cicd";
-import { byEnv } from "../../../environment";
+import { appRepositoryUrl } from "../cicd";
+import { byEnv } from "../../environment";
 
 /**
  * AWS ECR & CodeBuild Multiple Configurations

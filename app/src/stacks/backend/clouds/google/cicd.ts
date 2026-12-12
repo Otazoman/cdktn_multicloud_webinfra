@@ -1,5 +1,5 @@
 import { cicdTrigger } from "../../../../config/backend/cicd";
-import { googleCicdConfigs } from "../../../../config/backend/google/cicdsettings";
+import { googleCicdConfigs } from "../../../../config/backend/google/cicd";
 import { isFeatureEnabled } from "../../../../config/features";
 import { cloudSqlConfig } from "../../../../config/backend/google/cloudsql/cloudsql";
 import { gcpRunConfigs } from "../../../../config/backend/google/cloudrun";

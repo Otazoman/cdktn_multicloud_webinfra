@@ -4,10 +4,10 @@
  * created per cloud, and that `features.alerting` switches them off.
  */
 import { awsAlertingConfig } from "../../src/config/backend/aws/monitoring";
-import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateway";
-import { albConfigs } from "../../src/config/shared/aws/alb";
+import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateways";
+import { albConfigs } from "../../src/config/shared/aws/albs";
 import { gcpLbConfigs } from "../../src/config/shared/google/cloudloadbalancing";
-import { azureAlertingConfig } from "../../src/config/backend/azure/azuremonitor";
+import { azureAlertingConfig } from "../../src/config/backend/azure/monitoring";
 import { googleAlertingConfig } from "../../src/config/backend/google/monitoring";
 import {
   FEATURE_SETS,
@@ -134,7 +134,7 @@ const synthWith = (alerting: boolean) =>
   });
 
 // These tests expect the plain HTTP Application Gateway, whatever the dev
-// config builds (src/config/shared/azure/applicationgateway.ts)
+// config builds (src/config/shared/azure/applicationgateways.ts)
 // The AWS and Google tests likewise expect their HTTP load balancers
 const appGwBuild = azureAppGwConfigs.map((c) => c.build);
 const albBuild = albConfigs.map((c) => c.build);

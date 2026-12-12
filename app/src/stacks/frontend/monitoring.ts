@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Cross-cloud: monitoring of the frontend certificates (FEAT-05 PR5,
-// src/config/frontend/notifications.ts). Each cloud alerts on its own certificate
+// src/config/frontend/notification.ts). Each cloud alerts on its own certificate
 // expiry, through its own notification target:
 //   AWS    - ACM DaysToExpiry alarm (metric in us-east-1) -> SNS topic (us-east-1)
 //   Google - uptime check (validateSsl) + SSL expiry alert policy -> email channel
@@ -20,7 +20,7 @@ import { isFeatureEnabled } from "../../config/features";
 import { azureFrontendAppGwConfigs } from "../../config/frontend/azure/appgateways";
 import { azureStaticSiteConfigs } from "../../config/frontend/azure/staticsites";
 import { frontendAzureNetworkConfig } from "../../config/frontend/azure/network";
-import { frontendNotifications } from "../../config/frontend/notifications";
+import { frontendNotifications } from "../../config/frontend/notification";
 import { PROJECT_NAME } from "../../config/shared/google/common";
 import { Providers } from "../../providers/providers";
 import { idPart, resourceName } from "../../utils/naming";

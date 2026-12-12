@@ -3,8 +3,8 @@
  * host name (same A record), or two clouds with the same public zone (same
  * NS record in the parent zone), stop the synthesis with a clear message.
  */
-import { albConfigs } from "../../src/config/shared/aws/alb";
-import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateway";
+import { albConfigs } from "../../src/config/shared/aws/albs";
+import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateways";
 import { gcpLbConfigs } from "../../src/config/shared/google/cloudloadbalancing";
 import { assertUniquePublicZoneNames } from "../../src/shared/hostnames";
 import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
@@ -33,7 +33,7 @@ test("Google: two load balancers with the same host name", () => {
 test("Azure: two Application Gateways with the same host name", () => {
   azureAppGwConfigs.forEach((c) => (c.build = true));
   expect(synth).toThrow(
-    /azure: load balancers "plain-https-appgw" and "plain-http-appgw" both use the host name "api\.azuretest\.tohonokai\.com".*config\/shared\/azure\/applicationgateway\.ts/,
+    /azure: load balancers "plain-https-appgw" and "plain-http-appgw" both use the host name "api\.azuretest\.tohonokai\.com".*config\/shared\/azure\/applicationgateways\.ts/,
   );
 });
 
@@ -43,7 +43,7 @@ test("AWS: two ALBs with the same host name", () => {
     c.dnsConfig = { subdomain: "awstest.tohonokai.com", fqdn: "api.awstest.tohonokai.com" };
   });
   expect(synth).toThrow(
-    /aws: load balancers "managed-https-alb" and "plain-http-alb" both use the host name "api\.awstest\.tohonokai\.com".*config\/shared\/aws\/alb\.ts/,
+    /aws: load balancers "managed-https-alb" and "plain-http-alb" both use the host name "api\.awstest\.tohonokai\.com".*config\/shared\/aws\/albs\.ts/,
   );
 });
 

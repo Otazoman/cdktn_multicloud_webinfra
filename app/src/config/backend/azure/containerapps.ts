@@ -5,7 +5,7 @@ import { LOCATION, RESOURCE_GROUP } from "../../shared/azure/common";
 export interface AzureAcaEnvironmentSettings {
   /**
    * Send the environment logs to the Log Analytics Workspace
-   * (azuremonitor.ts) through a diagnostic setting. Retention is set per
+   * (monitoring.ts) through a diagnostic setting. Retention is set per
    * table in azureMonitorConfig.tableRetention.
    */
   logs?: boolean;

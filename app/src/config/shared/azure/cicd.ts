@@ -65,11 +65,11 @@ export const azureDevOpsConfig = {
     ymlPath: "azure-pipelines.yml",
     /**
      * Deploy target. containerAppName: name in containerapps.ts (Terraform
-     * then ignores its image); acrName: registry in devops_acr_config.ts.
+     * then ignores its image); acrName: registry in src/config/backend/azure/cicd.ts.
      */
     deployTarget: {
       containerAppName: "backend-api-service",
-      // Same value as the name in devops_acr_config.ts
+      // Same value as the name in src/config/backend/azure/cicd.ts
       acrName: envScopedName("mycompanyacr001", { hyphen: false }),
       /** Identity the Container App pulls the image with (AcrPull only) */
       pullIdentityName: "backend-api-service-acr-pull",

@@ -143,7 +143,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
             if (!secret) {
               throw new Error(
                 `Cloud Run service "${config.name}" (API): secret "${apiContainerConfig.passwordSecretKey}" ` +
-                  `not found in src/config/backend/google/secrets.ts`,
+                  `not found in src/config/backend/google/secret.ts`,
               );
             }
             const project = new DataGoogleProject(

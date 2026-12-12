@@ -6,7 +6,7 @@
 import { apiContainerConfig } from "../../src/config/shared/apicontainer";
 import { awsEcsClusterSettings, awsEcsConfigs } from "../../src/config/backend/aws/ecs";
 import { awsVpnparams } from "../../src/config/backend/aws/vpn";
-import { azureAlertingConfig, azureMonitorConfig } from "../../src/config/backend/azure/azuremonitor";
+import { azureAlertingConfig, azureMonitorConfig } from "../../src/config/backend/azure/monitoring";
 import { azureAcaEnvironmentDefaults } from "../../src/config/backend/azure/containerapps";
 import { azureVpnparams } from "../../src/config/backend/azure/vpn";
 import * as cloudlogging from "../../src/config/backend/google/cloudlogging";

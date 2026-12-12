@@ -60,7 +60,7 @@ export class FrontendStack extends TerraformStack {
     const endpoints = frontendCloudEndpoints({ aws, google, azure });
     publicZones.forEach((zone) => createFrontendPublicRecords(this, providers, zone, endpoints));
 
-    // ── Certificate expiry and renewal monitoring (src/config/frontend/notifications.ts)
+    // ── Certificate expiry and renewal monitoring (src/config/frontend/notification.ts)
     createFrontendAwsCertAlarms(
       this,
       providers,

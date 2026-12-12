@@ -9,7 +9,7 @@
  *   2. Public DNS Zone          (features.dns)                    dns.ts
  *   3. Azure Files              (features.storage)                storage.ts
  *   4. Azure Database           (features.dbs)                    database.ts
- *   4.5. Key Vault              (features.dbs)                    secrets.ts
+ *   4.5. Key Vault              (features.dbs)                    secret.ts
  *   5. Azure VM                 (features.vms)                    compute.ts
  *   5.5. Container Registry     (features.cicd)                   cicd.ts
  *   5.8. Log archive storage    (features.logArchive)             logarchive.ts
@@ -28,7 +28,7 @@ import { DataAzurermDnsZone } from "@cdktn/provider-azurerm/lib/data-azurerm-dns
 import { Providers } from "../../../../providers/providers";
 import { Construct } from "constructs";
 
-import { azureMonitorConfig } from "../../../../config/backend/azure/azuremonitor";
+import { azureMonitorConfig } from "../../../../config/backend/azure/monitoring";
 import { azureVnetResourcesparams } from "../../../../config/backend/azure/vnet/vnet";
 import { azureVpnparams } from "../../../../config/backend/azure/vpn";
 import * as commonSettings from "../../../../config/commonsettings";
@@ -42,7 +42,7 @@ import { AzureBuildContext } from "./context";
 import { lookupAzurePublicZones } from "./dns";
 import { createAzureStorage } from "./storage";
 import { createAzureDatabaseResources } from "./database";
-import { createAzureSecretResources } from "./secrets";
+import { createAzureSecretResources } from "./secret";
 import { createAzureVmResources } from "./compute";
 import { createAzureCicd, createAzurePipelines } from "./cicd";
 import { createAzureContainers } from "./container";
@@ -101,7 +101,7 @@ export const createAzureResources = (
       {
         ...azureMonitorConfig,
         // AzureDiagnostics exists only after the VPN gateway's first log
-        // (deferredTableRetention in src/config/backend/azure/azuremonitor.ts)
+        // (deferredTableRetention in src/config/backend/azure/monitoring.ts)
         tableRetention: {
           ...azureMonitorConfig.tableRetention,
           ...(commonSettings.useVpn &&
