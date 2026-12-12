@@ -19,6 +19,8 @@ interface ApiFlags {
   azureSecretReady?: boolean;
   readinessProbe?: boolean;
   journalPrune?: { enabled?: boolean };
+  /** originVerify.token (ORIGIN_VERIFY_TOKEN); unset whatever the environment has */
+  originVerifyToken?: string;
 }
 
 const stageFlag = (on: boolean) => (): boolean => on;
@@ -29,7 +31,7 @@ const synthWith = (
   overrides: Record<string, unknown> = FEATURE_SETS.allOn,
 ) => {
   const original = { ...apiContainerConfig };
-  const { azureSecretReady, readinessProbe, journalPrune, ...rest } = flags;
+  const { azureSecretReady, readinessProbe, journalPrune, originVerifyToken, ...rest } = flags;
   // The tests start from a cluster before the first API deployment (the
   // flags of DEPLOY_ENV may differ) unless they set the values
   Object.assign(
@@ -42,6 +44,7 @@ const synthWith = (
         ...apiContainerConfig.journalPrune,
         enabled: stageFlag(journalPrune?.enabled ?? false),
       },
+      originVerify: { ...apiContainerConfig.originVerify, token: originVerifyToken },
     },
     rest,
   );
@@ -212,6 +215,89 @@ describe("API container (src/config/shared/apicontainer.ts)", () => {
       (r) => r.role_definition_name === "Key Vault Secrets User",
     );
     expect(roles).toHaveLength(1);
+  });
+
+  describe("originVerify (API-23): ORIGIN_VERIFY_TOKEN set", () => {
+    const TOKEN = "t0ken-value";
+    let synth: any;
+    beforeAll(() => {
+      synth = synthWith({ azureSecretReady: true, journalPrune: { enabled: true }, originVerifyToken: TOKEN });
+    });
+
+    test("AWS: a secret with the value (kept up to date), read by the API task", () => {
+      const version = resourcesOf(synth, "aws_secretsmanager_secret_version")[
+        "aws-secret-version-origin-verify-token"
+      ];
+      expect(version.secret_string).toBe(TOKEN);
+      expect(version.lifecycle).toBeUndefined();
+      // The password secrets keep their dummy value, changed outside cdktn
+      expect(
+        resourcesOf(synth, "aws_secretsmanager_secret_version")["aws-secret-version-db-api-password"]
+          .lifecycle,
+      ).toEqual({ ignore_changes: ["secret_string"] });
+      expect(ecsContainer(synth, "api-service").secrets).toContainEqual({
+        name: "ORIGIN_VERIFY_TOKEN",
+        valueFrom: "${aws_secretsmanager_secret.aws-secret-origin-verify-token.arn}",
+      });
+      const policy = Object.values(resourcesOf(synth, "aws_iam_role_policy")).find((p) =>
+        p.policy.includes("secretsmanager:GetSecretValue"),
+      );
+      expect(JSON.parse(policy.policy).Statement[0].Resource).toEqual([
+        "${aws_secretsmanager_secret.aws-secret-db-api-password.arn}",
+        "${aws_secretsmanager_secret.aws-secret-origin-verify-token.arn}",
+      ]);
+    });
+
+    test("Google Cloud: a secret with the value for the service only, not the job", () => {
+      expect(
+        resourcesOf(synth, "google_secret_manager_secret_version")[
+          "google-secret-version-origin-verify-token"
+        ].secret_data,
+      ).toBe(TOKEN);
+      const service = resourcesOf(synth, "google_cloud_run_v2_service")["run-web-service-with-lb"];
+      const tokenEnv = service.template.containers[0].env.find(
+        (e: any) => e.name === "ORIGIN_VERIFY_TOKEN",
+      );
+      expect(tokenEnv.value_source.secret_key_ref.secret).toBe(
+        "${google_secret_manager_secret.google-secret-origin-verify-token.secret_id}",
+      );
+      expect(service.depends_on).toContain(
+        "google_secret_manager_secret_iam_member.run-api-token-access-web-service-with-lb",
+      );
+      for (const job of Object.values(resourcesOf(synth, "google_cloud_run_v2_job"))) {
+        const names = job.template.template.containers[0].env.map((e: any) => e.name);
+        expect(names).not.toContain("ORIGIN_VERIFY_TOKEN");
+      }
+    });
+
+    test("Azure: a secret of the Container App with the value, not of the jobs", () => {
+      const app = resourcesOf(synth, "azurerm_container_app")["aca-app-backend-api-service"];
+      expect(app.secret).toContainEqual({ name: "origin-verify-token", value: TOKEN });
+      expect(app.secret).toHaveLength(2); // + the Key Vault password
+      expect(app.template.container[0].env).toContainEqual({
+        name: "ORIGIN_VERIFY_TOKEN",
+        secret_name: "origin-verify-token",
+      });
+      for (const job of Object.values(resourcesOf(synth, "azurerm_container_app_job"))) {
+        expect(job.secret.map((x: any) => x.name)).not.toContain("origin-verify-token");
+      }
+    });
+
+    test("Azure before azureSecretReady: the token alone", () => {
+      const early = synthWith({ originVerifyToken: TOKEN });
+      const app = resourcesOf(early, "azurerm_container_app")["aca-app-backend-api-service"];
+      expect(app.secret).toEqual([{ name: "origin-verify-token", value: TOKEN }]);
+      expect(app.template.container[0].env.filter((e: any) => e.secret_name)).toEqual([
+        { name: "ORIGIN_VERIFY_TOKEN", secret_name: "origin-verify-token" },
+      ]);
+    });
+  });
+
+  test("originVerify unset: no token secret or variable", () => {
+    const synth = synthWith({ azureSecretReady: true });
+    const text = JSON.stringify(synth);
+    expect(text).not.toContain("origin-verify-token");
+    expect(text).not.toContain("ORIGIN_VERIFY_TOKEN");
   });
 
   test("readinessProbe: Cloud Run and Container Apps probe /readyz and /healthz", () => {

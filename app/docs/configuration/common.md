@@ -145,5 +145,6 @@ The ECS service ignores task definition changes (CI/CD deploys new revisions). A
 | `ALERT_EMAILS` | Addresses of the alerts (comma-separated) | `src/config/shared/notifications.ts` (`ops` target of every cloud) | Kept out of Git |
 | `FRONTEND_ALERT_EMAILS` | Addresses of the frontend alerts (comma-separated), optional | `src/config/frontend/notification.ts` (default: `ALERT_EMAILS`) | Kept out of Git. See [frontend.md](frontend.md) |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Object IDs (comma-separated) allowed to set the Key Vault secrets | `src/config/backend/azure/secret.ts` (`secretsOfficerPrincipalIds`) | Not secret, but tenant-specific: kept out of Git |
+| `ORIGIN_VERIFY_TOKEN` | Optional. Value of the `X-Origin-Verify` header that the frontend sends to the API; empty: no check | `src/config/shared/apicontainer.ts` (`token`) | Secret. See [operations.md](../operations.md), "Secrets" |
 
 Quoting: Docker Compose reads `.env.<env>`. Wrap values that contain `$` in **single quotes** (otherwise `$...` is expanded, even inside double quotes), and values that contain ` #` in quotes.

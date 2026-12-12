@@ -8,12 +8,15 @@ export interface GoogleSecretsConfig {
   project: string;
   /** Dummy first version stored by cdktn (the real value is added with gcloud) */
   initialValue: string;
-  secrets: { key: string; name?: string; description: string }[];
+  /** `value`: set and updated by cdktn instead of the dummy value */
+  secrets: { key: string; name?: string; description: string; value?: string }[];
 }
 
 /**
  * Creates Secret Manager secrets with a dummy first version. The real value
  * is added as a new version outside cdktn, which Terraform does not track.
+ * A secret with a `value` gets it as its version, which Terraform replaces
+ * when the value changes.
  */
 export function createGoogleSecrets(
   scope: Construct,
@@ -42,7 +45,7 @@ export function createGoogleSecrets(
     new SecretManagerSecretVersion(scope, `google-secret-version-${secretConfig.key}`, {
       provider,
       secret: secret.id,
-      secretData: config.initialValue,
+      secretData: secretConfig.value ?? config.initialValue,
     });
     secrets.set(secretConfig.key, secret);
   }

@@ -25,5 +25,7 @@ export const awsSecretsConfig = {
       description:
         "Password of the role the other databases connect as (logical replication)",
     },
+    // origin-verify-token (API-23) is added when ORIGIN_VERIFY_TOKEN is set,
+    // with that value (src/config/shared/apicontainer.ts originVerify)
   ] as { key: string; name?: string; description: string }[],
 };

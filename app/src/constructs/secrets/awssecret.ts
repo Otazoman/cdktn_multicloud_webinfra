@@ -8,12 +8,14 @@ export interface AwsSecretsConfig {
   /** Dummy value stored by cdktn (the real value is set with the AWS CLI) */
   initialValue: string;
   recoveryWindowInDays: number;
-  secrets: { key: string; name?: string; description: string }[];
+  /** `value`: set and updated by cdktn instead of the dummy value */
+  secrets: { key: string; name?: string; description: string; value?: string }[];
 }
 
 /**
  * Creates Secrets Manager secrets with a dummy first value. Terraform ignores
- * later changes of the value, which are made outside cdktn.
+ * later changes of the value, which are made outside cdktn. A secret with a
+ * `value` gets that value, and Terraform keeps it up to date.
  */
 export function createAwsSecrets(
   scope: Construct,
@@ -38,10 +40,12 @@ export function createAwsSecrets(
       {
         provider,
         secretId: secret.id,
-        secretString: config.initialValue,
+        secretString: secretConfig.value ?? config.initialValue,
       },
     );
-    version.addOverride("lifecycle", { ignore_changes: ["secret_string"] });
+    if (secretConfig.value === undefined) {
+      version.addOverride("lifecycle", { ignore_changes: ["secret_string"] });
+    }
     secrets.set(secretConfig.key, secret);
   }
   return secrets;

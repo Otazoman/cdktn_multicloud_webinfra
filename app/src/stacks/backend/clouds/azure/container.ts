@@ -158,6 +158,16 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             secretEnv = api.passwordVariables.map((name) => ({ name, secretName }));
             secretRoles = reader.roleAssignments;
           }
+          // API-23: the X-Origin-Verify value, as a secret of the app (the
+          // Key Vault is private); the jobs serve no HTTP and do not get it
+          const { originVerify } = apiContainerConfig;
+          const tokenSecrets =
+            api && originVerify.token
+              ? [{ name: originVerify.secretKey, value: originVerify.token }]
+              : undefined;
+          const tokenEnv = tokenSecrets
+            ? [{ name: originVerify.variable, secretName: originVerify.secretKey }]
+            : [];
           const probes = api && apiContainerConfig.readinessProbe(buildStage());
 
           const aca = createAzureContainerAppResources(
@@ -176,7 +186,9 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
               }),
               env: api ? [...(config.env ?? []), ...api.environment] : config.env,
               keyVaultSecrets,
-              secretEnv,
+              valueSecrets: tokenSecrets,
+              secretEnv:
+                secretEnv || tokenEnv.length > 0 ? [...(secretEnv ?? []), ...tokenEnv] : undefined,
               readinessProbePath: probes ? API_READINESS_PATH : undefined,
               livenessProbePath: probes ? API_LIVENESS_PATH : undefined,
               ignoreImageChanges: isCicdTarget,

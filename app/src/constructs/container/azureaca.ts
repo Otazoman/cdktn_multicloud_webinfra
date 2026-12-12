@@ -39,6 +39,9 @@ export interface AzureContainerAppConfig {
    * variables set from them. The secrets must exist when a revision starts.
    */
   keyVaultSecrets?: { name: string; keyVaultSecretId: string; identityId: string }[];
+  /** Secrets of the app with their value (kept in the Terraform state) */
+  valueSecrets?: { name: string; value: string }[];
+  /** Variables set from the secrets (keyVaultSecrets or valueSecrets) */
   secretEnv?: { name: string; secretName: string }[];
   /** HTTP paths of the readiness / liveness probes on targetPort (default: none) */
   readinessProbePath?: string;
@@ -154,11 +157,17 @@ export function createAzureContainerAppResources(
     registry: config.registry
       ? [{ server: config.registry.server, identity: config.registry.identityId }]
       : undefined,
-    secret: config.keyVaultSecrets?.map((s) => ({
-      name: s.name,
-      keyVaultSecretId: s.keyVaultSecretId,
-      identity: s.identityId,
-    })),
+    secret:
+      config.keyVaultSecrets || config.valueSecrets
+        ? [
+            ...(config.keyVaultSecrets ?? []).map((s) => ({
+              name: s.name,
+              keyVaultSecretId: s.keyVaultSecretId,
+              identity: s.identityId,
+            })),
+            ...(config.valueSecrets ?? []),
+          ]
+        : undefined,
 
     template: {
       container: [

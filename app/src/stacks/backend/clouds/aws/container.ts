@@ -303,6 +303,14 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
               name,
               valueFrom: secret.arn,
             }));
+            // API-23: the X-Origin-Verify value, when ORIGIN_VERIFY_TOKEN is set
+            const { originVerify } = apiContainerConfig;
+            const tokenSecret = originVerify.token
+              ? ctx.dbSecrets?.get(originVerify.secretKey)
+              : undefined;
+            if (tokenSecret) {
+              apiSecrets.push({ name: originVerify.variable, valueFrom: tokenSecret.arn });
+            }
             apiSecretPolicy = new IamRolePolicy(
               scope,
               `ecs-api-secret-policy-${idPart(config.name)}`,
@@ -316,7 +324,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
                     {
                       Effect: "Allow",
                       Action: ["secretsmanager:GetSecretValue"],
-                      Resource: [secret.arn],
+                      Resource: [secret.arn, ...(tokenSecret ? [tokenSecret.arn] : [])],
                     },
                   ],
                 }),

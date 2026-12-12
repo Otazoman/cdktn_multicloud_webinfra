@@ -588,6 +588,61 @@ curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o aw
 unzip -q awscliv2.zip && sudo ./aws/install --update
 ```
 
+### Origin verify token (`ORIGIN_VERIFY_TOKEN`)
+
+`ORIGIN_VERIFY_TOKEN` (optional, in `.env.<env>`) is the value of the
+`X-Origin-Verify` header. The frontend entries (CloudFront, the Google global
+load balancer and the Azure Application Gateway) add this header when they
+forward `/api/*` to the API of the same cloud. The API answers 403 to requests
+without it, except `GET /`, `/healthz` and `/readyz`. When the variable is
+unset, cdktn creates nothing and the API does not check the header.
+
+Generate the value once and keep it in `.env.<env>` (not in Git):
+
+```bash
+openssl rand -hex 32
+```
+
+When the variable is set and the cloud's `features.dbs` is on, cdktn creates the
+secret that holds the value. Unlike the database passwords, cdktn sets the real
+value and keeps it up to date; you do not set it from the work VM.
+
+| Cloud | Where the value is kept |
+|---|---|
+| AWS | Secrets Manager secret `<PROJECT_NAME>-aws-secret-origin-verify-token` |
+| Google Cloud | Secret Manager secret `<PROJECT_NAME>-google-secret-origin-verify-token` |
+| Azure | Secret `origin-verify-token` of the API Container App. The Key Vault is reachable only through its private endpoint, so the value is not stored there |
+
+The API container gets the value as the environment variable
+`ORIGIN_VERIFY_TOKEN`. The scheduled jobs on Google Cloud and Azure do not get
+it (on AWS they run the API task definition, which has it). Like the database admin
+passwords, the value is kept in the Terraform state.
+
+To rotate the value:
+
+1. Change `ORIGIN_VERIFY_TOKEN` in `.env.<env>`.
+2. Deploy the backend stack. Then deploy the frontend stack, whose entries send
+   the header.
+3. Make the API read the new value:
+   - AWS: run the CI/CD pipeline. It registers the task definition from the
+     latest revision, which cdktn has updated.
+   - Google Cloud: the deploy creates a new Cloud Run revision with the new value.
+   - Azure: changing only a Container App secret does not create a new revision.
+     Restart the active revision, or run the pipeline:
+
+     ```bash
+     az containerapp revision restart --name <app> --resource-group <rg> --revision <active-revision>
+     ```
+
+Requests can get 403 for a short time during the change. This is accepted.
+
+Operators who call the API directly send the header with the value from
+`.env.<env>`. Health checks need no header:
+
+```bash
+curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<cloud domain>/graphql ...
+```
+
 ## Known issues
 
 ### Google Cloud — Cloud Run: subnet cannot be deleted (wait 1-2 hours, then destroy again)
