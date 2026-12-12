@@ -513,7 +513,7 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 | D1 ヘッダーを確かめる場所 | アプリ（API）のミドルウェア。3 クラウドで同じ | LB で断れるのは AWS の ALB だけ（Google は Cloud Armor で月約 12 ドル〜か未確認の回避策、Azure Application Gateway は WAF_v2 なしでは断れず月約 190 ドル増）。混在すると値の入れ場所と確かめ方が 3 通りになる |
 | D2 確認の対象から外すパス | `/`・`/healthz`・`/readyz`（と `/api` を付けた同じパス）。GET でデータを返さない | LB のヘルスチェックと Route 53 のヘルスチェックは任意のヘッダーを付けられない |
 | D3 入口からの経路 | `/api/*` は同じクラウドの API へ（他のクラウドには振り分けない）。公開の名前のヘルスチェックのパスは、API の経路を持つサイトでは `/api/readyz` にする（API が落ちたクラウドも重み付けから外れる） | — |
-| D4 ヘッダーの値 | `.env.<env>` に 1 つ置く（DB の管理者のパスワードと同じ扱い。Terraform の state にも入る）。cdktn が、入口の設定と各クラウドの API のシークレットストアに入れる。新旧 2 つを受け付ける仕組みは作らない（入れ替えのときの短い 403 は許容） | 利用者の判断（移行は考えない） |
+| D4 ヘッダーの値 | `.env.<env>` に 1 つ置く（DB の管理者のパスワードと同じ扱い。Terraform の state にも入る）。cdktn が入口の設定に入れ、API には AWS は Secrets Manager、Google Cloud は Secret Manager（どちらも cdktn が値を入れる）、Azure は Container App のシークレット（Key Vault はプライベートエンドポイントからしか入れないため）で渡す。新旧 2 つを受け付ける仕組みは作らない（入れ替えのときの短い 403 は許容） | 利用者の判断（移行は考えない） |
 | D5 `api.<cloud>test…` | 残す（入口からの転送先と、D2 のパスのため）。ヘッダーのない要求は 403 | — |
 | D6 スタックの独立 | 保つ。入口からの転送先は名前（設定）で指定し、frontend は backend の値を参照しない | — |
 | 運用者の確認 | ヘッダー付きで直接呼ぶ（`curl -H "<ヘッダー名>: $値" https://api.<cloud>test…/graphql`）。手順書の基本にする | フロントエンドがない構成でも使える |
@@ -548,7 +548,7 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 | Azure | App Gateway に、FQDN（`api.azuretest…`）のバックエンドプールと、パスのルール `/api/*` を足す | 書き換えのルール（リクエストヘッダーの追加。Basic でも使える） | Basic のルール数の上限（5）とパスのルール |
 
 - 設定: `src/config/frontend/sites.ts` のサイトに、API の経路（使うか、転送先の名前の決め方）を足す。名前は既定で `api.<そのクラウドの PUBLIC_DOMAIN>`。
-- backend: 各クラウドの API のシークレットストア（Secrets Manager・Secret Manager・Key Vault）にヘッダーの値を入れ、API の環境変数に渡す。値は cdktn が入れる（DB のパスワードの A' と違い、ダミーではない）。
+- backend: API には AWS は Secrets Manager、Google Cloud は Secret Manager、Azure は Container App のシークレット（Key Vault はプライベートエンドポイントからしか入れないため）でヘッダーの値を渡し、API の環境変数に渡す。値は cdktn が入れる（DB のパスワードの A' と違い、ダミーではない）。
 
 ### 16.4 GitHub Actions の配信（cdktn が作るもの）
 

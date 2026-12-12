@@ -71,6 +71,22 @@ export const apiContainerConfig = {
    */
   passwordSecretKey: "db-api-password",
   /**
+   * API-23 (app/docs/ai/feat05_frontend_design.md §16): value the frontend
+   * entries send in the X-Origin-Verify header when they forward /api/*; the
+   * API rejects the other requests except its health endpoints. Read from
+   * ORIGIN_VERIFY_TOKEN (.env.<env>); unset: nothing is created and the API
+   * does not check. Set on the API container as `variable`. AWS / Google
+   * Cloud: a secret whose value cdktn sets and updates (`secretKey`;
+   * src/config/backend/<cloud>/secret.ts). Azure: a secret of the Container
+   * App itself, since the Key Vault is reachable only through its private
+   * endpoint.
+   */
+  originVerify: {
+    token: process.env.ORIGIN_VERIFY_TOKEN?.trim() || undefined,
+    secretKey: "origin-verify-token",
+    variable: "ORIGIN_VERIFY_TOKEN",
+  },
+  /**
    * Azure: reference the Key Vault secret from the Container App. A Container
    * App cannot start a revision whose Key Vault secret does not exist, and
    * the secret is created from the Azure VM after the vault (FEAT-01 §7):

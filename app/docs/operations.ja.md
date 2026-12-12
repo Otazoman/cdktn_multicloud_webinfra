@@ -402,6 +402,47 @@ curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o aw
 unzip -q awscliv2.zip && sudo ./aws/install --update
 ```
 
+### オリジン検証トークン（`ORIGIN_VERIFY_TOKEN`）
+
+`ORIGIN_VERIFY_TOKEN`（任意。`.env.<環境名>` に書く）は、`X-Origin-Verify` ヘッダーの値です。フロントエンドの入口（CloudFront、Google のグローバル LB、Azure の Application Gateway）は、`/api/*` を同じクラウドの API に転送するとき、このヘッダーを付けます。API は、ヘッダーのないリクエストに 403 を返します。ただし `GET /`、`/healthz`、`/readyz` は除きます。変数が未設定のときは、cdktn は何も作らず、API もヘッダーを確認しません。
+
+値は一度だけ作り、`.env.<環境名>` に保存します（Git には入れない）:
+
+```bash
+openssl rand -hex 32
+```
+
+変数を設定し、そのクラウドの `features.dbs` が有効なとき、cdktn は値を保存するシークレットを作ります。DB のパスワードと違い、cdktn が本当の値を入れ、最新に保ちます。作業用の VM から値を入れる必要はありません。
+
+| クラウド | 値の保存先 |
+|---|---|
+| AWS | Secrets Manager のシークレット `<PROJECT_NAME>-aws-secret-origin-verify-token` |
+| Google Cloud | Secret Manager のシークレット `<PROJECT_NAME>-google-secret-origin-verify-token` |
+| Azure | API の Container App のシークレット `origin-verify-token`。Key Vault はプライベートエンドポイントからしか接続できないため、Key Vault には保存しない |
+
+API のコンテナは、値を環境変数 `ORIGIN_VERIFY_TOKEN` で受け取ります。Google Cloud と Azure の定期実行のジョブは受け取りません（AWS のジョブは API のタスク定義で動くので、値を持ちます）。DB の管理者のパスワードと同じく、値は Terraform の state に残ります。
+
+値を変えるとき（ローテーション）:
+
+1. `.env.<環境名>` の `ORIGIN_VERIFY_TOKEN` を変えます。
+2. backend スタックを deploy します。その後、フロントエンドのスタックを deploy します。入口がヘッダーを送るためです。
+3. API が新しい値を読むようにします:
+   - AWS: CI/CD のパイプラインを実行します。パイプラインは、cdktn が更新した最新のリビジョンからタスク定義を登録します。
+   - Google Cloud: deploy で、新しい値を持つ Cloud Run のリビジョンが作られます。
+   - Azure: Container App のシークレットだけを変えても、新しいリビジョンは作られません。有効なリビジョンを再起動するか、パイプラインを実行します:
+
+     ```bash
+     az containerapp revision restart --name <app> --resource-group <rg> --revision <有効なリビジョン>
+     ```
+
+変更の間、短い時間リクエストが 403 になることがあります。これは許容しています。
+
+API を直接呼ぶ運用担当者は、`.env.<環境名>` の値を使ってヘッダーを付けます。ヘルスチェックはヘッダーが不要です:
+
+```bash
+curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<クラウドのドメイン>/graphql ...
+```
+
 ## 既知の問題
 
 ### Google Cloud — Cloud Run: サブネットを削除できない（1〜2 時間待ってから、もう一度 destroy）

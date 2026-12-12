@@ -145,5 +145,6 @@ ECS サービスはタスク定義の変更を無視します（CI/CD が新し�
 | `ALERT_EMAILS` | アラートの通知先のアドレス（カンマ区切り） | `src/config/shared/notifications.ts`（各クラウドの通知先 `ops`） | Git に入れない |
 | `FRONTEND_ALERT_EMAILS` | フロントエンドのアラートの通知先のアドレス（カンマ区切り）。任意 | `src/config/frontend/notification.ts`（既定: `ALERT_EMAILS`） | Git に入れない。[frontend.ja.md](frontend.ja.md) を参照 |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Key Vault のシークレットを設定できるオブジェクト ID（カンマ区切り） | `src/config/backend/azure/secret.ts`（`secretsOfficerPrincipalIds`） | 秘密の値ではないが、テナントごとの値なので Git に入れない |
+| `ORIGIN_VERIFY_TOKEN` | 任意。フロントエンドが API に送る `X-Origin-Verify` ヘッダーの値。空のときは確認しない | `src/config/shared/apicontainer.ts`（`token`） | 秘密の値。[operations.ja.md](../operations.ja.md) の「シークレット」を参照 |
 
 引用符: `.env.<環境名>` は Docker Compose が読みます。`$` を含む値は**シングルクォート**で囲みます（囲まないと、ダブルクォートの中でも `$...` が展開されます）。` #` を含む値も引用符で囲みます。

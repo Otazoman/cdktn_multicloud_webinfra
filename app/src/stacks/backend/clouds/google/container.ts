@@ -138,6 +138,9 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
             : undefined;
           let apiSecretAccess: SecretManagerSecretIamMember | undefined;
           let secretEnvironment: { name: string; secret: string }[] | undefined;
+          // API-23: the X-Origin-Verify value (the service only; the jobs serve no HTTP)
+          let tokenAccess: SecretManagerSecretIamMember | undefined;
+          let tokenEnvironment: { name: string; secret: string }[] = [];
           if (api) {
             const secret = ctx.dbSecrets?.get(apiContainerConfig.passwordSecretKey);
             if (!secret) {
@@ -165,6 +168,23 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
               name,
               secret: secret.secretId,
             }));
+            const { originVerify } = apiContainerConfig;
+            const tokenSecret = originVerify.token
+              ? ctx.dbSecrets?.get(originVerify.secretKey)
+              : undefined;
+            if (tokenSecret) {
+              tokenAccess = new SecretManagerSecretIamMember(
+                scope,
+                `run-api-token-access-${idPart(config.name)}`,
+                {
+                  provider: googleProvider,
+                  secretId: tokenSecret.id,
+                  role: "roles/secretmanager.secretAccessor",
+                  member: `serviceAccount:${project.number}-compute@developer.gserviceaccount.com`,
+                },
+              );
+              tokenEnvironment = [{ name: originVerify.variable, secret: tokenSecret.secretId }];
+            }
           }
           const probes = api && apiContainerConfig.readinessProbe(buildStage());
 
@@ -176,7 +196,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
               cpu: config.cpu,
               memory: config.memory,
               environment: api?.environment,
-              secretEnvironment,
+              secretEnvironment: secretEnvironment && [...secretEnvironment, ...tokenEnvironment],
               startupProbePath: probes ? API_READINESS_PATH : undefined,
               livenessProbePath: probes ? API_LIVENESS_PATH : undefined,
             },
@@ -193,6 +213,9 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
           // Cloud Run checks the access to the secrets when it creates a revision
           if (apiSecretAccess) {
             addTerraformDependency(res.service, apiSecretAccess);
+          }
+          if (tokenAccess) {
+            addTerraformDependency(res.service, tokenAccess);
           }
 
           cloudRunServices[config.name] = res.service;
