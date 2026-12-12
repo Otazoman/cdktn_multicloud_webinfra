@@ -33,7 +33,7 @@
 
 ## 5. VPN（ほかのクラウドとつなぐ場合）
 
-1. `src/stacks/backend/vpnresources.ts`: OCI のゲートウェイを `hubGatewaySteps` に追加します（`isCloudConnected("oci")` で判定）。
+1. `src/stacks/backend/vpn/orchestrator.ts`: OCI のゲートウェイを `hubGatewaySteps` に追加します（`isCloudConnected("oci")` で判定）。
 2. `src/stacks/backend/vpn/<ペア>.ts`: ペアごとに 1 モジュール（例: `ociAzureVpn.ts`）。シグネチャは `(ctx, resources, isSingleTunnel)` です。`pairwiseConnectionSteps` に登録します。
 3. `src/config/backend/vpn/addressplan.ts`: ペアの BGP の内側のアドレス。Azure とつなぐペアの場合は、`AZURE_APIPA_SOURCES`（`src/stacks/backend/vpn/helpers.ts`）に項目を追加します。
 4. `src/stacks/backend/vpn/types.ts`: `VpnResources.gateways` にゲートウェイを追加し、必要なら `VpnConnectionResources` にリソースの種類を追加します。
@@ -42,14 +42,14 @@
 
 ## 6. プライベート DNS（必要な場合）
 
-OCI 側の `src/stacks/backend/privatezone/oci.ts` を追加し、`src/stacks/backend/privatezoneresources.ts` から呼び出します。
+OCI 側の `src/stacks/backend/privatezone/oci.ts` を追加し、`src/stacks/backend/privatezone/orchestrator.ts` から呼び出します。
 
 ## 7. Base: 公開ゾーン（任意）
 
 クラウドに公開の DNS ゾーンがある場合（`clouds.oci.features.dns`）に必要です。base のスタックが作ります。
 
 1. `src/config/publiczones.ts`: `publicZoneConfigs` に項目（`build`、`cloud: "oci"`、`domain`）を追加します。ドメインは `src/config/shared/oci/common.ts` から取ります。
-2. `src/stacks/base/publiczones/oci.ts`: ゾーンを作ります。`isFeatureEnabled("oci", "dns")` で判定します（`aws.ts` と同じ）。`src/stacks/base/publiczoneresources.ts` から呼び出します。
+2. `src/stacks/base/publiczones/oci.ts`: ゾーンを作ります。`isFeatureEnabled("oci", "dns")` で判定します（`aws.ts` と同じ）。`src/stacks/base/publiczones/orchestrator.ts` から呼び出します。
 3. `src/shared/types.ts`: `PublicZones` に `oci` を追加します。
 4. `src/shared/publiczonenames.ts`: ゾーンに名前の関数が必要な場合に追加します（`googlePublicZoneName()` と同じ）。
 

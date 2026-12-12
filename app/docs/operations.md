@@ -129,7 +129,7 @@ deployed the same way at every stage.
 | 4 | Set the passwords on every cloud: `scripts/secrets-set.sh <cloud>` (application repository; "Secrets" below) | AWS and Google Cloud: Cloud Shell or their VM; Azure: its VM |
 | 5 | `npm run build-stage -- 2`, then `cdktn deploy base backend frontend`. A cluster without the private DNS (`hostZones` off): `npm run build-stage -- 2 --azure-db-ip <ip>` (below) | cdktn container |
 | 6 | Set up the databases (application repository, getting-started): a cluster with `scripts/cluster-setup.sh <cloud>` on one VM, clouds alone with `scripts/node-setup.sh <cloud>` on each cloud's VM. Without the private DNS, put the line the deploy printed (output `cluster-setup-hosts`) before the command | VM |
-| 7 | Deploy the API: right after the infrastructure is built there is no new commit to merge and the registries are empty, so run each cloud's pipeline once (application repository: getting-started, "Deploy"). Pipelines: `api-service-cicd` (`src/config/backend/aws/cicd/cicdsettings.ts`), `github-push-trigger` (`src/config/backend/google/cicdsettings.ts`), `multicloud-api-deploy` (`src/config/shared/azure/cicd.ts`). The build results are emailed (Azure DevOps to the person who ran it; AWS and Google Cloud to `ALERT_EMAILS`, "Alerting" below) | Cloud Shell, Azure DevOps |
+| 7 | Deploy the API: right after the infrastructure is built there is no new commit to merge and the registries are empty, so run each cloud's pipeline once (application repository: getting-started, "Deploy"). Pipelines: `api-service-cicd` (`src/config/backend/aws/cicd.ts`), `github-push-trigger` (`src/config/backend/google/cicd.ts`), `multicloud-api-deploy` (`src/config/shared/azure/cicd.ts`). The build results are emailed (Azure DevOps to the person who ran it; AWS and Google Cloud to `ALERT_EMAILS`, "Alerting" below) | Cloud Shell, Azure DevOps |
 | 8 | `npm run build-stage -- 3`, then `cdktn deploy base backend frontend`: the load balancers and platforms use `/readyz` and `/healthz`, and the journal pruning jobs are created. Every deploy prints the API's health check URL behind each load balancer (output `api-health-urls`; `cdktn output` prints it again) | cdktn container |
 
 Later releases of the API need no `cdktn deploy`: merging into the
@@ -290,7 +290,7 @@ storage and delete them.
 |---|---|---|---|
 | AWS | `awsLogArchiveConfig` (`src/config/backend/aws/monitoring.ts`) | `mode: "firehose"`: subscription filter → Firehose → S3 (continuous, `<prefix>/YYYY/MM/DD/HH/`, gzip). `mode: "export"`: EventBridge Scheduler → Lambda (`assets/lambda/cwl-export`) → export task → S3 (daily, `<prefix>/YYYY/MM/DD/`) | `logGroups` (names from `cloudwatchlogs.ts`) |
 | Google Cloud | `googleLogArchiveConfig` (`src/config/backend/google/monitoring.ts`) | Log sink → Cloud Storage (hourly batches) | Cloud Run services (`cloudRunServices`, default: all built) or `filter` |
-| Azure | `azureLogArchiveConfig` (`src/config/backend/azure/azuremonitor.ts`) | Diagnostic settings of the Container Apps environments → storage account (`insights-logs-<category>`, hourly) | Environments with `logs: true` (`acaEnvironments`, default: all) |
+| Azure | `azureLogArchiveConfig` (`src/config/backend/azure/monitoring.ts`) | Diagnostic settings of the Container Apps environments → storage account (`insights-logs-<category>`, hourly) | Environments with `logs: true` (`acaEnvironments`, default: all) |
 
 - `deleteOnDestroy: true` (default) deletes the archive with its contents on
   destroy. With `false`, S3 / Cloud Storage keep `force_destroy = false` and
@@ -309,7 +309,7 @@ storage and delete them.
 
 ## Azure — Let's Encrypt certificate of the Application Gateway
 
-With `mode: "LETS_ENCRYPT"` (`src/config/shared/azure/applicationgateway.ts`), the
+With `mode: "LETS_ENCRYPT"` (`src/config/shared/azure/applicationgateways.ts`), the
 deploy starts the renewal job once and waits for the certificate
 (`[cert-job-wait]` lines); afterwards the job runs daily and renews the
 certificate 30 days before it expires. Nothing has to be done.
@@ -387,7 +387,7 @@ operations guide describes the errors and what to do.
 |---|---|---|---|
 | AWS | `src/config/backend/aws/monitoring.ts` (`awsAlertingConfig`) | `notificationTargets` (one SNS topic per target, one email subscription per address) | `metricFilters` (log groups from `cloudwatchlogs.ts`), `alarms`, `uptimeCheck` |
 | Google Cloud | `src/config/backend/google/monitoring.ts` (`googleAlertingConfig`) | `notificationTargets` (one email notification channel per address) | `logMetrics`, `alertPolicies`, `uptimeCheck` |
-| Azure | `src/config/backend/azure/azuremonitor.ts` | `azureMonitorConfig.actionGroups` | `azureAlertingConfig.logAlerts` (scheduled query rules, v2 API), `azureAlertingConfig.metricAlerts`, `azureAlertingConfig.uptimeCheck` |
+| Azure | `src/config/backend/azure/monitoring.ts` | `azureMonitorConfig.actionGroups` | `azureAlertingConfig.logAlerts` (scheduled query rules, v2 API), `azureAlertingConfig.metricAlerts`, `azureAlertingConfig.uptimeCheck` |
 
 - Switching alerts off: `enabled: false` on an entry of `alarms` /
   `alertPolicies` / `metricAlerts` does not create it (default: created);
@@ -433,7 +433,7 @@ Virginia).
 
 The `frontend` stack watches the certificates of the frontend sites
 (`src/stacks/frontend/monitoring.ts`; thresholds and recipients in
-`src/config/frontend/notifications.ts`). The alerts go to `FRONTEND_ALERT_EMAILS`
+`src/config/frontend/notification.ts`). The alerts go to `FRONTEND_ALERT_EMAILS`
 in `.env.<env>` (comma-separated), or to `ALERT_EMAILS` when that is not set.
 
 | Cloud | What is watched | Fires when |
@@ -457,9 +457,9 @@ afterwards.
 
 | Cloud | Store | Created by cdktn | Real value | Config |
 |---|---|---|---|---|
-| AWS | Secrets Manager | Secrets with the value `CHANGE_ME` | `aws secretsmanager put-secret-value` | `src/config/backend/aws/secrets.ts` |
-| Google Cloud | Secret Manager | Secrets with a first version `CHANGE_ME` | `gcloud secrets versions add` (new version) | `src/config/backend/google/secrets.ts` |
-| Azure | Key Vault (private endpoint only) | The vault and the role assignments; **no secrets** | `az keyvault secret set` (from the Azure VM only) | `src/config/backend/azure/secrets.ts` |
+| AWS | Secrets Manager | Secrets with the value `CHANGE_ME` | `aws secretsmanager put-secret-value` | `src/config/backend/aws/secret.ts` |
+| Google Cloud | Secret Manager | Secrets with a first version `CHANGE_ME` | `gcloud secrets versions add` (new version) | `src/config/backend/google/secret.ts` |
+| Azure | Key Vault (private endpoint only) | The vault and the role assignments; **no secrets** | `az keyvault secret set` (from the Azure VM only) | `src/config/backend/azure/secret.ts` |
 
 Secret names (default names; see the config files):
 
@@ -682,7 +682,7 @@ Error: ECR Repository (<name>) not empty, consider using force_delete: ... Repos
 ```
 
 CI/CD pushes images to the ECR repository, and a repository with images
-cannot be deleted. `ecr.forceDelete` (`src/config/backend/aws/cicd/cicdsettings.ts`,
+cannot be deleted. `ecr.forceDelete` (`src/config/backend/aws/cicd.ts`,
 default `true`) deletes the images with the repository. It takes effect after
 a `cdktn deploy`: a repository deployed before this setting existed (or with
 `false`) must be deleted by hand, then destroy again:

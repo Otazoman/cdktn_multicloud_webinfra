@@ -9,7 +9,7 @@
 ```text
 app.ts
  └ src/stacks/base/basestack.ts                   公開ゾーンと NS の委任（最初に deploy）
- │   ├ src/stacks/base/publiczoneresources.ts        クラウドの公開ゾーン
+ │   ├ src/stacks/base/publiczones/orchestrator.ts        クラウドの公開ゾーン
  │   │   └ src/stacks/base/publiczones/<cloud>.ts    ゾーンを作る（features.dns）
  │   └ src/shared/publicdnsdelegation.ts      親ゾーンへの公開ゾーンの NS レコード
  └ src/stacks/backend/backendstack.ts             それ以外。クラウドの名前を知らない
@@ -17,8 +17,8 @@ app.ts
  │   ├ src/stacks/backend/clouds/registry.ts                  登録されたクラウドのモジュールをすべて実行する
  │   │   └ src/stacks/backend/clouds/<cloud>/index.ts         基盤（ネットワークなど）+ 機能のモジュール
  │   │       └ src/stacks/backend/clouds/<cloud>/<feature>.ts dns（検索のみ）/ storage / database / compute / container / cicd
- │   ├ src/stacks/backend/vpnresources.ts           クラウド間の VPN        (+ src/stacks/backend/vpn/<pair>.ts)
- │   └ src/stacks/backend/privatezoneresources.ts   クラウド間のプライベート DNS (+ src/stacks/backend/privatezone/<cloud>.ts)
+ │   ├ src/stacks/backend/vpn/orchestrator.ts           クラウド間の VPN        (+ src/stacks/backend/vpn/<pair>.ts)
+ │   └ src/stacks/backend/privatezone/orchestrator.ts   クラウド間のプライベート DNS (+ src/stacks/backend/privatezone/<cloud>.ts)
  └ src/stacks/frontend/frontendstack.ts               静的サイトと公開の名前。base だけに依存する
      ├ src/stacks/frontend/<cloud>/staticsites.ts    クラウドごとの静的サイト
      ├ src/stacks/frontend/publicname.ts             公開の名前（重み付きのレコード）

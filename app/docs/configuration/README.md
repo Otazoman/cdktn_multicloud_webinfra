@@ -49,3 +49,17 @@ The way a resource's real name is set depends on the resource group. Each table 
 | `<thing>Names: [...]` / `{ <key>: name }` | VPN (customer gateways, tunnels, connections), DNS forwarding rules, Google log routes | Names listed in order (one per tunnel or gateway) or by key (domain, route). Omitted entries use the default name |
 
 Changing a real name replaces the resource. To keep the Terraform address when renaming, set `key` to the old value (see above).
+
+## Backend settings shared by the clouds
+
+The backend settings that more than one cloud uses are defined in the files below. Each definition stays next to the code of its cloud (for the CI/CD of each cloud, see [aws.md](aws.md), [google.md](google.md) and [azure.md](azure.md)). This table is the index of these settings; it replaces the former `src/config/backend/crosscloud.ts`.
+
+| Setting | File |
+|---|---|
+| CI/CD: repository and trigger | `src/config/backend/cicd.ts` |
+| CI/CD: AWS (`awsCicdConfigs`) | `src/config/backend/aws/cicd.ts` |
+| CI/CD: Google Cloud (`googleCicdConfigs`) | `src/config/backend/google/cicd.ts` |
+| CI/CD: Azure DevOps (`azureDevOpsConfig`) | `src/config/shared/azure/cicd.ts` (in `shared/` because `src/providers/providers.ts` reads it) |
+| Replication monitoring | `src/config/backend/replicationmonitoring.ts` |
+| API container | `src/config/shared/apicontainer.ts` |
+| VPN address plan | `src/config/backend/vpn/addressplan.ts` |

@@ -79,7 +79,7 @@ cdktn get    # .gen/ を生成する（Azure DevOps の provider、cdktf.json）
 | `GOOGLE_AZURE_VPN_PRESHARED_KEY` | Google Cloud ↔ Azure の VPN トンネルの事前共有鍵 |
 | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | サービスプリンシパル「DevOpsInfrastructure」のオブジェクト ID（Azure の CI/CD、5 章「Azure」の手順 10）。秘密の値ではないが、テナントごとの値なので Git に入れない |
 | `ALERT_EMAILS` | すべてのクラウドのアラート（`features.alerting`）を受け取るアドレス（カンマ区切り）。Git に入れない。AWS は最初に各アドレスへ確認のメールを送る |
-| `FRONTEND_ALERT_EMAILS` | 任意。フロントエンドのアラート（証明書の期限、更新ジョブ）を受け取るアドレス（カンマ区切り）。空のときは `ALERT_EMAILS` を使う。Git に入れない（`src/config/frontend/notifications.ts`） |
+| `FRONTEND_ALERT_EMAILS` | 任意。フロントエンドのアラート（証明書の期限、更新ジョブ）を受け取るアドレス（カンマ区切り）。空のときは `ALERT_EMAILS` を使う。Git に入れない（`src/config/frontend/notification.ts`） |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Azure の VM から Key Vault に DB のシークレットを入れるユーザーのオブジェクト ID（カンマ区切り）。`az ad signed-in-user show --query id -o tsv` で確認できる。ないと `az keyvault secret set` が `ForbiddenByRbac` で失敗する。秘密の値ではないが、テナントごとの値なので Git に入れない |
 
 `.env.<環境名>` は Docker Compose が読みます。次の値は引用符で囲んでください。
@@ -659,8 +659,8 @@ App をインストールするには、GitHub のリポジトリの管理者権
 |---|---|---|
 | `$GITHUB_OWNER`、`$GITHUB_REPO` | `src/config/backend/cicd.ts` | `appRepository`（全クラウドで共通） |
 | ビルドを起動するブランチ | `src/config/backend/cicd.ts` | `cicdTrigger.branches`（`byEnv`。dev `dev`、stg `staging`、prod `prod`） |
-| `$AWS_CONNECTION_NAME` | `src/config/backend/aws/cicd/cicdsettings.ts` | `codebuild.codeConnectionName`（`byEnv`。既定は `multicloud-github`）。ARN は plan のときに名前から引きます |
-| `$GCP_CONNECTION_NAME` | `src/config/backend/google/cicdsettings.ts` | `githubTrigger.connectionName`（接続は `cloudbuildPrivatePool.location` のリージョン、つまり `$GCP_REGION` に作ります） |
+| `$AWS_CONNECTION_NAME` | `src/config/backend/aws/cicd.ts` | `codebuild.codeConnectionName`（`byEnv`。既定は `multicloud-github`）。ARN は plan のときに名前から引きます |
+| `$GCP_CONNECTION_NAME` | `src/config/backend/google/cicd.ts` | `githubTrigger.connectionName`（接続は `cloudbuildPrivatePool.location` のリージョン、つまり `$GCP_REGION` に作ります） |
 | `$ADO_ORG`、`$ADO_PROJECT`、手順 7 のサービス接続の名前（`github.com_$GITHUB_OWNER`） | `src/config/shared/azure/cicd.ts` | `organization`、`project`、`githubServiceConnectionName`（`byEnv`）。手順 8 のサービスプリンシパルは設定ファイルへの記載不要（cdktn は `ARM_CLIENT_ID` / `ARM_CLIENT_SECRET` / `ARM_TENANT_ID` でサインインする） |
 | 手順 10 のオブジェクト ID | `.env.<環境名>` | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` |
 

@@ -71,9 +71,9 @@ Check the policy in the parent account before `cdktn deploy` (the user runs the 
 
 An alias record (AWS) and plain `A` records (Google, Azure) in one weighted set, each with a health check: the combination is not verified yet. Check on dev that Route 53 accepts the health check on the alias record and that a cloud whose health check fails leaves the answer (open FEAT-05 §12).
 
-### Certificate expiry and renewal monitoring (`notifications.ts`)
+### Certificate expiry and renewal monitoring (`notification.ts`)
 
-`src/config/frontend/notifications.ts`: recipients default to `ALERT_EMAILS` (`src/config/shared/notifications.ts`); set `FRONTEND_ALERT_EMAILS` in `.env.<env>` (comma-separated) to send the frontend alerts elsewhere.
+`src/config/frontend/notification.ts`: recipients default to `ALERT_EMAILS` (`src/config/shared/notifications.ts`); set `FRONTEND_ALERT_EMAILS` in `.env.<env>` (comma-separated) to send the frontend alerts elsewhere.
 
 | Cloud | What | Threshold setting |
 |---|---|---|
@@ -233,7 +233,7 @@ What the synthesis creates (the frontend VNet, the site's storage and gateway, a
 - VNet `10.200.0.0/16` (`frontendAzureNetworkConfig.vnetAddressSpace`) with the subnet `10.200.0.0/24` for the gateways only. It does not overlap the backend's VNets (`10.0.0.0/16`, `10.1.0.0/16`, `10.2.0.0/16`, `10.100.0.0/16`); the frontend test checks it.
 - Storage account (StorageV2, LRS, TLS 1.2 at least, HTTPS only, no public blob containers) with the static website. The gateway's backend is the account's web endpoint (`primary_web_host`): HTTPS on 443, Host header set to that host name, and the probe uses the same host name.
 - Gateway: static public IP (Standard), HTTPS listener per host name on 443 with the certificate, and an HTTP listener per host name on 80 that redirects to the HTTPS listener (with a certificate), or serves the site (without one). Several sites on one gateway are told apart by Host.
-- `LETS_ENCRYPT` only: a Key Vault `multicloud-fe-kv-001` (`src/config/frontend/azure/keyvault.ts`, globally unique name, 3-24 characters) with **public network access enabled and RBAC only** (no private endpoint, no private DNS zone). The gateway's user-assigned identity gets "Key Vault Secrets User" on it. A Container Apps environment without a VNet (`frontend-cert-env`) runs the renewal job of each gateway (`src/constructs/container/azurecertjob.ts`, the backend's script `scripts/azure/cert-renew.sh`): its system identity gets "DNS Zone Contributor" on the Azure public zone and "Key Vault Certificates Officer" on the vault. The deploy starts the job once and waits for it (`scripts/azure-cert-job-wait.sh`), so the certificate exists before the gateway is created. The gateway references the certificate without a version, so renewals are picked up.
+- `LETS_ENCRYPT` only: a Key Vault `multicloud-fe-kv-001` (`src/config/frontend/azure/keyvault.ts`, globally unique name, 3-24 characters) with **public network access enabled and RBAC only** (no private endpoint, no private DNS zone). The gateway's user-assigned identity gets "Key Vault Secrets User" on it. A Container Apps environment without a VNet (`frontend-cert-env`) runs the renewal job of each gateway (`src/constructs/container/azurecertjob.ts`, the backend's script `scripts/azure/cert-renew.sh`): its system identity gets "DNS Zone Contributor" on the Azure public zone and "Key Vault Certificates Officer" on the vault. The deploy starts the job once and waits for it (`scripts/azure/cert-job-wait.sh`), so the certificate exists before the gateway is created. The gateway references the certificate without a version, so renewals are picked up.
 - A record of each host name in the Azure public zone (`features.dns`), pointing to the gateway's public IP.
 
 Outputs: storage account name, web host and gateway public IP (`azure-static-<key>-storage-account-name`, `azure-static-<key>-web-host`, `azure-static-gateway-<gateway key>-ip`).

@@ -96,7 +96,7 @@ CI/CD が API のイメージに切り替えます。ただ、API のデプロ�
 | 4 | すべてのクラウドにパスワードを入れる：`scripts/secrets-set.sh <cloud>`（アプリのリポジトリ。下の「シークレット」） | AWS と Google Cloud は Cloud Shell か VM、Azure は VM |
 | 5 | `npm run build-stage -- 2` の後、`cdktn deploy base backend frontend`。プライベート DNS の無いクラスタ（`hostZones` が無効）は `npm run build-stage -- 2 --azure-db-ip <IP>`（下記） | cdktn のコンテナ |
 | 6 | データベースのセットアップ（アプリのリポジトリの getting-started）：クラスタはどれか1台の VM で `scripts/cluster-setup.sh <cloud>`、クラウド単体は各クラウドの VM で `scripts/node-setup.sh <cloud>`。プライベート DNS が無いときは、deploy が表示した 1 行（出力 `cluster-setup-hosts`）をコマンドの前に付ける | VM |
-| 7 | API のデプロイ：インフラを構築した直後はマージする新しいコミットがなく、レジストリも空なので、各クラウドのパイプラインを 1 回実行する（アプリのリポジトリの getting-started の「デプロイ」）。パイプライン：`api-service-cicd`（`src/config/backend/aws/cicd/cicdsettings.ts`）、`github-push-trigger`（`src/config/backend/google/cicdsettings.ts`）、`multicloud-api-deploy`（`src/config/shared/azure/cicd.ts`）。ビルドの結果はメールで届く（Azure DevOps は実行した人に、AWS と Google Cloud は `ALERT_EMAILS` に。下の「アラート」） | Cloud Shell、Azure DevOps |
+| 7 | API のデプロイ：インフラを構築した直後はマージする新しいコミットがなく、レジストリも空なので、各クラウドのパイプラインを 1 回実行する（アプリのリポジトリの getting-started の「デプロイ」）。パイプライン：`api-service-cicd`（`src/config/backend/aws/cicd.ts`）、`github-push-trigger`（`src/config/backend/google/cicd.ts`）、`multicloud-api-deploy`（`src/config/shared/azure/cicd.ts`）。ビルドの結果はメールで届く（Azure DevOps は実行した人に、AWS と Google Cloud は `ALERT_EMAILS` に。下の「アラート」） | Cloud Shell、Azure DevOps |
 | 8 | `npm run build-stage -- 3` の後、`cdktn deploy base backend frontend`：ロードバランサーとコンテナ基盤が `/readyz`・`/healthz` を使い、変更履歴の削除ジョブが作られる。deploy のたびに、各ロードバランサーの API のヘルスチェック用の URL が表示される（出力 `api-health-urls`。`cdktn output` でも表示できる） | cdktn のコンテナ |
 
 構築の後の API のリリースでは `cdktn deploy` は不要です（環境のブランチへのマージだけ）。段階は 3 のままです。
@@ -209,7 +209,7 @@ deploy の後は、初回と同じく、シークレットを入れ直し（下�
 |---|---|---|---|
 | AWS | `awsLogArchiveConfig`（`src/config/backend/aws/monitoring.ts`） | `mode: "firehose"`: サブスクリプションフィルター → Firehose → S3（継続的、`<prefix>/YYYY/MM/DD/HH/`、gzip）。`mode: "export"`: EventBridge Scheduler → Lambda（`assets/lambda/cwl-export`）→ エクスポートタスク → S3（1 日 1 回、`<prefix>/YYYY/MM/DD/`） | `logGroups`（`cloudwatchlogs.ts` の名前） |
 | Google Cloud | `googleLogArchiveConfig`（`src/config/backend/google/monitoring.ts`） | ログシンク → Cloud Storage（1 時間ごとにまとめて） | Cloud Run のサービス（`cloudRunServices`。既定は作成したすべて）、または `filter` |
-| Azure | `azureLogArchiveConfig`（`src/config/backend/azure/azuremonitor.ts`） | Container Apps の環境の診断設定 → ストレージアカウント（`insights-logs-<カテゴリ>`、1 時間ごと） | `logs: true` の環境（`acaEnvironments`。既定はすべて） |
+| Azure | `azureLogArchiveConfig`（`src/config/backend/azure/monitoring.ts`） | Container Apps の環境の診断設定 → ストレージアカウント（`insights-logs-<カテゴリ>`、1 時間ごと） | `logs: true` の環境（`acaEnvironments`。既定はすべて） |
 
 - `deleteOnDestroy: true`（既定）では、destroy のときにアーカイブを中身ごと削除します。`false` では、S3 / Cloud Storage は `force_destroy = false` のままになり、Azure のストレージアカウントには `prevent_destroy` が付きます。そのため destroy は失敗します（AWS / Google Cloud では、バケットが空でない間）。アーカイブを残す場合は、destroy の前に state から外してください。
 - AWS の `export` モード: 毎回、終わってから 12 時間以上たった直近の UTC の 1 日分をエクスポートします（ログはエクスポートできるようになるまで最大 12 時間かかります）。エクスポートタスクはアカウントごとに 1 つずつしか動かず、Lambda は 15 分で止まります。ロググループの数を少なくするか、`firehose` を使ってください。
@@ -218,7 +218,7 @@ deploy の後は、初回と同じく、シークレットを入れ直し（下�
 
 ## Azure — Application Gateway の Let's Encrypt の証明書
 
-`mode: "LETS_ENCRYPT"`（`src/config/shared/azure/applicationgateway.ts`）では、deploy が更新ジョブを 1 回起動して証明書を待ちます（`[cert-job-wait]` の行）。その後はジョブが毎日動き、期限の 30 日前に更新します。作業は不要です。
+`mode: "LETS_ENCRYPT"`（`src/config/shared/azure/applicationgateways.ts`）では、deploy が更新ジョブを 1 回起動して証明書を待ちます（`[cert-job-wait]` の行）。その後はジョブが毎日動き、期限の 30 日前に更新します。作業は不要です。
 
 ```bash
 # ホストの Azure CLI: ジョブの実行の一覧と、今すぐ実行する
@@ -276,7 +276,7 @@ AWS では、ジョブは API と同じロググループに出力します。`a
 |---|---|---|---|
 | AWS | `src/config/backend/aws/monitoring.ts`（`awsAlertingConfig`） | `notificationTargets`（通知先ごとに SNS トピック 1 つ、アドレスごとにメールのサブスクリプション 1 つ） | `metricFilters`（`cloudwatchlogs.ts` のロググループ）、`alarms`、`uptimeCheck` |
 | Google Cloud | `src/config/backend/google/monitoring.ts`（`googleAlertingConfig`） | `notificationTargets`（アドレスごとにメールの通知チャネル 1 つ） | `logMetrics`、`alertPolicies`、`uptimeCheck` |
-| Azure | `src/config/backend/azure/azuremonitor.ts` | `azureMonitorConfig.actionGroups` | `azureAlertingConfig.logAlerts`（スケジュールされたクエリルール、v2 API）、`azureAlertingConfig.metricAlerts`、`azureAlertingConfig.uptimeCheck` |
+| Azure | `src/config/backend/azure/monitoring.ts` | `azureMonitorConfig.actionGroups` | `azureAlertingConfig.logAlerts`（スケジュールされたクエリルール、v2 API）、`azureAlertingConfig.metricAlerts`、`azureAlertingConfig.uptimeCheck` |
 
 - アラートを止める：`alarms` / `alertPolicies` / `metricAlerts` の項目に `enabled: false` を書くと、その項目を作りません（既定は作る）。`uptimeCheck.enabled: false` で、そのクラウドの死活監視を作りません。クラウドのアラートをすべて止めるには、`commonsettings.ts` の `alerting` を無効にします。
 - 死活監視の設定：AWS は `requestInterval`（30 秒か 10 秒）と `failureThreshold`。Google は `period`、`timeout`、`selectedRegions`、`failedRegionsAbove`、`duration`。Azure は `frequency`（300・600・900 秒）、`timeout`、`locationCount`（候補 `geoLocations` の先頭から使う地点の数。場所のタグ、例 `apac-jp-kaw-edge`。Microsoft は 5 地点以上を推奨）、`failedLocationCount`（Microsoft は `locationCount - 2` を推奨）。Azure は、テストのために Application Insights（`azureMonitorConfig.applicationInsightsName`）を Log Analytics ワークスペースの上に作ります。
@@ -294,7 +294,7 @@ AWS では、ジョブは API と同じロググループに出力します。`a
 
 ### フロントエンドの証明書の監視
 
-`frontend` のスタックが、フロントエンドのサイトの証明書を監視します（`src/stacks/frontend/monitoring.ts`。しきい値と通知先は `src/config/frontend/notifications.ts`）。通知は `.env.<環境名>` の `FRONTEND_ALERT_EMAILS`（カンマ区切り）に届きます。設定されていなければ `ALERT_EMAILS` に届きます。
+`frontend` のスタックが、フロントエンドのサイトの証明書を監視します（`src/stacks/frontend/monitoring.ts`。しきい値と通知先は `src/config/frontend/notification.ts`）。通知は `.env.<環境名>` の `FRONTEND_ALERT_EMAILS`（カンマ区切り）に届きます。設定されていなければ `ALERT_EMAILS` に届きます。
 
 | クラウド | 監視する内容 | 発報する条件 |
 |---|---|---|
@@ -310,9 +310,9 @@ API と論理レプリケーション（FEAT-01）が使う DB のパスワー�
 
 | クラウド | ストア | cdktn が作るもの | 本当の値の入れ方 | 設定 |
 |---|---|---|---|---|
-| AWS | Secrets Manager | 値が `CHANGE_ME` のシークレット | `aws secretsmanager put-secret-value` | `src/config/backend/aws/secrets.ts` |
-| Google Cloud | Secret Manager | 最初のバージョンが `CHANGE_ME` のシークレット | `gcloud secrets versions add`（新しいバージョン） | `src/config/backend/google/secrets.ts` |
-| Azure | Key Vault（プライベートエンドポイントのみ） | Key Vault とロールの割り当て。**シークレットは作らない** | `az keyvault secret set`（Azure の VM からのみ） | `src/config/backend/azure/secrets.ts` |
+| AWS | Secrets Manager | 値が `CHANGE_ME` のシークレット | `aws secretsmanager put-secret-value` | `src/config/backend/aws/secret.ts` |
+| Google Cloud | Secret Manager | 最初のバージョンが `CHANGE_ME` のシークレット | `gcloud secrets versions add`（新しいバージョン） | `src/config/backend/google/secret.ts` |
+| Azure | Key Vault（プライベートエンドポイントのみ） | Key Vault とロールの割り当て。**シークレットは作らない** | `az keyvault secret set`（Azure の VM からのみ） | `src/config/backend/azure/secret.ts` |
 
 シークレットの名前（既定の名前。設定ファイルを参照）:
 
@@ -468,7 +468,7 @@ unexpected error occured while processing the request"）で失敗すること�
 Error: ECR Repository (<name>) not empty, consider using force_delete: ... RepositoryNotEmptyException
 ```
 
-CI/CD は ECR のリポジトリにイメージを push します。イメージが入っているリポジトリは削除できません。`ecr.forceDelete`（`src/config/backend/aws/cicd/cicdsettings.ts`、既定は `true`）を指定すると、リポジトリをイメージごと削除します。この設定は `cdktn deploy` の後に有効になります。この設定より前に deploy したリポジトリ（または `false` のもの）は、手で削除してから、もう一度 destroy してください。
+CI/CD は ECR のリポジトリにイメージを push します。イメージが入っているリポジトリは削除できません。`ecr.forceDelete`（`src/config/backend/aws/cicd.ts`、既定は `true`）を指定すると、リポジトリをイメージごと削除します。この設定は `cdktn deploy` の後に有効になります。この設定より前に deploy したリポジトリ（または `false` のもの）は、手で削除してから、もう一度 destroy してください。
 
 ```bash
 aws ecr delete-repository --repository-name <name> --force --region ap-northeast-1

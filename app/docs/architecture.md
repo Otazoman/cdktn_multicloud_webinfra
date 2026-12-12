@@ -9,7 +9,7 @@ For the meaning of every setting, see the [configuration reference](configuratio
 ```text
 app.ts
  └ src/stacks/base/basestack.ts                   public DNS zones (deployed first)
- │   ├ src/stacks/base/publiczoneresources.ts        public zones of the clouds
+ │   ├ src/stacks/base/publiczones/orchestrator.ts        public zones of the clouds
  │   │   └ src/stacks/base/publiczones/<cloud>.ts    create the zones (features.dns)
  │   └ src/shared/publicdnsdelegation.ts      NS records of the public zones in the parent zone
  └ src/stacks/backend/backendstack.ts             everything else; knows no cloud names
@@ -17,8 +17,8 @@ app.ts
  │   ├ src/stacks/backend/clouds/registry.ts                  runs every registered cloud module
  │   │   └ src/stacks/backend/clouds/<cloud>/index.ts         foundations (network, ...) + feature modules
  │   │       └ src/stacks/backend/clouds/<cloud>/<feature>.ts dns (lookup) / storage / database / compute / container / cicd
- │   ├ src/stacks/backend/vpnresources.ts           cross-cloud VPN      (+ src/stacks/backend/vpn/<pair>.ts)
- │   └ src/stacks/backend/privatezoneresources.ts   cross-cloud private DNS (+ src/stacks/backend/privatezone/<cloud>.ts)
+ │   ├ src/stacks/backend/vpn/orchestrator.ts           cross-cloud VPN      (+ src/stacks/backend/vpn/<pair>.ts)
+ │   └ src/stacks/backend/privatezone/orchestrator.ts   cross-cloud private DNS (+ src/stacks/backend/privatezone/<cloud>.ts)
  └ src/stacks/frontend/frontendstack.ts               static sites and public names; depends on base only
      ├ src/stacks/frontend/<cloud>/staticsites.ts    static sites per cloud
      ├ src/stacks/frontend/publicname.ts             public names (weighted records)

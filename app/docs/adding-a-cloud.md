@@ -40,7 +40,7 @@ with `resourceName()` as fallback, `addTerraformDependency()` for ordering.
 
 ## 5. VPN (if the cloud connects to others)
 
-1. `src/stacks/backend/vpnresources.ts`: add the OCI gateway to `hubGatewaySteps`
+1. `src/stacks/backend/vpn/orchestrator.ts`: add the OCI gateway to `hubGatewaySteps`
    (guarded by `isCloudConnected("oci")`).
 2. `src/stacks/backend/vpn/<pair>.ts`: one module per pair (e.g. `ociAzureVpn.ts`) with
    the signature `(ctx, resources, isSingleTunnel)`; register it in
@@ -56,7 +56,7 @@ See [networking/vpn.md](networking/vpn.md).
 ## 6. Private DNS (if needed)
 
 Add `src/stacks/backend/privatezone/oci.ts` for the OCI side and call it from
-`src/stacks/backend/privatezoneresources.ts`.
+`src/stacks/backend/privatezone/orchestrator.ts`.
 
 ## 7. Base: public zone (optional)
 
@@ -65,7 +65,7 @@ Needed when the cloud has a public DNS zone (`clouds.oci.features.dns`), created
 1. `src/config/publiczones.ts`: add an entry to `publicZoneConfigs` (`build`, `cloud: "oci"`, `domain`).
    The domain comes from `src/config/shared/oci/common.ts`.
 2. `src/stacks/base/publiczones/oci.ts`: create the zone, guarded by `isFeatureEnabled("oci", "dns")`
-   (as in `aws.ts`). Call it from `src/stacks/base/publiczoneresources.ts`.
+   (as in `aws.ts`). Call it from `src/stacks/base/publiczones/orchestrator.ts`.
 3. `src/shared/types.ts`: add `oci` to `PublicZones`.
 4. `src/shared/publiczonenames.ts`: add a name function if the zone needs one (as `googlePublicZoneName()` does).
 

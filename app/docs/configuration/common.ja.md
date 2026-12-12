@@ -96,7 +96,7 @@ API コンテナの設定（FEAT-01 §9 #5）。各クラウドの CI/CD のデ�
 | `topology` | `cluster`：データベースのあるクラウドで1つのクラスタになる（2つ以上なら `useVpn` とそれらの間の VPN 接続が必要。無ければ合成が失敗する）。`hostZones` があれば API とデータベースはプライベート DNS の名前で接続し、無ければ（費用を抑えるとき）Aurora のクラスタのエンドポイント、Cloud SQL のプライベート IP、構築の段階と一緒に記録した Azure のデータベースのプライベート IP（`npm run build-stage -- 2 --azure-db-ip <IP>`。段階 2 から必須。変わったら記録し直す）で接続し、deploy の最後にアプリの `scripts/cluster-setup.sh` 用の接続先を表示する（出力 `cluster-setup-hosts`）。`independent`：各クラウドが自分のデータで単体で動く | `cluster`、`independent`、`byEnv` | `cluster`。dev は `independent` | 単体のクラウドを後からクラスタにすると、データが残るのは1つのクラウドだけ |
 | `database.privateDnsNames.<cloud>` | 各ノードのデータベースのプライベート DNS 名。他のクラウドの API が使う（`DB_<NODE>_HOST`） | プライベート DNS 名 | `aurora-postgres.aws.inner`、`cloudsql-postgres.google.inner`、`postgres-prod.azure.inner` | クラスタのみ。プライベート DNS のレコードと合わせる |
 | `database.azurePrivateIp` | プライベート DNS の無いクラスタでの Azure のデータベースのプライベート IP | 構築の段階と一緒に記録：`npm run build-stage -- 2 --azure-db-ip <IP>`（`state/<環境名>/build-stage.json`。合成のたびに読む。コンテナの環境変数 `AZURE_DB_PRIVATE_IP` があればそちらが優先） | — | 最初の deploy の後に調べる：`az network private-dns record-set a list -g <リソースグループ> --zone-name privatelink.postgres.database.azure.com --query '[].aRecords[0].ipv4Address' -o tsv` |
-| `passwordSecretKey` | `app_api` のパスワードのシークレット | `src/config/backend/<cloud>/secrets.ts` のキー | `db-api-password` | すべてのクラウドで同じ値 |
+| `passwordSecretKey` | `app_api` のパスワードのシークレット | `src/config/backend/<cloud>/secret.ts` のキー | `db-api-password` | すべてのクラウドで同じ値 |
 | `azureSecretReady` | Container App から Key Vault のシークレットを参照する | 構築の段階 | 段階 2 から有効 | 構築の段階で決まる（`src/config/buildstage.ts`。Azure の VM からシークレットを設定した後に `npm run build-stage -- 2`。[operations.ja.md](../operations.ja.md) の「環境を構築する」） |
 | `readinessProbe` | `/readyz` を readiness（ALB のターゲットグループ、Cloud Run の startup probe、Container Apps の readiness probe）、`/healthz` を liveness に使う | 構築の段階 | 段階 3 で有効 | 仮のイメージは `/` にしか応答しない。CI/CD が API をデプロイした後に `npm run build-stage -- 3` |
 
@@ -138,12 +138,12 @@ ECS サービスはタスク定義の変更を無視します（CI/CD が新し�
 | `GOOGLE_CLOUD_PROJECT` | プロジェクト ID | Google の provider | 実際に使うプロジェクトは `src/config/shared/google/common.ts` の `PROJECT_NAME` |
 | `AWSDB_ROOT_USER`、`AWSDB_ROOT_PASSWORD` | RDS / Aurora のマスターユーザー | `src/config/backend/aws/aurorards/aurorards.ts` | |
 | `GOOGLEDB_ROOT_USER`、`GOOGLEDB_ROOT_PASSWORD` | Cloud SQL の管理者ユーザー | `src/config/backend/google/cloudsql/cloudsql.ts` | |
-| `AZUREDB_ROOT_USER`、`AZUREDB_ROOT_PASSWORD` | Azure Database for PostgreSQL の管理者ユーザー | `src/config/backend/azure/azuredatabase/databases.ts` | |
-| `AZURE_APPGW_SSL_CERT_PASSWORD` | PFX 証明書のパスワード | `src/config/shared/azure/applicationgateway.ts` | PFX を取り込む HTTPS のパターンのときだけ |
+| `AZUREDB_ROOT_USER`、`AZUREDB_ROOT_PASSWORD` | Azure Database for PostgreSQL の管理者ユーザー | `src/config/backend/azure/azuredatabase/database.ts` | |
+| `AZURE_APPGW_SSL_CERT_PASSWORD` | PFX 証明書のパスワード | `src/config/shared/azure/applicationgateways.ts` | PFX を取り込む HTTPS のパターンのときだけ |
 | `GOOGLE_AZURE_VPN_PRESHARED_KEY` | 事前共有鍵 | `src/config/backend/vpn/addressplan.ts` | |
 | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | サービスプリンシパル DevOpsInfrastructure のオブジェクト ID | `src/config/shared/azure/cicd.ts` | Azure の CI/CD のみ。秘密の値ではないが、テナントごとの値なので Git に入れない |
 | `ALERT_EMAILS` | アラートの通知先のアドレス（カンマ区切り） | `src/config/shared/notifications.ts`（各クラウドの通知先 `ops`） | Git に入れない |
-| `FRONTEND_ALERT_EMAILS` | フロントエンドのアラートの通知先のアドレス（カンマ区切り）。任意 | `src/config/frontend/notifications.ts`（既定: `ALERT_EMAILS`） | Git に入れない。[frontend.ja.md](frontend.ja.md) を参照 |
-| `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Key Vault のシークレットを設定できるオブジェクト ID（カンマ区切り） | `src/config/backend/azure/secrets.ts`（`secretsOfficerPrincipalIds`） | 秘密の値ではないが、テナントごとの値なので Git に入れない |
+| `FRONTEND_ALERT_EMAILS` | フロントエンドのアラートの通知先のアドレス（カンマ区切り）。任意 | `src/config/frontend/notification.ts`（既定: `ALERT_EMAILS`） | Git に入れない。[frontend.ja.md](frontend.ja.md) を参照 |
+| `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Key Vault のシークレットを設定できるオブジェクト ID（カンマ区切り） | `src/config/backend/azure/secret.ts`（`secretsOfficerPrincipalIds`） | 秘密の値ではないが、テナントごとの値なので Git に入れない |
 
 引用符: `.env.<環境名>` は Docker Compose が読みます。`$` を含む値は**シングルクォート**で囲みます（囲まないと、ダブルクォートの中でも `$...` が展開されます）。` #` を含む値も引用符で囲みます。

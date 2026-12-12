@@ -2,7 +2,7 @@
 
 [English](aws.md)
 
-ディレクトリ: `src/config/backend/aws/`。`common.ts` と `alb.ts` は、複数のスタックが使うため `src/config/shared/aws/` にあります。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
+ディレクトリ: `src/config/backend/aws/`。`common.ts` と `albs.ts` は、複数のスタックが使うため `src/config/shared/aws/` にあります。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
 
 ## 共通（`common.ts`）
 
@@ -115,7 +115,22 @@
 | `storageEncrypted` | 暗号化 | `boolean` | — | |
 | `tags` | タグ | マップ | — | |
 
-## シークレット（`secrets.ts`、`awsSecretsConfig`、機能 `dbs`）
+### パラメータのファイル
+
+パラメータのファイルは、`{ name, value, applyMethod }` の配列を export する TypeScript のモジュールです。synth のときに読み込まれ（`require`）、パスは `app/` からの相対パスです。最初の export（または default の export）が使われます。
+
+- Aurora のクラスターのパラメータ：`src/config/backend/aws/aurorards/aurorapostgresclusterparameters.ts`。`dbClusterParameterGroupParametersFile` に指定します（すでに使用中。`rds.logical_replication` を設定しています）。
+- Aurora のインスタンスのパラメータ：同じ形式のファイルを作り、`src/config/backend/aws/aurorards/aurorards.ts` の `instanceParameterGroupParametersFile` にそのパスを指定します。インスタンスのパラメータグループは `instanceParameterGroupFamily` も指定したときにだけ作られます。
+- RDS（Aurora ではないインスタンス）のパラメータ：`parameterGroupParametersFile` に、`parameterGroupFamily` と一緒に指定します。
+
+以前のサンプル `src/config/backend/aws/aurorards/postgresparameters.ts`（`shared_preload_libraries` に `pg_stat_statements,pgaudit`、`log_statement` に `ddl` などを設定する RDS の例）は、どの設定からも参照されていなかったため削除しました。復元するには、リポジトリのルートで実行します（`<commit>` は、ファイルを削除したコミット。`git log` の出力の 1 行目）：
+
+```bash
+git log --diff-filter=D --oneline -- app/src/config/backend/aws/aurorards/postgresparameters.ts
+git show <commit>^:app/src/config/backend/aws/aurorards/postgresparameters.ts > app/src/config/backend/aws/aurorards/postgresparameters.ts
+```
+
+## シークレット（`secret.ts`、`awsSecretsConfig`、機能 `dbs`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -127,7 +142,7 @@
 
 ## コンテナ（機能 `containers`）
 
-### ロードバランサー（`alb.ts`、`albConfigs[]`）
+### ロードバランサー（`albs.ts`、`albConfigs[]`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -157,7 +172,7 @@
 | `clusterName` | クラスター（最初にそれを使うサービスが作る） | 文字列 | **必須** | |
 | `cpu`、`memory` | タスクのサイズ | Fargate で有効な文字列（`"256"`、`"512"`） | **必須** | |
 | `desiredCount` | タスク数 | 数値 | **必須** | |
-| `deploymentStrategy` | デプロイの方式 | `"ROLLING"`、`"BLUE_GREEN"` | `ROLLING` | `BLUE_GREEN`：ECS が ALB のリスナーの優先度 1 のルールを書き換えてトラフィックを切り替えるため、cdktn は作成後にその転送先を変更しない（`alb.ts` の `defaultAction` のターゲットグループを変えても、既存のルールには反映されない） |
+| `deploymentStrategy` | デプロイの方式 | `"ROLLING"`、`"BLUE_GREEN"` | `ROLLING` | `BLUE_GREEN`：ECS が ALB のリスナーの優先度 1 のルールを書き換えてトラフィックを切り替えるため、cdktn は作成後にその転送先を変更しない（`albs.ts` の `defaultAction` のターゲットグループを変えても、既存のルールには反映されない） |
 | `bakeTime` | Blue/Green のデプロイを安定とみなすまでの分数 | 数値 | — | |
 | `enableExec` | ECS Exec | `boolean` | `false` | |
 | `autoScaling` | ターゲット追跡 | `{ enabled, minCapacity, maxCapacity, cpuThreshold?, memoryThreshold?, requestCountPerTarget?, scaleInCooldown?, scaleOutCooldown?, cpuPolicyName?, memoryPolicyName?, requestPolicyName? }` | — | `requestCountPerTarget` は `ROLLING` で ALB のターゲットグループがあるときだけ。ポリシー名の既定は `<PROJECT_NAME>-aws-ecs-<cpu\|mem\|req>-scaling-<サービス>` |
@@ -166,11 +181,11 @@
 | `logMode`、`logMaxBufferSize` | awslogs の送り方 | `"blocking"`、`"non-blocking"`、例: `"25m"` | アカウントの設定、`10m` | |
 | `containerName`、`image`、`port`、`environment[]` | コンテナ | 文字列、`{ name, value }` | `environment` 以外は**必須** | |
 | `securityGroupNames`、`subnetNames` | ネットワーク | 名前 | **必須** | |
-| `targetGroupName`、`targetGroupNameGreen`、`listenerName`、`testListenerName` | ALB との関連付け | `alb.ts` で設定した名前 | — | |
+| `targetGroupName`、`targetGroupNameGreen`、`listenerName`、`testListenerName` | ALB との関連付け | `albs.ts` で設定した名前 | — | |
 | `awsEcsClusterSettings.<クラスター>.containerInsights` | Container Insights | `"enhanced"`、`"enabled"`、`"disabled"` | アカウントの設定 | `enhanced` はメトリクスの料金が増える |
 | `tags` | タグ | マップ | — | |
 
-## CI/CD（`cicd/cicdsettings.ts`、`awsCicdConfigs[]`、機能 `cicd`）
+## CI/CD（`cicd.ts`、`awsCicdConfigs[]`、機能 `cicd`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -212,7 +227,7 @@
 |---|---|---|---|---|
 | `notificationTargets[]` | SNS のトピック | `{ key, name?, emails[], tags? }` | `ALERT_EMAILS` を使う `ops` | `name` の既定は `<PROJECT_NAME>-aws-alerts-<key>`。受信者はそれぞれ、サブスクリプションの確認メールで承認する必要がある |
 | `metricFilters[]` | ログのメトリクスフィルター | `{ name, key?, logGroupName, pattern, metricName, metricNamespace, value?, defaultValue? }` | `[]` | `logGroupName` は `cloudwatchlogs.ts` にあること。`value` の既定は `"1"` |
-| `alarms[]` | メトリクスのアラーム | `{ alarmName, key?, namespace, metricName, dimensions, statistic \| extendedStatistic, comparisonOperator, threshold, period, evaluationPeriods, notify?, notifyOnOk?, loadBalancer?, dbs?, enabled? }` | API のエラー、削除ジョブと確認ジョブの失敗、Aurora のトランザクションログ（`TransactionLogsDiskUsage` が 1 GiB 超。`dbs`）、各 ALB の 5xx と応答の時間（`TargetResponseTime` の p95 が 1 秒超）（[operations.ja.md](../operations.ja.md) の「アラート」） | `loadBalancer`：`alb.ts` の ALB の名前。その ALB が作られているときだけ、`LoadBalancer` のディメンションを付けて作る。`dbs`：`dbs` 機能が有効なときだけ作る。`extendedStatistic`：`statistic` の代わりに `p95` などのパーセンタイル。`enabled: false`：作らない |
+| `alarms[]` | メトリクスのアラーム | `{ alarmName, key?, namespace, metricName, dimensions, statistic \| extendedStatistic, comparisonOperator, threshold, period, evaluationPeriods, notify?, notifyOnOk?, loadBalancer?, dbs?, enabled? }` | API のエラー、削除ジョブと確認ジョブの失敗、Aurora のトランザクションログ（`TransactionLogsDiskUsage` が 1 GiB 超。`dbs`）、各 ALB の 5xx と応答の時間（`TargetResponseTime` の p95 が 1 秒超）（[operations.ja.md](../operations.ja.md) の「アラート」） | `loadBalancer`：`albs.ts` の ALB の名前。その ALB が作られているときだけ、`LoadBalancer` のディメンションを付けて作る。`dbs`：`dbs` 機能が有効なときだけ作る。`extendedStatistic`：`statistic` の代わりに `p95` などのパーセンタイル。`enabled: false`：作らない |
 | `uptimeCheck` | 作られている ALB ごとに `/readyz` の Route 53 のヘルスチェック、アラームは us-east-1（構築の段階 3 から） | `{ enabled, requestInterval, failureThreshold, notify[] }` | `true`、`30`、`3`、`ops` | `requestInterval`：30 秒か 10 秒。ヘルスチェックの指標がある us-east-1 に、アラームと SNS のトピック（`notify` の通知先。サブスクリプションの確認も別に必要）を作る |
 | `buildNotifications` | CI/CD のビルドの結果のメール（作られている CodeBuild のプロジェクトの EventBridge のルールから SNS へ） | `{ states[], notify[] }` または `undefined` | `SUCCEEDED`・`FAILED`・`STOPPED` を `ops` へ | `cicd` が有効なときに作る。EventBridge が送信できるトピックのポリシーを付ける（既定の許可も残すので、CloudWatch のアラームの通知も続く） |
 

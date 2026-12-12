@@ -23,7 +23,7 @@
 
 | ファイル | 役割 |
 |---|---|
-| `src/stacks/backend/vpnresources.ts` | 参加する各クラウドのハブのゲートウェイを作り（`hubGatewaySteps`）、有効なペアを順に処理します（`pairwiseConnectionSteps`） |
+| `src/stacks/backend/vpn/orchestrator.ts` | 参加する各クラウドのハブのゲートウェイを作り（`hubGatewaySteps`）、有効なペアを順に処理します（`pairwiseConnectionSteps`） |
 | `src/stacks/backend/vpn/awsgooglevpn.ts`、`awsazurevpn.ts`、`googleazurevpn.ts` | ペアごとに 1 モジュール。シグネチャはすべて `(ctx: CloudContext, resources: VpnResources, isSingleTunnel: boolean)` |
 | `src/stacks/backend/vpn/helpers.ts` | 共通の補助関数（`azureVngApipaAddresses()` など） |
 | `src/config/backend/vpn/addressplan.ts` | BGP の内側のアドレス（APIPA）と、Google–Azure の事前共有鍵 |

@@ -20,8 +20,8 @@ For the design, see [docs/architecture.md](docs/architecture.md),
 |---|---|
 | `app.ts` | Entry point |
 | `src/stacks/` | `BaseStack` (public DNS zones), `BackendStack` (everything else) and `FrontendStack` (static sites). Each stack only wires the modules of its layer below |
-| `src/stacks/base/` | Public DNS zones of the clouds (`publiczoneresources.ts`, `publiczones/<cloud>.ts`); created by `BaseStack` |
-| `src/stacks/backend/` | Everything of the backend stack: `clouds/` (see below), `vpnresources.ts` + `vpn/` (VPN, one module per cloud pair) and `privatezoneresources.ts` + `privatezone/` (private DNS, one module per cloud) |
+| `src/stacks/base/` | Public DNS zones of the clouds (`publiczones/orchestrator.ts`, `publiczones/<cloud>.ts`); created by `BaseStack` |
+| `src/stacks/backend/` | Everything of the backend stack: `clouds/` (see below), `vpn/orchestrator.ts` and `vpn/` (VPN, one module per cloud pair), `privatezone/orchestrator.ts` and `privatezone/` (private DNS, one module per cloud) |
 | `src/stacks/frontend/` | Static sites per cloud (`<cloud>/staticsites.ts`), the public names (`publicname.ts`) and their monitoring (`monitoring.ts`); created by `FrontendStack` |
 | `src/shared/` | Used by more than one stack: host names (`hostnames.ts`), the public DNS delegation (`publicdnsdelegation.ts`), the public zone names (`publiczonenames.ts`) and the `PublicZones` type (`types.ts`) |
 | `src/providers/` | Terraform provider declarations (the only place providers are created) |

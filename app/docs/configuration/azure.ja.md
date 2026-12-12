@@ -2,7 +2,7 @@
 
 [English](azure.md)
 
-ディレクトリ: `src/config/backend/azure/`。`common.ts`、`applicationgateway.ts`、`cicd.ts`、`certrenewal.ts` は、複数のスタックが使うため `src/config/shared/azure/` にあります。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
+ディレクトリ: `src/config/backend/azure/`。`common.ts`、`applicationgateways.ts`、`cicd.ts`、`certrenewal.ts` は、複数のスタックが使うため `src/config/shared/azure/` にあります。機能の ON/OFF は [common.ja.md](common.ja.md#クラウドと機能の切り替えclouds) にあります。共通の決まり（`build`、`key`、名前での参照）は [README.ja.md](README.ja.md) にあります。
 
 ## 共通（`common.ts`）
 
@@ -50,7 +50,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 | `tags` | タグ | マップ | — | |
 | `rules[]` | ルール: `{ name, key?, priority, direction, access, protocol, sourcePortRange, destinationPortRange, sourceAddressPrefix, destinationAddressPrefix }` | `direction`: `Inbound`、`Outbound`。`access`: `Allow`、`Deny`。`priority`: 100〜4096 | **必須** | クラウド間の CIDR、PostgreSQL、NFS をここに書く |
 
-## 仮想マシン（`vm.ts`、`azureVmsConfigparams[]`、機能 `vms`）
+## 仮想マシン（`vms.ts`、`azureVmsConfigparams[]`、機能 `vms`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -67,7 +67,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 | `tags` | タグ | マップ | — | |
 | `vmInitScriptPath` | 初期化スクリプト | パス | — | `./scripts/vm-init.sh` |
 
-## データベース（`azuredatabase/databases.ts`、`azureDatabaseConfig`、機能 `dbs`）— PostgreSQL のみ
+## データベース（`azuredatabase/database.ts`、`azureDatabaseConfig`、機能 `dbs`）— PostgreSQL のみ
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -81,7 +81,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 | `serverAdminLogin`、`serverAdminPassword` | 管理者 | `AZUREDB_ROOT_USER`、`AZUREDB_ROOT_PASSWORD` から | | |
 | `skuName` | SKU | 例: `B_Standard_B1ms`、`GP_Standard_D2ds_v4` | **必須** | リージョンによっては容量不足のエラーになる |
 | `storageMb`、`storageIops` | ストレージ | MB、IOPS | provider の既定 | |
-| `autoGrowEnabled` | PostgreSQL：ほぼ満杯になったときストレージを自動で増やす（`auto_grow_enabled`） | 真偽値 | `true` | 既存のサーバーをその場で更新する。ストレージの費用が増える。`databases.ts` で設定し、構築が渡す |
+| `autoGrowEnabled` | PostgreSQL：ほぼ満杯になったときストレージを自動で増やす（`auto_grow_enabled`） | 真偽値 | `true` | 既存のサーバーをその場で更新する。ストレージの費用が増える。`database.ts` で設定し、構築が渡す |
 | `version` | PostgreSQL のメジャーバージョン | 例: `"18"` | **必須** | |
 | `backupRetentionDays` | バックアップの保存期間 | 7〜35 | provider の既定 | |
 | `geoRedundantBackupEnabled` | geo 冗長バックアップ | `boolean` | `false` | |
@@ -93,7 +93,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 | `cnameRecordName` | プライベートゾーン `azure.inner` の CNAME | 名前 | — | |
 | `configurationParametersFile` | サーバーのパラメータ | パス | — | `postgresparameters.ts`。`PostgresqlFlexibleServerConfiguration` として適用する |
 
-## Key Vault（`secrets.ts`、`azureKeyVaultConfig`、機能 `dbs`）
+## Key Vault（`secret.ts`、`azureKeyVaultConfig`、機能 `dbs`）
 
 `dbs` がなくても、作る Application Gateway に `LETS_ENCRYPT` の証明書があれば（機能 `containers`）作られ、その証明書を保管します。
 
@@ -156,7 +156,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 | `cnameRecordName` | `azure.inner` の CNAME | 名前 | — | |
 | `appGwBackendName` | このアプリを指す Application Gateway のバックエンド | バックエンドの `name` | — | |
 
-### Application Gateway（`applicationgateway.ts`、`azureAppGwConfigs[]`）
+### Application Gateway（`applicationgateways.ts`、`azureAppGwConfigs[]`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -180,7 +180,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 
 ### 証明書の更新ジョブ（`certrenewal.ts`、`azureCertRenewalConfig`）
 
-`LETS_ENCRYPT` の証明書ごとに作られます。環境の中の Container Apps のジョブが、スケジュールで `scripts/azure/cert-renew.sh` を実行します。証明書が Key Vault にない、または `renewBeforeDays` 以内に期限が切れるとき、lego で申請し（公開ゾーンでの DNS-01。ジョブのシステム割り当て ID に、ゾーンへの `DNS Zone Contributor` と Key Vault への `Key Vault Certificates Officer`）、Key Vault に取り込みます。ゲートウェイはバージョンなしで証明書を参照し、新しい版を 4 時間以内に使い始めます。deploy の中では `scripts/azure-cert-job-wait.sh` がジョブを 1 回起動して待つので（`ARM_*` のサービスプリンシパルで ARM の REST API を使う）、ゲートウェイを作る時点で証明書があります。Let's Encrypt は同じ名前の証明書を 7 日に 5 枚までしか発行せず、環境を作るたびに 1 枚使います。
+`LETS_ENCRYPT` の証明書ごとに作られます。環境の中の Container Apps のジョブが、スケジュールで `scripts/azure/cert-renew.sh` を実行します。証明書が Key Vault にない、または `renewBeforeDays` 以内に期限が切れるとき、lego で申請し（公開ゾーンでの DNS-01。ジョブのシステム割り当て ID に、ゾーンへの `DNS Zone Contributor` と Key Vault への `Key Vault Certificates Officer`）、Key Vault に取り込みます。ゲートウェイはバージョンなしで証明書を参照し、新しい版を 4 時間以内に使い始めます。deploy の中では `scripts/azure/cert-job-wait.sh` がジョブを 1 回起動して待つので（`ARM_*` のサービスプリンシパルで ARM の REST API を使う）、ゲートウェイを作る時点で証明書があります。Let's Encrypt は同じ名前の証明書を 7 日に 5 枚までしか発行せず、環境を作るたびに 1 枚使います。
 
 | 項目 | 説明 | 指定できる値 | 既定値 | 備考 |
 |---|---|---|---|---|
@@ -194,7 +194,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 | `deployWaitTimeoutSeconds` | deploy がジョブを待つ時間 | 秒 | `1800` | 超えると deploy は失敗する。もう一度実行する |
 | `replicaTimeoutSeconds` | ジョブの 1 回の実行の上限 | 秒 | `1500` | |
 
-## CI/CD（`devops_acr_config.ts`、`azureDevOpsAcrConfigs[]`、機能 `cicd`）
+## CI/CD（`cicd.ts`、`azureDevOpsAcrConfigs[]`、機能 `cicd`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -206,7 +206,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 | `subnetName` | プライベートエンドポイントのサブネット | サブネットの `name` | **必須** | |
 | `adminEnabled` | 管理者ユーザー | `boolean` | — | |
 
-## CI/CD: Azure Pipelines（`cicd.ts`、`azureDevOpsConfig`、機能 `cicd`）
+## CI/CD: Azure Pipelines（`src/config/shared/azure/cicd.ts`、`azureDevOpsConfig`、機能 `cicd`）
 
 パイプラインは、アプリのリポジトリ（`src/config/backend/cicd.ts`）の `azure-pipelines.yml` を、Managed DevOps Pool（Microsoft が必要なときに作り、VNet に接続するビルドのエージェント）で実行し、イメージを ACR に push して Container Apps を更新します。手作業（組織、プロジェクト、GitHub の接続、サービスプリンシパルのメンバー登録、リソースプロバイダー、DevOpsInfrastructure のオブジェクト ID）は [getting-started.ja.md](../getting-started.ja.md) にあります。`cdktn get`（`.gen/` の Azure DevOps の provider）が必要です。
 
@@ -225,12 +225,12 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 | `pipeline.build` | パイプライン（とプール）を作る | `boolean` | `true` | |
 | `pipeline.name`、`pipeline.ymlPath` | パイプラインの名前、リポジトリ内のビルドの定義 | 文字列 | `multicloud-api-deploy`、`azure-pipelines.yml` | `cicdTrigger.branches`（`src/config/backend/cicd.ts`）への push で起動する |
 | `pipeline.deployTarget.containerAppName` | パイプラインがデプロイする Container Apps | `containerapps.ts` の `name`（`build: true`） | `backend-api-service` | そのイメージは Terraform が無視する。ACR からは専用の ID で取得する |
-| `pipeline.deployTarget.acrName` | レジストリ | `devops_acr_config.ts` の `name` | `mycompanyacr001`（`envScopedName` で作る） | |
+| `pipeline.deployTarget.acrName` | レジストリ | `cicd.ts` の `name` | `mycompanyacr001`（`envScopedName` で作る） | |
 | `pipeline.deployTarget.pullIdentityName` | Container Apps がイメージを取得する ID | 文字列 | `backend-api-service-acr-pull` | AcrPull のみ |
 
 cdktn が設定するパイプラインの変数: `AZURE_CLIENT_ID`、`ACR_NAME`、`ACR_LOGIN_SERVER`、`RESOURCE_GROUP`、`CONTAINER_APP_NAME`。
 
-## 監視（`azuremonitor.ts`）
+## 監視（`monitoring.ts`）
 
 ### Log Analytics とアクショングループ（`azureMonitorConfig`）
 
@@ -250,7 +250,7 @@ cdktn が設定するパイプラインの変数: `AZURE_CLIENT_ID`、`ACR_NAME`
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
 | `logAlerts[]` | ログ検索のアラート | `scopes` / `actionGroups` を除いた `AzureLogAlertDefinition` に、`scopes?`、`notify?: string[]` を加えたもの | `[]` | `notify`: `actionGroups` のキー。`key?` でアドレスを固定する |
-| `metricAlerts[]` | メトリクスのアラート | `scopes` / `actionGroups` を除いた `AzureMetricAlertDefinition` に、`target?: { type: "containerApp" \| "applicationGateway" \| "postgresFlexible", name }`、`scopes?`、`notify?`、`enabled?` を加えたもの。`dimensions?: [{ name, operator, values }]` | 各 Application Gateway の 5xx、正常でないホスト（`UnhealthyHostCount` が 0 超）、応答の時間（`ApplicationGatewayTotalTime` の平均が 1 秒超）。PostgreSQL サーバーのレプリケーションの遅れ（`logical_replication_delay_in_bytes` が 1 GiB 超）と `storage_percent` が 80 超（`postgresFlexible`。`name` は `databases.ts` のデータベースの `name`） | `applicationGateway` のアラートは、その Application Gateway が作られているときだけ作る。`postgresFlexible` のアラートは、そのデータベースが作られているときだけ作る。`enabled: false`：作らない |
+| `metricAlerts[]` | メトリクスのアラート | `scopes` / `actionGroups` を除いた `AzureMetricAlertDefinition` に、`target?: { type: "containerApp" \| "applicationGateway" \| "postgresFlexible", name }`、`scopes?`、`notify?`、`enabled?` を加えたもの。`dimensions?: [{ name, operator, values }]` | 各 Application Gateway の 5xx、正常でないホスト（`UnhealthyHostCount` が 0 超）、応答の時間（`ApplicationGatewayTotalTime` の平均が 1 秒超）。PostgreSQL サーバーのレプリケーションの遅れ（`logical_replication_delay_in_bytes` が 1 GiB 超）と `storage_percent` が 80 超（`postgresFlexible`。`name` は `database.ts` のデータベースの `name`） | `applicationGateway` のアラートは、その Application Gateway が作られているときだけ作る。`postgresFlexible` のアラートは、そのデータベースが作られているときだけ作る。`enabled: false`：作らない |
 | `uptimeCheck` | 作られている Application Gateway ごとに `/readyz` の Application Insights の標準テストとアラート（構築の段階 3 から） | `{ enabled, frequency, timeout, locationCount, failedLocationCount, geoLocations[], notify[] }` | `true`、`300`、`30`、`3`、`2`、東日本から順に 15 の候補、`ops` | Log Analytics ワークスペースの上に Application Insights（`azureMonitorConfig.applicationInsightsName`）を作る。`geoLocations`（場所のタグ、使いたい順）の先頭から `locationCount` 地点でテストし、そのうち `failedLocationCount` 地点で失敗すると通知する。Microsoft は 5 地点以上と、`locationCount - 2` での通知（5 地点なら 3）を推奨。`frequency` が 300・600・900 以外、`locationCount` が 1〜候補の数（最大 16）の外、`failedLocationCount` が 1〜`locationCount` の外、候補の重複のときは、合成がエラーで止まる |
 
 ### ログのアーカイブ（`azureLogArchiveConfig`、機能 `logArchive`）

@@ -49,3 +49,17 @@
 | `<対象>Names: [...]` / `{ <キー>: 名前 }` | VPN（カスタマーゲートウェイ、トンネル、接続）、DNS の転送ルール、Google のログの経路 | 順番どおり（トンネルやゲートウェイごとに 1 つ）、またはキー（ドメイン、経路）ごとに名前を並べます。省略した項目は既定の名前になります |
 
 実際の名前を変えると、リソースは作り直されます。名前を変えても Terraform のアドレスを変えたくない場合は、`key` に古い値を書きます（上記を参照）。
+
+## クラウドに共通の backend の設定
+
+backend の設定のうち、複数のクラウドが使うものは次のファイルで定義します。定義は各クラウドのコードの近くに残しています（各クラウドの CI/CD は [aws.ja.md](aws.ja.md)、[google.ja.md](google.ja.md)、[azure.ja.md](azure.ja.md) を参照）。この表がこれらの設定の索引です。以前の `src/config/backend/crosscloud.ts` の代わりになります。
+
+| 設定 | ファイル |
+|---|---|
+| CI/CD：リポジトリとトリガー | `src/config/backend/cicd.ts` |
+| CI/CD：AWS（`awsCicdConfigs`） | `src/config/backend/aws/cicd.ts` |
+| CI/CD：Google Cloud（`googleCicdConfigs`） | `src/config/backend/google/cicd.ts` |
+| CI/CD：Azure DevOps（`azureDevOpsConfig`） | `src/config/shared/azure/cicd.ts`（`src/providers/providers.ts` が読むため `shared/` にあります） |
+| レプリケーションの監視 | `src/config/backend/replicationmonitoring.ts` |
+| API コンテナ | `src/config/shared/apicontainer.ts` |
+| VPN のアドレスの割り当て | `src/config/backend/vpn/addressplan.ts` |

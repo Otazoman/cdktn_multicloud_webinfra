@@ -95,7 +95,7 @@
 | `aRecordName` | `google.inner` の A レコード | FQDN | — | |
 | `labels` | ラベル | マップ | — | |
 
-## シークレット（`secrets.ts`、`googleSecretsConfig`、機能 `dbs`）
+## シークレット（`secret.ts`、`googleSecretsConfig`、機能 `dbs`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -145,7 +145,7 @@
 | `hostRules[]`、`pathMatchers[]` | ホスト / パスでのルーティング | `{ hosts, pathMatcher }`、`{ name, defaultBackendName, pathRules: [{ paths, backendName }] }` | — | |
 | `gcpPublicZoneNames` | ドメインごとの公開ゾーンのリソース名 | マップ | `<PROJECT_NAME>-google-public-zone-<ドメイン>` | |
 
-## CI/CD（`cicdsettings.ts`、`googleCicdConfigs[]`、機能 `cicd`）
+## CI/CD（`cicd.ts`、`googleCicdConfigs[]`、機能 `cicd`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -227,3 +227,38 @@
 | `ikeVersion` | IKE のバージョン | `1`、`2` | `2` | |
 | `customIpRanges` | ルーターが広告する範囲 | CIDR の一覧 | `10.100.0.0/16`、`35.199.192.0/19` | Cloud SQL / Filestore（PSA）と Google の DNS |
 | `labels` | ラベル | マップ | — | |
+
+## カスタムロール（削除した部品）
+
+部品 `src/constructs/iam/googleiam.ts`（クラス `GcpIamResources`）は、Google Cloud のカスタム IAM ロール、サービスアカウント、そのサービスアカウントへのプロジェクトレベルのロールの割り当てを作るものでした。どのスタックも使っていなかったため、ファイルを削除しました。
+
+- コンストラクタ：`new GcpIamResources(scope, id, provider, config)`。`provider` は `GoogleProvider`。
+- `GcpIamResourcesConfig`：`projectId`（必須）、`customRoles?`（`GcpCustomRoleDefinition[]`：`roleId`、`title`、`permissions`、`description?`）、`serviceAccounts?`（`GcpServiceAccountDefinition[]`：`accountId`、`displayName?`、`projectRoles?`。同じ部品のカスタムロールは `roleId` で指定し、ほかのロール名はそのまま使う）、`hooks?`（`onCustomRoleCreated`、`onServiceAccountCreated`）。
+- 作られたリソースは `createdCustomRoles`（`roleId` で引く）と `createdServiceAccounts`（`accountId` で引く）に保持されます。
+
+最小の使用例（スタックのコンストラクタの中。import のパスは呼び出し元のファイルから見た相対パスに合わせます）：
+
+```ts
+import { GcpIamResources } from "../constructs/iam/googleiam";
+
+const iam = new GcpIamResources(this, "gcp-iam", provider, {
+  projectId: "my-project-id",
+  customRoles: [
+    { roleId: "appDeployer", title: "App deployer", permissions: ["run.services.get"] },
+  ],
+  serviceAccounts: [
+    {
+      accountId: "app-deployer",
+      displayName: "App deployer",
+      projectRoles: ["appDeployer", "roles/logging.logWriter"],
+    },
+  ],
+});
+```
+
+部品を復元するには、リポジトリのルートで実行します（`<commit>` は、ファイルを削除したコミット。`git log` の出力の 1 行目）：
+
+```bash
+git log --diff-filter=D --oneline -- app/src/constructs/iam/googleiam.ts
+git show <commit>^:app/src/constructs/iam/googleiam.ts > app/src/constructs/iam/googleiam.ts
+```
