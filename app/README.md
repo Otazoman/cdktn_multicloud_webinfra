@@ -17,11 +17,11 @@ For the design, see [docs/architecture.md](docs/architecture.md),
 | Path | Description |
 |---|---|
 | `app.ts` | Entry point |
-| `src/stacks/` | `BaseStack` (public DNS zones), `MultiCloudBackendStack` (everything else) and `FrontendStack` (static sites). Each stack only wires the modules of its layer below |
-| `src/stacks/base/` | Public DNS zones of the clouds (`publicZoneResources.ts`, `publicZones/<cloud>.ts`); created by `BaseStack` |
-| `src/stacks/backend/` | Everything of the backend stack: `clouds/` (see below), `vpnResources.ts` + `vpn/` (VPN, one module per cloud pair) and `privateZoneResources.ts` + `privatezone/` (private DNS, one module per cloud) |
-| `src/stacks/frontend/` | Static sites per cloud (`<cloud>/staticsites.ts`), the public names (`publicName.ts`) and their monitoring (`monitoring.ts`); created by `FrontendStack` |
-| `src/shared/` | Used by more than one stack: host names (`hostnames.ts`), the public DNS delegation (`publicDnsDelegation.ts`), the public zone names (`publicZoneNames.ts`) and the `PublicZones` type (`types.ts`) |
+| `src/stacks/` | `BaseStack` (public DNS zones), `BackendStack` (everything else) and `FrontendStack` (static sites). Each stack only wires the modules of its layer below |
+| `src/stacks/base/` | Public DNS zones of the clouds (`publiczoneresources.ts`, `publiczones/<cloud>.ts`); created by `BaseStack` |
+| `src/stacks/backend/` | Everything of the backend stack: `clouds/` (see below), `vpnresources.ts` + `vpn/` (VPN, one module per cloud pair) and `privatezoneresources.ts` + `privatezone/` (private DNS, one module per cloud) |
+| `src/stacks/frontend/` | Static sites per cloud (`<cloud>/staticsites.ts`), the public names (`publicname.ts`) and their monitoring (`monitoring.ts`); created by `FrontendStack` |
+| `src/shared/` | Used by more than one stack: host names (`hostnames.ts`), the public DNS delegation (`publicdnsdelegation.ts`), the public zone names (`publiczonenames.ts`) and the `PublicZones` type (`types.ts`) |
 | `src/providers/` | Terraform provider declarations (the only place providers are created) |
 | `src/loaders/` | State files (`parent-dns.json`, `build-stage.json`), read when a function is called |
 | `src/stacks/backend/clouds/` | Cloud registry (`registry.ts`), shared types (`types.ts`: per-cloud outputs and the `CloudContext` passed to cross-cloud modules) and one module per cloud (`aws/`, `azure/`, `google/`: `index.ts` for the foundations, one file per feature, `dns.ts` for the lookup of the public zones, `types.ts` for the cloud's types) |
@@ -63,15 +63,15 @@ Run inside the container from this directory.
 | `cdktn deploy base backend frontend` | Apply (`base` first; see [docs/operations.md](docs/operations.md), "Stacks") |
 | `cdktn destroy frontend backend base` | Delete all resources (see [docs/operations.md](docs/operations.md)) |
 | `npx tsc --noEmit -p .` | Type check |
-| `npx jest __tests__/regression/synth-matrix.test.ts` | Regression test: synthesizes every env × VPN connection pattern and checks invariants |
+| `npx jest __tests__/regression/synthmatrix.test.ts` | Regression test: synthesizes every env × VPN connection pattern and checks invariants |
 
 ### Comparing synthesized output (refactoring)
 
 ```bash
-npx ts-node scripts/dev/synth-matrix.ts synth cdktf.out/before.json
+npx ts-node scripts/dev/synthmatrixcli.ts synth cdktf.out/before.json
 # ...make changes...
-npx ts-node scripts/dev/synth-matrix.ts synth cdktf.out/after.json
-npx ts-node scripts/dev/synth-matrix.ts compare cdktf.out/before.json cdktf.out/after.json
+npx ts-node scripts/dev/synthmatrixcli.ts synth cdktf.out/after.json
+npx ts-node scripts/dev/synthmatrixcli.ts compare cdktf.out/before.json cdktf.out/after.json
 ```
 
 The output files contain secrets from the environment variables (`.env.<env>`); keep them under `cdktf.out/`

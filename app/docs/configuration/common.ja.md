@@ -2,7 +2,7 @@
 
 [English](common.md)
 
-ファイル: `src/config/commonsettings.ts`、`src/config/environment.ts`、`src/config/naming.ts`、`src/config/backend/vpn/addressPlan.ts`、リポジトリ直下の `.env`、`.env.<環境名>`。
+ファイル: `src/config/commonsettings.ts`、`src/config/environment.ts`、`src/config/naming.ts`、`src/config/backend/vpn/addressplan.ts`、リポジトリ直下の `.env`、`.env.<環境名>`。
 
 コードでは `commonsettings.ts` の値を直接 import せず、`src/config/features.ts`（`isCloudEnabled`、`isFeatureEnabled`）と `src/config/connections.ts`（`vpnConnections`、`isConnected`）を使います。
 
@@ -65,11 +65,11 @@
 | `vpnMode` | VPN の方式 | `"singleTunnel"`: 接続ごとにトンネル 1 本、静的ルート（Google Cloud は Classic VPN）。`"haBgp"`: 接続ごとにトンネル 2 本、BGP（HA VPN） | `byEnv`: `dev` `singleTunnel`、`stg` `singleTunnel`、`prod` `haBgp` | [VPN](../networking/vpn.ja.md) を参照 |
 | `hostZones` | プライベート DNS ゾーンと、クラウド間の DNS 転送 | `boolean` | `false` | 無くてもクラスタは動く（費用を抑えるときなど）。その場合データベースには接続先のエンドポイントと、記録した Azure のデータベースのプライベート IP で接続する（下の `topology`） |
 
-### VPN のアドレスの割り当て（`src/config/backend/vpn/addressPlan.ts`、`haBgp` のみ）
+### VPN のアドレスの割り当て（`src/config/backend/vpn/addressplan.ts`、`haBgp` のみ）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
-| `vpnAddressPlan.awsAzure.tunnels[i][t]` | AWS–Azure のトンネルの BGP の内側のアドレス（`i`: Azure のゲートウェイのインスタンス、`t`: AWS のトンネル） | `{ insideCidr, awsIp, azureIp }`。`169.254.0.0/16` の中の `/30` | `169.254.21.0/30`、`.21.4/30`、`.22.0/30`、`.22.4/30` | 両方の IP が `/30` のホストアドレスであること。Azure 側は `169.254.21.0`〜`169.254.22.255` の中。`__tests__/backend/addressPlan.test.ts` で確認 |
+| `vpnAddressPlan.awsAzure.tunnels[i][t]` | AWS–Azure のトンネルの BGP の内側のアドレス（`i`: Azure のゲートウェイのインスタンス、`t`: AWS のトンネル） | `{ insideCidr, awsIp, azureIp }`。`169.254.0.0/16` の中の `/30` | `169.254.21.0/30`、`.21.4/30`、`.22.0/30`、`.22.4/30` | 両方の IP が `/30` のホストアドレスであること。Azure 側は `169.254.21.0`〜`169.254.22.255` の中。`__tests__/backend/addressplan.test.ts` で確認 |
 | `vpnAddressPlan.googleAzure.tunnels[i]` | Google–Azure の同じもの | `{ insideCidr, googleIp, azureIp }` | `169.254.21.8/30`、`169.254.22.8/30` | すべてのペアで `/30` の範囲が重ならないこと |
 | `vpnAddressPlan.googleAzure.presharedKey` | Google–Azure のトンネルの事前共有鍵 | `GOOGLE_AZURE_VPN_PRESHARED_KEY` の文字列 | Google–Azure では**必須** | AWS–Google は AWS が割り当てるアドレスを使う（項目なし） |
 
@@ -140,7 +140,7 @@ ECS サービスはタスク定義の変更を無視します（CI/CD が新し�
 | `GOOGLEDB_ROOT_USER`、`GOOGLEDB_ROOT_PASSWORD` | Cloud SQL の管理者ユーザー | `src/config/backend/google/cloudsql/cloudsql.ts` | |
 | `AZUREDB_ROOT_USER`、`AZUREDB_ROOT_PASSWORD` | Azure Database for PostgreSQL の管理者ユーザー | `src/config/backend/azure/azuredatabase/databases.ts` | |
 | `AZURE_APPGW_SSL_CERT_PASSWORD` | PFX 証明書のパスワード | `src/config/shared/azure/applicationgateway.ts` | PFX を取り込む HTTPS のパターンのときだけ |
-| `GOOGLE_AZURE_VPN_PRESHARED_KEY` | 事前共有鍵 | `src/config/backend/vpn/addressPlan.ts` | |
+| `GOOGLE_AZURE_VPN_PRESHARED_KEY` | 事前共有鍵 | `src/config/backend/vpn/addressplan.ts` | |
 | `AZURE_DEVOPS_INFRASTRUCTURE_PRINCIPAL_ID` | サービスプリンシパル DevOpsInfrastructure のオブジェクト ID | `src/config/shared/azure/cicd.ts` | Azure の CI/CD のみ。秘密の値ではないが、テナントごとの値なので Git に入れない |
 | `ALERT_EMAILS` | アラートの通知先のアドレス（カンマ区切り） | `src/config/shared/notifications.ts`（各クラウドの通知先 `ops`） | Git に入れない |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Key Vault のシークレットを設定できるオブジェクト ID（カンマ区切り） | `src/config/backend/azure/secrets.ts`（`secretsOfficerPrincipalIds`） | 秘密の値ではないが、テナントごとの値なので Git に入れない |

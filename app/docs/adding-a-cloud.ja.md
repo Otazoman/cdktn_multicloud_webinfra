@@ -33,19 +33,19 @@
 
 ## 5. VPN（ほかのクラウドとつなぐ場合）
 
-1. `src/stacks/backend/vpnResources.ts`: OCI のゲートウェイを `hubGatewaySteps` に追加します（`isCloudConnected("oci")` で判定）。
+1. `src/stacks/backend/vpnresources.ts`: OCI のゲートウェイを `hubGatewaySteps` に追加します（`isCloudConnected("oci")` で判定）。
 2. `src/stacks/backend/vpn/<ペア>.ts`: ペアごとに 1 モジュール（例: `ociAzureVpn.ts`）。シグネチャは `(ctx, resources, isSingleTunnel)` です。`pairwiseConnectionSteps` に登録します。
-3. `src/config/backend/vpn/addressPlan.ts`: ペアの BGP の内側のアドレス。Azure とつなぐペアの場合は、`AZURE_APIPA_SOURCES`（`src/stacks/backend/vpn/helpers.ts`）に項目を追加します。
+3. `src/config/backend/vpn/addressplan.ts`: ペアの BGP の内側のアドレス。Azure とつなぐペアの場合は、`AZURE_APIPA_SOURCES`（`src/stacks/backend/vpn/helpers.ts`）に項目を追加します。
 4. `src/stacks/backend/vpn/types.ts`: `VpnResources.gateways` にゲートウェイを追加し、必要なら `VpnConnectionResources` にリソースの種類を追加します。
 
 [networking/vpn.ja.md](networking/vpn.ja.md) を参照してください。
 
 ## 6. プライベート DNS（必要な場合）
 
-OCI 側の `src/stacks/backend/privatezone/oci.ts` を追加し、`src/stacks/backend/privateZoneResources.ts` から呼び出します。
+OCI 側の `src/stacks/backend/privatezone/oci.ts` を追加し、`src/stacks/backend/privatezoneresources.ts` から呼び出します。
 
 ## 7. テストと確認
 
-1. `scripts/dev/synthMatrix.ts`: `FEATURE_SETS.allOn.clouds` に `oci` を、マトリクスに新しいペアのフラグを追加します。
-2. `__tests__/regression/synth-matrix.test.ts`: 新しいペアの VPN の確認を追加します。
-3. `npx tsc --noEmit -p .`、`npx jest __tests__/regression/synth-matrix.test.ts __tests__/backend/addressPlan.test.ts` を実行し、その後 `cdktn diff` を確認します。
+1. `scripts/dev/synthmatrix.ts`: `FEATURE_SETS.allOn.clouds` に `oci` を、マトリクスに新しいペアのフラグを追加します。
+2. `__tests__/regression/synthmatrix.test.ts`: 新しいペアの VPN の確認を追加します。
+3. `npx tsc --noEmit -p .`、`npx jest __tests__/regression/synthmatrix.test.ts __tests__/backend/addressplan.test.ts` を実行し、その後 `cdktn diff` を確認します。

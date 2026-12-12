@@ -23,17 +23,17 @@
 
 | ファイル | 役割 |
 |---|---|
-| `src/stacks/backend/vpnResources.ts` | 参加する各クラウドのハブのゲートウェイを作り（`hubGatewaySteps`）、有効なペアを順に処理します（`pairwiseConnectionSteps`） |
-| `src/stacks/backend/vpn/awsGoogleVpn.ts`、`awsAzureVpn.ts`、`googleAzureVpn.ts` | ペアごとに 1 モジュール。シグネチャはすべて `(ctx: CloudContext, resources: VpnResources, isSingleTunnel: boolean)` |
+| `src/stacks/backend/vpnresources.ts` | 参加する各クラウドのハブのゲートウェイを作り（`hubGatewaySteps`）、有効なペアを順に処理します（`pairwiseConnectionSteps`） |
+| `src/stacks/backend/vpn/awsgooglevpn.ts`、`awsazurevpn.ts`、`googleazurevpn.ts` | ペアごとに 1 モジュール。シグネチャはすべて `(ctx: CloudContext, resources: VpnResources, isSingleTunnel: boolean)` |
 | `src/stacks/backend/vpn/helpers.ts` | 共通の補助関数（`azureVngApipaAddresses()` など） |
-| `src/config/backend/vpn/addressPlan.ts` | BGP の内側のアドレス（APIPA）と、Google–Azure の事前共有鍵 |
+| `src/config/backend/vpn/addressplan.ts` | BGP の内側のアドレス（APIPA）と、Google–Azure の事前共有鍵 |
 | `src/config/backend/<cloud>/vpn.ts` | クラウドごとのゲートウェイの設定、ASN、リソースの名前 |
 
 ASN: AWS 64512、Google Cloud 65000、Azure 65515。
 
 ## BGP の内側のアドレス（haBgp）
 
-各トンネルは /30 を 1 つ使い、両側に 1 つずつアドレスを割り当てます。`src/config/backend/vpn/addressPlan.ts` に書きます。
+各トンネルは /30 を 1 つ使い、両側に 1 つずつアドレスを割り当てます。`src/config/backend/vpn/addressplan.ts` に書きます。
 
 | ペア | 並び |
 |---|---|
@@ -42,7 +42,7 @@ ASN: AWS 64512、Google Cloud 65000、Azure 65515。
 
 AWS–Google は、AWS が割り当てる内側のアドレスを使います。
 
-ルール（`__tests__/backend/addressPlan.test.ts` で確認します）: 両方のアドレスが /30 のホストアドレスであること、範囲が重ならないこと、Azure 側のアドレスが 169.254.21.0〜169.254.22.255 の中にあること。
+ルール（`__tests__/backend/addressplan.test.ts` で確認します）: 両方のアドレスが /30 のホストアドレスであること、範囲が重ならないこと、Azure 側のアドレスが 169.254.21.0〜169.254.22.255 の中にあること。
 
 ## ハブ構成が動くための条件
 

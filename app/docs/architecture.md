@@ -8,23 +8,23 @@ For the meaning of every setting, see the [configuration reference](configuratio
 
 ```text
 app.ts
- └ src/stacks/base/BaseStack.ts                   public DNS zones (deployed first)
- │   ├ src/stacks/base/publicZoneResources.ts        public zones of the clouds
- │   │   └ src/stacks/base/publicZones/<cloud>.ts    create the zones (features.dns)
- │   └ src/shared/publicDnsDelegation.ts      NS records of the public zones in the parent zone
- └ src/stacks/backend/MultiCloudBackendStack.ts      everything else; knows no cloud names
+ └ src/stacks/base/basestack.ts                   public DNS zones (deployed first)
+ │   ├ src/stacks/base/publiczoneresources.ts        public zones of the clouds
+ │   │   └ src/stacks/base/publiczones/<cloud>.ts    create the zones (features.dns)
+ │   └ src/shared/publicdnsdelegation.ts      NS records of the public zones in the parent zone
+ └ src/stacks/backend/backendstack.ts             everything else; knows no cloud names
  │   ├ src/providers/providers.ts              the only place providers are created
  │   ├ src/stacks/backend/clouds/registry.ts                  runs every registered cloud module
  │   │   └ src/stacks/backend/clouds/<cloud>/index.ts         foundations (network, ...) + feature modules
  │   │       └ src/stacks/backend/clouds/<cloud>/<feature>.ts dns (lookup) / storage / database / compute / container / cicd
- │   ├ src/stacks/backend/vpnResources.ts           cross-cloud VPN      (+ src/stacks/backend/vpn/<pair>.ts)
- │   └ src/stacks/backend/privateZoneResources.ts   cross-cloud private DNS (+ src/stacks/backend/privatezone/<cloud>.ts)
- └ src/stacks/frontend/FrontendStack.ts               static sites and public names; depends on base only
+ │   ├ src/stacks/backend/vpnresources.ts           cross-cloud VPN      (+ src/stacks/backend/vpn/<pair>.ts)
+ │   └ src/stacks/backend/privatezoneresources.ts   cross-cloud private DNS (+ src/stacks/backend/privatezone/<cloud>.ts)
+ └ src/stacks/frontend/frontendstack.ts               static sites and public names; depends on base only
      ├ src/stacks/frontend/<cloud>/staticsites.ts    static sites per cloud
-     ├ src/stacks/frontend/publicName.ts             public names (weighted records)
+     ├ src/stacks/frontend/publicname.ts             public names (weighted records)
      └ src/stacks/frontend/monitoring.ts             certificate expiry monitoring
 
-src/shared/   used by more than one stack: hostnames.ts, publicZoneNames.ts, types.ts (PublicZones)
+src/shared/   used by more than one stack: hostnames.ts, publiczonenames.ts, types.ts (PublicZones)
          ↓ call
     src/constructs/<category>/<cloud><service>.ts   resource definitions
          ↑ read
@@ -77,7 +77,7 @@ One repository and one branch deploy `dev`, `stg` and `prod` to separate cloud a
 | Unique names | `envScopedName()` appends the environment name outside `dev` (Key Vault, ACR, Azure DB servers, storage accounts) |
 | Credentials and secrets | `.env.<env>` in the repository root, loaded by `compose.yaml` into the container of that environment |
 | Accounts | `accounts` in `src/config/commonsettings.ts` and `PROJECT_NAME` in `src/config/shared/google/common.ts`; the providers refuse to run against another account |
-| State | `state/<env>/base.tfstate` (`BaseStack`), `backend.tfstate` (`MultiCloudBackendStack`) and `frontend.tfstate` (`FrontendStack`), `LocalBackend` in each stack |
+| State | `state/<env>/base.tfstate` (`BaseStack`), `backend.tfstate` (`BackendStack`) and `frontend.tfstate` (`FrontendStack`), `LocalBackend` in each stack |
 | VPN method | `vpnMode`, per environment |
 
 See [configuration/common.md](configuration/common.md).
@@ -86,10 +86,10 @@ See [configuration/common.md](configuration/common.md).
 
 | Rule | Detail |
 |---|---|
-| One place for each concern | Providers in `src/providers/providers.ts`; connection logic in `src/config/connections.ts`; VPN inside addresses in `src/config/backend/vpn/addressPlan.ts`; regions in `src/config/shared/<cloud>/common.ts` |
+| One place for each concern | Providers in `src/providers/providers.ts`; connection logic in `src/config/connections.ts`; VPN inside addresses in `src/config/backend/vpn/addressplan.ts`; regions in `src/config/shared/<cloud>/common.ts` |
 | Names come from config | Every resource and sub-resource name is set in the config file of its feature. Omitted names fall back to `<PROJECT_NAME>-<cloud>-<type>[-<key>]` (`src/utils/naming.ts`) |
 | Stable construct IDs | Construct IDs (Terraform addresses) are built from `key ?? name` with `idPart()` (`src/utils/naming.ts`) and never from list positions, so adding, removing or reordering config entries does not change other resources. Set `key` to the old name to rename a resource without replacing it |
-| Explicit dependencies | Use `addTerraformDependency()` (`src/utils/terraformDependency.ts`). `node.addDependency()` is **not** rendered into `depends_on` by cdktn |
+| Explicit dependencies | Use `addTerraformDependency()` (`src/utils/terraformdependency.ts`). `node.addDependency()` is **not** rendered into `depends_on` by cdktn |
 | Pair logic stays explicit | Pairwise processing (VPN) is one module per pair; the code only shares the wiring |
 | Constructs do not decide | Enable/disable decisions belong to the stack modules (`src/stacks/backend/`, `src/stacks/base/`, `src/stacks/frontend/`) |
 
@@ -97,7 +97,7 @@ See [configuration/common.md](configuration/common.md).
 
 | Test | What it checks |
 |---|---|
-| `__tests__/regression/synth-matrix.test.ts` | Synthesizes every `vpnMode` × VPN connection pattern for two feature sets (current config, everything enabled) and checks: no dependency cycles, valid `depends_on`, VPN pairs match the flags, Azure BGP addresses exist on the gateway |
-| `__tests__/backend/addressPlan.test.ts` | VPN inside addresses: /30 host addresses, no overlap, Azure APIPA range |
-| `__tests__/shared/construct-ids.test.ts` | Reversing the config lists keeps every Terraform address; renaming with `key` set to the old name keeps the address |
-| `scripts/dev/synth-matrix.ts` | Before/after comparison of the synthesized output for refactoring |
+| `__tests__/regression/synthmatrix.test.ts` | Synthesizes every `vpnMode` × VPN connection pattern for two feature sets (current config, everything enabled) and checks: no dependency cycles, valid `depends_on`, VPN pairs match the flags, Azure BGP addresses exist on the gateway |
+| `__tests__/backend/addressplan.test.ts` | VPN inside addresses: /30 host addresses, no overlap, Azure APIPA range |
+| `__tests__/shared/constructids.test.ts` | Reversing the config lists keeps every Terraform address; renaming with `key` set to the old name keeps the address |
+| `scripts/dev/synthmatrixcli.ts` | Before/after comparison of the synthesized output for refactoring |

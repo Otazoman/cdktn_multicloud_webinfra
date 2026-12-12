@@ -16,7 +16,7 @@
 
 Azure 全体で一意である必要がある名前は `envScopedName()` を使います。Key Vault、ACR、DB のサーバー、ストレージアカウントは、`stg` と `prod` で環境名が付きます（`dev` では付きません）。
 
-## 仮想ネットワーク（`vnet/vnet.ts`、`vnet/subnets.ts`、`vnet/nsgRules.ts`）
+## 仮想ネットワーク（`vnet/vnet.ts`、`vnet/subnets.ts`、`vnet/nsgrules.ts`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -63,7 +63,7 @@ Azure 全体で一意である必要がある名前は `envScopedName()` を使�
 | `sourceImageReference` | `{ publisher, offer, sku, version }` | | **必須** | |
 | `subnetKey` | サブネット | サブネットの `name` | **必須** | |
 | `tags` | タグ | マップ | — | |
-| `vmInitScriptPath` | 初期化スクリプト | パス | — | `./scripts/vm_init.sh` |
+| `vmInitScriptPath` | 初期化スクリプト | パス | — | `./scripts/vm-init.sh` |
 
 ## データベース（`azuredatabase/databases.ts`、`azureDatabaseConfig`、機能 `dbs`）— PostgreSQL のみ
 
@@ -83,13 +83,13 @@ Azure 全体で一意である必要がある名前は `envScopedName()` を使�
 | `version` | PostgreSQL のメジャーバージョン | 例: `"18"` | **必須** | |
 | `backupRetentionDays` | バックアップの保存期間 | 7〜35 | provider の既定 | |
 | `geoRedundantBackupEnabled` | geo 冗長バックアップ | `boolean` | `false` | |
-| `zone`、`highAvailabilityMode`、`standbyAvailabilityZone` | ゾーンと高可用性 | `"1"` など。`"ZoneRedundant"`、`"SameZone"`、未指定。ゾーン | 高可用性なし |HA は汎用かメモリ最適化の `skuName` が必要（バースト可能は不可）。論理レプリケーションのスロットは待機系に同期する（`postgres-parameters.ts` の `sync_replication_slots`・`hot_standby_feedback`。アプリはサブスクリプションを `failover = true` で作る） |
+| `zone`、`highAvailabilityMode`、`standbyAvailabilityZone` | ゾーンと高可用性 | `"1"` など。`"ZoneRedundant"`、`"SameZone"`、未指定。ゾーン | 高可用性なし |HA は汎用かメモリ最適化の `skuName` が必要（バースト可能は不可）。論理レプリケーションのスロットは待機系に同期する（`postgresparameters.ts` の `sync_replication_slots`・`hot_standby_feedback`。アプリはサブスクリプションを `failover = true` で作る） |
 | `publicNetworkAccessEnabled` | パブリックアクセス | `boolean` | provider の既定 | `false`: VNet 統合のみ |
 | `maintenanceWindow` | `{ dayOfWeek, startHour, startMinute }` | 0〜6、0〜23、0〜59 | Azure が決める | |
 | `tlsEnforcementEnabled` | | `boolean` | provider の既定 | |
 | `tags` | タグ | マップ | — | |
 | `cnameRecordName` | プライベートゾーン `azure.inner` の CNAME | 名前 | — | |
-| `configurationParametersFile` | サーバーのパラメータ | パス | — | `postgres-parameters.ts`。`PostgresqlFlexibleServerConfiguration` として適用する |
+| `configurationParametersFile` | サーバーのパラメータ | パス | — | `postgresparameters.ts`。`PostgresqlFlexibleServerConfiguration` として適用する |
 
 ## Key Vault（`secrets.ts`、`azureKeyVaultConfig`、機能 `dbs`）
 

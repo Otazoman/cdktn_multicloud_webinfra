@@ -479,7 +479,7 @@ machine only.
   values can only be set from the Azure VM (inside the VNet). You can disable
   `vms` again afterwards.
 - The work VMs have the AWS CLI v2, the Google Cloud CLI and the Azure CLI
-  (installed by `scripts/vm_init.sh` when the VM is created). Check with
+  (installed by `scripts/vm-init.sh` when the VM is created). Check with
   `aws --version`, `gcloud --version`, `az version`.
 - Your account has these permissions:
   - AWS: `secretsmanager:PutSecretValue` and `secretsmanager:GetSecretValue`
@@ -567,7 +567,7 @@ configuration/google.md).
 
 `gcloud` and `az` are updated with `sudo apt update && sudo apt upgrade`. The
 AWS CLI is updated by running the installer again (Google Cloud VMs do this on
-every boot, as `scripts/vm_init.sh` is their startup script):
+every boot, as `scripts/vm-init.sh` is their startup script):
 
 ```bash
 cd "$(mktemp -d)"

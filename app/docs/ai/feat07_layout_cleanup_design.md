@@ -275,7 +275,7 @@ app/
 
 ## 11. ファイル名の統一（方針案、2026-12-06）
 
-状態: 方針決定（2026-12-06）。PR-c2 の「要決定」は PR-c2 の着手時に確認する。調査は main e677bd7 時点（対象 245 ファイル）。
+状態: 方針決定（2026-12-06）。PR-c1 は実装済み（2026-12-12、§12）。PR-c2 の「要決定」は PR-c2 の着手時に確認する。調査は main e677bd7 時点（対象 245 ファイル）。
 
 ### 11.1 現状（調査結果の要約）
 
@@ -408,3 +408,21 @@ app/
 | 9 | `crosscloud.ts` | 再エクスポートだけ | 入口として中身を持たせるか、なくすか | 要決定 |
 | 10 | スクリプトの置き場所 | `scripts/azure-cert-job-wait.sh` | `scripts/azure/cert-job-wait.sh` | 着手時 |
 | 11 | 使われていないファイル | `constructs/iam/googleiam.ts`, aurorards の `postgresparameters.ts` | 削除 | 要決定（削除は承認が要る） |
+
+## 12. PR-c1 実装メモ（2026-12-12）
+
+- ブランチ `refactor/feat07-pr-c1-file-names`（`main` の `50816e5` から）。§11.7 の PR-c1 の表のとおり。
+- コミット:
+  - `54f37e3` refactor: src のファイル名（§11.7 の 1〜23）とクラス名 `BackendStack`
+  - `cade9d6` test: テストと `scripts/dev` のファイル名（24〜36）
+  - `4b8b1ba` refactor: `scripts/vm_init.sh` → `scripts/vm-init.sh`（37）
+  - 次のコミット: 資料（AGENTS.md、README、docs の英語版と日本語版。38）と本メモ
+- 判断:
+  - 変えなかったもの: テストのケース名（`synthCase({ name: "frontend-aws" })` など）、construct ID・リソース ID（`frontend-azure-logs` など）、`vm-init.sh` の中のログの接頭辞 `[vm_init]`（VM のユーザーデータとして合成結果に入るため）、識別子（`publicName`・`publicZones`・`addressPlan`・`branchPattern()` など）、設計書（feat05・feat06・本書）の経緯の記述。
+  - 大文字と小文字だけの改名は、Linux 上で `git mv` を 1 回で行った（コミットの中身は 2 段階の場合と同じ）。
+  - 資料の参照の書き換えは 23 ファイル・132 行だった（§11.5 の見込みの約 750 か所より少ない。見込みは識別子も数えていたため）。
+- 検証（各コミット）:
+  - `tsc --noEmit`: 成功。
+  - jest: 25 スイート・397 テスト（前と同じ）。worktree では Git 管理外の `sslcerts/openssl/server.*` が要る（`__tests__/backend/googlecert.test.ts` の IMPORT）。
+  - 合成: base・backend・frontend、各 32 ケース、構築の段階 1 と 3。ベースライン（`e677bd7`）と一致（worktree の絶対パスが入る state のパスだけをそろえて比較）。backend の 8 ケースの合成エラーは前と同じ（FEATURE-PLAN の INFRA）。
+

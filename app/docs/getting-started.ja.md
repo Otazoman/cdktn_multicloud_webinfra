@@ -275,7 +275,7 @@ gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
 
 #### 自動の委任（親ゾーンが別の AWS アカウントの Route 53 にある場合）
 
-親ゾーンが Route 53（通常は別の AWS アカウント）にあるとき、cdktn は deploy の中で各公開ゾーンの NS レコードを親ゾーンに書き込みます（`src/shared/publicDnsDelegation.ts`）。手動の登録は不要で、destroy の後に作り直して（ネームサーバーが変わっても）同じです。cdktn は自分の AWS の認証情報で、親ゾーンのアカウントの IAM ロールを引き受けます。最初に 1 回だけ設定します。
+親ゾーンが Route 53（通常は別の AWS アカウント）にあるとき、cdktn は deploy の中で各公開ゾーンの NS レコードを親ゾーンに書き込みます（`src/shared/publicdnsdelegation.ts`）。手動の登録は不要で、destroy の後に作り直して（ネームサーバーが変わっても）同じです。cdktn は自分の AWS の認証情報で、親ゾーンのアカウントの IAM ロールを引き受けます。最初に 1 回だけ設定します。
 
 1. cdktn の IAM ユーザー。cdktn のコンテナの認証情報（`.env.<env>` の `AWS_ACCESS_KEY_ID`）で実行します。コンテナには AWS CLI がありません。ホストで実行するときは、アクセスキー ID の先頭を比べて、ホストが同じ IAM ユーザーを使っているか確かめます（シークレットキーは表示しない）。
 
@@ -670,7 +670,7 @@ build: byEnv({ default: false, stg: true }),   // 既定値 + 違う環境だけ
 | `clouds.<cloud>.enabled` | そのクラウドのネットワークと、その上のすべてを作ります（`<cloud>`: `aws`、`google`、`azure`） |
 | `clouds.<cloud>.features` | クラウドごとの機能: `vms`、`dbs`（マネージド DB）、`storage`（ファイルストレージ）、`containers`（マネージドコンテナとそのロードバランサー）、`cicd`、`dns`（公開 DNS ゾーンとレコード）、`alerting`（通知先とアラーム）、`logArchive`（コンテナのログをオブジェクトストレージに保管） |
 
-`haBgp` で使う、VPN のペアごとの BGP の内側のアドレス（APIPA）は `src/config/backend/vpn/addressPlan.ts` に書きます。`npx jest __tests__/backend/addressPlan.test.ts` で確認できます。ASN はクラウドごとに `src/config/backend/<cloud>/vpn.ts` に書きます。
+`haBgp` で使う、VPN のペアごとの BGP の内側のアドレス（APIPA）は `src/config/backend/vpn/addressplan.ts` に書きます。`npx jest __tests__/backend/addressplan.test.ts` で確認できます。ASN はクラウドごとに `src/config/backend/<cloud>/vpn.ts` に書きます。
 
 機能は VPN の接続に依存しません。クラウドと機能が有効なら、`useVpn = false` でも作られます。
 

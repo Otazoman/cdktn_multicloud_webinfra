@@ -14,11 +14,11 @@
 | パス | 内容 |
 |---|---|
 | `app.ts` | エントリーポイント |
-| `src/stacks/` | 公開ゾーンの `BaseStack`、それ以外の `MultiCloudBackendStack`、静的サイトの `FrontendStack`。各スタックは下の自分の層のモジュールをつなぐだけ |
-| `src/stacks/base/` | クラウドの公開ゾーン（`publicZoneResources.ts`、`publicZones/<cloud>.ts`）。`BaseStack` が作る |
-| `src/stacks/backend/` | backend スタックのすべて: `clouds/`（下記）、`vpnResources.ts` + `vpn/`（VPN、クラウドのペアごとに 1 モジュール）、`privateZoneResources.ts` + `privatezone/`（プライベート DNS、クラウドごとに 1 モジュール） |
-| `src/stacks/frontend/` | クラウドごとの静的サイト（`<cloud>/staticsites.ts`）、公開の名前（`publicName.ts`）とその監視（`monitoring.ts`）。`FrontendStack` が作る |
-| `src/shared/` | 複数のスタックで使うもの: ホスト名（`hostnames.ts`）、公開 DNS の委任（`publicDnsDelegation.ts`）、公開ゾーンの名前（`publicZoneNames.ts`）、`PublicZones` の型（`types.ts`） |
+| `src/stacks/` | 公開ゾーンの `BaseStack`、それ以外の `BackendStack`、静的サイトの `FrontendStack`。各スタックは下の自分の層のモジュールをつなぐだけ |
+| `src/stacks/base/` | クラウドの公開ゾーン（`publiczoneresources.ts`、`publiczones/<cloud>.ts`）。`BaseStack` が作る |
+| `src/stacks/backend/` | backend スタックのすべて: `clouds/`（下記）、`vpnresources.ts` + `vpn/`（VPN、クラウドのペアごとに 1 モジュール）、`privatezoneresources.ts` + `privatezone/`（プライベート DNS、クラウドごとに 1 モジュール） |
+| `src/stacks/frontend/` | クラウドごとの静的サイト（`<cloud>/staticsites.ts`）、公開の名前（`publicname.ts`）とその監視（`monitoring.ts`）。`FrontendStack` が作る |
+| `src/shared/` | 複数のスタックで使うもの: ホスト名（`hostnames.ts`）、公開 DNS の委任（`publicdnsdelegation.ts`）、公開ゾーンの名前（`publiczonenames.ts`）、`PublicZones` の型（`types.ts`） |
 | `src/providers/` | Terraform の provider の宣言（provider を作る唯一の場所） |
 | `src/loaders/` | state ファイル（`parent-dns.json`、`build-stage.json`）。関数を呼んだときに読む |
 | `src/stacks/backend/clouds/` | クラウドの登録（`registry.ts`）、共通の型（`types.ts`: クラウドごとの出力と、クラウドをまたぐモジュールに渡す `CloudContext`）、クラウドごとのモジュール（`aws/`、`azure/`、`google/`: 基盤の `index.ts`、機能ごとに 1 ファイル、公開ゾーンを探す `dns.ts`、クラウドの型の `types.ts`） |
@@ -60,15 +60,15 @@
 | `cdktn deploy base backend frontend` | 適用する（`base` を先に。[docs/operations.ja.md](docs/operations.ja.md) の「スタック」を参照） |
 | `cdktn destroy frontend backend base` | すべてのリソースを削除する（[docs/operations.ja.md](docs/operations.ja.md) を参照） |
 | `npx tsc --noEmit -p .` | 型チェック |
-| `npx jest __tests__/regression/synth-matrix.test.ts` | 回帰テスト: 環境 × VPN の接続のすべてのパターンを合成し、守るべき条件を確認する |
+| `npx jest __tests__/regression/synthmatrix.test.ts` | 回帰テスト: 環境 × VPN の接続のすべてのパターンを合成し、守るべき条件を確認する |
 
 ### 合成結果の比較（リファクタリング時）
 
 ```bash
-npx ts-node scripts/dev/synth-matrix.ts synth cdktf.out/before.json
+npx ts-node scripts/dev/synthmatrixcli.ts synth cdktf.out/before.json
 # ...変更する...
-npx ts-node scripts/dev/synth-matrix.ts synth cdktf.out/after.json
-npx ts-node scripts/dev/synth-matrix.ts compare cdktf.out/before.json cdktf.out/after.json
+npx ts-node scripts/dev/synthmatrixcli.ts synth cdktf.out/after.json
+npx ts-node scripts/dev/synthmatrixcli.ts compare cdktf.out/before.json cdktf.out/after.json
 ```
 
 出力ファイルには、環境変数（`.env.<環境名>`）の秘密の値が含まれます。`cdktf.out/`（Git の管理外）に置き、コミットしないでください。

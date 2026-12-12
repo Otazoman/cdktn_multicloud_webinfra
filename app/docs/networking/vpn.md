@@ -23,10 +23,10 @@ Each pair flag creates a **direct** connection:
 
 | File | Role |
 |---|---|
-| `src/stacks/backend/vpnResources.ts` | Creates the hub gateway of each participating cloud (`hubGatewaySteps`), then runs each enabled pair (`pairwiseConnectionSteps`) |
-| `src/stacks/backend/vpn/awsGoogleVpn.ts`, `awsAzureVpn.ts`, `googleAzureVpn.ts` | One module per pair, all with the signature `(ctx: CloudContext, resources: VpnResources, isSingleTunnel: boolean)` |
+| `src/stacks/backend/vpnresources.ts` | Creates the hub gateway of each participating cloud (`hubGatewaySteps`), then runs each enabled pair (`pairwiseConnectionSteps`) |
+| `src/stacks/backend/vpn/awsgooglevpn.ts`, `awsazurevpn.ts`, `googleazurevpn.ts` | One module per pair, all with the signature `(ctx: CloudContext, resources: VpnResources, isSingleTunnel: boolean)` |
 | `src/stacks/backend/vpn/helpers.ts` | Shared helpers, including `azureVngApipaAddresses()` |
-| `src/config/backend/vpn/addressPlan.ts` | BGP inside addresses (APIPA) and the Google–Azure pre-shared key |
+| `src/config/backend/vpn/addressplan.ts` | BGP inside addresses (APIPA) and the Google–Azure pre-shared key |
 | `src/config/backend/<cloud>/vpn.ts` | Per-cloud gateway settings, ASNs and resource names |
 
 ASNs: AWS 64512, Google Cloud 65000, Azure 65515.
@@ -34,7 +34,7 @@ ASNs: AWS 64512, Google Cloud 65000, Azure 65515.
 ## BGP inside addresses (haBgp)
 
 Each tunnel uses a /30 with one address per side, defined in
-`src/config/backend/vpn/addressPlan.ts`:
+`src/config/backend/vpn/addressplan.ts`:
 
 | Pair | Layout |
 |---|---|
@@ -43,7 +43,7 @@ Each tunnel uses a /30 with one address per side, defined in
 
 AWS–Google uses the inside addresses assigned by AWS.
 
-Rules (checked by `__tests__/backend/addressPlan.test.ts`): both addresses are host
+Rules (checked by `__tests__/backend/addressplan.test.ts`): both addresses are host
 addresses of their /30, ranges do not overlap, and Azure-side addresses are
 within 169.254.21.0–169.254.22.255.
 

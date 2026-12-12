@@ -38,12 +38,12 @@ with `resourceName()` as fallback, `addTerraformDependency()` for ordering.
 
 ## 5. VPN (if the cloud connects to others)
 
-1. `src/stacks/backend/vpnResources.ts`: add the OCI gateway to `hubGatewaySteps`
+1. `src/stacks/backend/vpnresources.ts`: add the OCI gateway to `hubGatewaySteps`
    (guarded by `isCloudConnected("oci")`).
 2. `src/stacks/backend/vpn/<pair>.ts`: one module per pair (e.g. `ociAzureVpn.ts`) with
    the signature `(ctx, resources, isSingleTunnel)`; register it in
    `pairwiseConnectionSteps`.
-3. `src/config/backend/vpn/addressPlan.ts`: the pair's BGP inside addresses.
+3. `src/config/backend/vpn/addressplan.ts`: the pair's BGP inside addresses.
    If the pair connects to Azure, add an entry to `AZURE_APIPA_SOURCES`
    (`src/stacks/backend/vpn/helpers.ts`).
 4. `src/stacks/backend/vpn/types.ts`: add the gateway to `VpnResources.gateways` and,
@@ -54,12 +54,12 @@ See [networking/vpn.md](networking/vpn.md).
 ## 6. Private DNS (if needed)
 
 Add `src/stacks/backend/privatezone/oci.ts` for the OCI side and call it from
-`src/stacks/backend/privateZoneResources.ts`.
+`src/stacks/backend/privatezoneresources.ts`.
 
 ## 7. Tests and checks
 
-1. `scripts/dev/synthMatrix.ts`: add `oci` to `FEATURE_SETS.allOn.clouds` and
+1. `scripts/dev/synthmatrix.ts`: add `oci` to `FEATURE_SETS.allOn.clouds` and
    the new pair flags to the matrix.
-2. `__tests__/regression/synth-matrix.test.ts`: add VPN assertions for the new pairs.
-3. `npx tsc --noEmit -p .`, `npx jest __tests__/regression/synth-matrix.test.ts __tests__/backend/addressPlan.test.ts`,
+2. `__tests__/regression/synthmatrix.test.ts`: add VPN assertions for the new pairs.
+3. `npx tsc --noEmit -p .`, `npx jest __tests__/regression/synthmatrix.test.ts __tests__/backend/addressplan.test.ts`,
    then `cdktn diff`.
