@@ -10,6 +10,13 @@ import { Construct } from "constructs";
 
 /** CloudFront managed cache policy "CachingOptimized" */
 export const CACHING_OPTIMIZED_POLICY_ID = "658327ea-f89d-4fab-a63d-7e88639e58f6";
+/** Managed cache policy "CachingDisabled" (the API route) */
+export const CACHING_DISABLED_POLICY_ID = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
+/**
+ * Managed origin request policy "AllViewerExceptHostHeader" (the API route):
+ * headers, cookies and query strings go to the API; Host is the origin's name
+ */
+export const ALL_VIEWER_EXCEPT_HOST_POLICY_ID = "b689b0a8-53d0-40ab-baf2-68738e2966ac";
 export const DEFAULT_PRICE_CLASS = "PriceClass_200";
 export const DEFAULT_ROOT_OBJECT = "index.html";
 
@@ -34,6 +41,11 @@ export interface AwsStaticSiteParams {
   defaultRootObject?: string;
   /** 403 and 404 answers are served as /index.html with status 200 */
   spaFallback?: boolean;
+  /**
+   * API route: `paths` go to the custom origin `hostName` (HTTPS), uncached,
+   * with `headers` added (origin custom headers)
+   */
+  api?: { hostName: string; paths: string[]; headers: { name: string; value: string }[] };
   tags?: Record<string, string>;
 }
 
@@ -87,7 +99,15 @@ export function createAwsStaticSite(
     signingProtocol: "sigv4",
   });
 
+  if (params.api && params.spaFallback) {
+    // The custom error responses would replace the API's 403 / 404 answers too
+    throw new Error(
+      `AWS static site "${params.id}": spaFallback cannot be combined with the API route ` +
+        `(CloudFront's error responses apply to every origin).`,
+    );
+  }
   const originId = `${prefix}-s3-origin`;
+  const apiOriginId = `${prefix}-api-origin`;
   const useCertificate = Boolean(params.certificateArn);
   const distribution = new CloudfrontDistribution(scope, `${prefix}-distribution`, {
     provider,
@@ -106,7 +126,32 @@ export function createAwsStaticSite(
         originId,
         originAccessControlId: oac.id,
       },
+      ...(params.api
+        ? [
+            {
+              domainName: params.api.hostName,
+              originId: apiOriginId,
+              customOriginConfig: {
+                httpPort: 80,
+                httpsPort: 443,
+                originProtocolPolicy: "https-only",
+                originSslProtocols: ["TLSv1.2"],
+              },
+              customHeader: params.api.headers.length > 0 ? params.api.headers : undefined,
+            },
+          ]
+        : []),
     ],
+    orderedCacheBehavior: params.api?.paths.map((pathPattern) => ({
+      pathPattern,
+      targetOriginId: apiOriginId,
+      viewerProtocolPolicy: "https-only",
+      allowedMethods: ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"],
+      cachedMethods: ["GET", "HEAD"],
+      compress: true,
+      cachePolicyId: CACHING_DISABLED_POLICY_ID,
+      originRequestPolicyId: ALL_VIEWER_EXCEPT_HOST_POLICY_ID,
+    })),
     defaultCacheBehavior: {
       targetOriginId: originId,
       viewerProtocolPolicy: "redirect-to-https",

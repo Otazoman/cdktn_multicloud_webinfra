@@ -40,6 +40,7 @@ import {
 } from "../../../config/frontend/azure/staticsites";
 import { frontendSiteConfigs } from "../../../config/frontend/sites";
 import { enabledBuiltSites } from "../enabledsites";
+import { API_PROBE_PATH, API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
 import { createAzureCertRenewalJob } from "../../../constructs/container/azurecertjob";
 import {
   createAzureCertEnvironment,
@@ -50,6 +51,8 @@ import { createAzureIdentityWithRoles } from "../../../constructs/iam/azureident
 import {
   AzureAppGwBackendConfig,
   AzureAppGwListenerConfig,
+  AzureAppGwPathRule,
+  AzureAppGwRewriteRuleSet,
   AzureAppGwSslCertificate,
   createAzureAppGwResources,
 } from "../../../constructs/loadbalancer/azureappgw";
@@ -260,6 +263,16 @@ function assertGatewayPlan(plan: GatewayPlan): void {
               : "without a certificate (1 listener each)"
           } ` +
           `need ${needed}. Use fewer sites on this gateway, or sku "Standard_v2".`
+      );
+    }
+    // Each site has a backend pool, plus one for its API route
+    const apiRoutes = apiRoutesOf("azure");
+    const pools = sites.length + sites.filter((p) => apiRoutes[p.site.name]).length;
+    if (pools > BASIC_LIMIT) {
+      throw new Error(
+        `${plan.label} (${plan.configFile}): the Basic SKU allows ${BASIC_LIMIT} backend pools per gateway. ` +
+          `${sites.length} site(s) and their API routes (src/config/frontend/sites.ts api) need ${pools}. ` +
+          `Use fewer sites on this gateway, or sku "Standard_v2".`
       );
     }
   }
@@ -555,6 +568,8 @@ function createLetsEncryptCertificate(
 const listenerNames = (siteId: string, kind: "http" | "https") => ({
   listener: resourceName(undefined, "azure", `fe-${kind}-listener`, siteId),
   rule: resourceName(undefined, "azure", `fe-${kind}-rule`, siteId),
+  // Used only with the API route (path rules)
+  urlPathMap: resourceName(undefined, "azure", `fe-${kind}-path-map`, siteId),
 });
 
 /** Creates the built Azure static sites. Only with Azure enabled; the checks run in every case. */
@@ -570,6 +585,8 @@ export function createAzureStaticSites(
   if (!isCloudEnabled("azure")) return endpoints;
   const plans = planGateways(publicNames, built);
   if (plans.length === 0) return endpoints;
+  // The API route of each site (src/config/frontend/sites.ts api)
+  const apiRoutes = apiRoutesOf("azure");
 
   const provider = providers.azure;
   const dnsEnabled = isFeatureEnabled("azure", "dns");
@@ -692,7 +709,32 @@ export function createAzureStaticSites(
     // Listeners and backends: each site's storage web endpoint behind its host name
     const listeners: AzureAppGwListenerConfig[] = [];
     const backends: AzureAppGwBackendConfig[] = [];
+    const rewriteRuleSets: AzureAppGwRewriteRuleSet[] = [];
     plan.sites.forEach((p, i) => {
+      // API route (src/config/frontend/sites.ts api): /api/* to the API of
+      // Azure, with the headers added by a rewrite rule set
+      const route = apiRoutes[p.site.name];
+      let pathRules: AzureAppGwPathRule[] | undefined;
+      if (route) {
+        const apiBackend = `api-${p.id}`;
+        backends.push({
+          name: apiBackend,
+          port: BACKEND_PORT,
+          protocol: "Https",
+          requestTimeout: BACKEND_REQUEST_TIMEOUT_SECONDS,
+          hostName: route.hostName,
+          targetFqdns: [route.hostName],
+          pickHostNameFromBackendAddress: false,
+          probe: { path: API_PROBE_PATH, ...PROBE },
+        });
+        const rewrite = route.headers.length > 0 ? `api-headers-${p.id}` : undefined;
+        if (rewrite) {
+          rewriteRuleSets.push({ name: rewrite, requestHeaders: route.headers });
+        }
+        pathRules = [
+          { name: `api-${p.id}`, paths: API_ROUTE_PATHS, backendName: apiBackend, rewriteRuleSetName: rewrite },
+        ];
+      }
       const webHost = storages[i].storage.account.primaryWebHost;
       backends.push({
         name: p.id,
@@ -713,6 +755,7 @@ export function createAzureStaticSites(
             protocol: "Https",
             sslCertificateName: sslName,
             defaultBackendName: p.id,
+            pathRules,
             hostNames: [
               p.hostName,
               ...(plan.publicName ? [plan.publicName.name] : []),
@@ -747,6 +790,7 @@ export function createAzureStaticSites(
           defaultBackendName: p.id,
           // A single site takes every request; several sites are told apart by Host
           hostNames: multi ? [p.hostName] : undefined,
+          pathRules,
         });
       }
     });
@@ -771,6 +815,7 @@ export function createAzureStaticSites(
       subnetId: network.appGwSubnet.id,
       listeners,
       backends,
+      rewriteRuleSets: rewriteRuleSets.length > 0 ? rewriteRuleSets : undefined,
       sslCertificates: cert ? [cert.sslCertificate] : undefined,
       identityIds: cert?.identityId ? [cert.identityId] : undefined,
       tags: azureCommonparams.tags,

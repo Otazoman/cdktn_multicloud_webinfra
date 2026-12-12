@@ -31,11 +31,13 @@ import {
 import { frontendSiteConfigs } from "../../../config/frontend/sites";
 import { isCloudEnabled, isFeatureEnabled } from "../../../config/features";
 import { enabledBuiltSites } from "../enabledsites";
+import { API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
 import { createGoogleCertificateMap, createGoogleGlobalCertificate } from "../../../constructs/certificates/googlemanagedssl";
 import {
   createGoogleStaticLb,
   createGoogleStaticSiteBucket,
   GoogleStaticLbSite,
+  createGoogleApiBackend,
 } from "../../../constructs/frontend/googlestaticsite";
 import { Providers } from "../../../providers/providers";
 import { defaultResourceName, idPart, resourceName } from "../../../utils/naming";
@@ -294,6 +296,22 @@ export function createGoogleStaticSites(
     return { site, id: idOf(site), hostName };
   };
 
+  // The API route of each site (src/config/frontend/sites.ts api)
+  const apiRoutes = apiRoutesOf("google");
+  const apiOf = (p: PlannedSite): GoogleStaticLbSite["api"] => {
+    const route = apiRoutes[p.site.name];
+    if (!route) return undefined;
+    const key = p.site.key ?? p.site.name;
+    const backendService = createGoogleApiBackend(scope, provider, {
+      id: p.id,
+      negName: defaultResourceName("google", "frontend-api-neg", key),
+      backendServiceName: defaultResourceName("google", "frontend-api-backend", key),
+      hostName: route.hostName,
+      headers: route.headers,
+    });
+    return { backendService, paths: API_ROUTE_PATHS };
+  };
+
   /** Bucket and backend bucket of a site */
   const createSiteBucket = (p: PlannedSite) => {
     const key = p.site.key ?? p.site.name;
@@ -368,7 +386,9 @@ export function createGoogleStaticSites(
       hostNames: publicName ? [p.hostName, publicName.name] : [p.hostName],
       zoneOfHost: (host) => zoneOfDomain(publicZoneOf(site.name, host, CONFIG_FILE)),
       publicName: publicName ? { ...publicName, provider: providers.aws } : undefined,
-      sites: [{ key: slugOf(key), hostName: p.hostName, backendBucket: bucket.backendBucket }],
+      sites: [
+        { key: slugOf(key), hostName: p.hostName, backendBucket: bucket.backendBucket, api: apiOf(p) },
+      ],
       hostRules: false,
     });
     siteOutputs(p, bucket.bucket, bucket.backendBucket, lb.ip);
@@ -415,6 +435,7 @@ export function createGoogleStaticSites(
         key: slugOf(p.site.key ?? p.site.name),
         hostName: p.hostName,
         backendBucket: buckets[i].backendBucket,
+        api: apiOf(p),
       })),
       hostRules: true,
       labels: lbSettings.labels,

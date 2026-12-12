@@ -18,14 +18,42 @@ Directory: `src/config/frontend/`. The frontend sites are created by the `fronte
 | `clouds.azure.staticSite` | Azure static site (`src/config/frontend/azure/staticsites.ts`) that serves the site | name of a built Azure static site | — | Same rules as `clouds.aws.staticSite` |
 | `clouds.aws.weight` | Relative weight of AWS in the public name | integer 0–255 | `1` (`FRONTEND_DEFAULT_WEIGHT`) | Used with `publicName` (per cloud, `clouds.<cloud>.weight`) |
 | `clouds.google.weight`, `clouds.azure.weight` | Same for Google and Azure | integer 0–255 | `1` | Same |
-| `healthCheck.path` | Health check request path | string | `/` (`FRONTEND_DEFAULT_HEALTH_PATH`) | Used with `publicName` (HTTPS check of each cloud's own host name) |
+| `healthCheck.path` | Health check request path | string | `/` (`FRONTEND_DEFAULT_HEALTH_PATH`); `/api/readyz` when `api.enabled` (`FRONTEND_API_HEALTH_PATH`) | Used with `publicName` (HTTPS check of each cloud's own host name). See [API route](#api-route-api) |
 | `healthCheck.requestInterval` | Seconds between health checks | number | `30` (`FRONTEND_DEFAULT_REQUEST_INTERVAL`) | Used with `publicName` |
 | `healthCheck.failureThreshold` | Failures before a cloud is taken out | number | `3` (`FRONTEND_DEFAULT_FAILURE_THRESHOLD`) | Used with `publicName` |
 | `publicName` | One name served by every enabled cloud of the site (per environment, `byEnv`) | DNS name | — (no public name) | Each cloud of the site needs a certificate (`certificateConfig.enabled: true`). Dedicated sites only (Google and Azure); AWS works with any static site. A name that no enabled cloud serves is skipped with a warning (no zone, records or health check) |
 | `zone.createZone` | Create the Route 53 public zone of `publicName` (AWS child account) | `true` | — | Must be `true` (an existing zone is not supported yet) |
 | `zone.delegateFromParent` | Add the NS records of that zone to the parent zone | `boolean` | — | Needs `state/<env>/parent-dns.json` (see [../getting-started.md](../getting-started.md)); without it the NS records are registered by hand (a warning is printed) |
+| `api` | API route: forward `/api` and `/api/*` of the site to the API of each cloud | `{ enabled: boolean, hostNames?: { aws?, google?, azure? } }` | — (no API route) | See the section "API route (`api`)" below |
 
 A cloud with `enabled: false` in `src/config/commonsettings.ts` is left out of the weighted records of the public name.
+
+### API route (`api`)
+
+Example (`src/config/frontend/sites.ts`, the `feweb` site):
+
+```ts
+api: { enabled: true },
+```
+
+Each cloud's entry of the site forwards `/api` and `/api/*` to the API of the same cloud. The path is not rewritten: the API serves every path also under `/api`. Browsers call `/api/graphql` on the site's own name, so no CORS is needed.
+
+The default API host name of a cloud is `api.<PUBLIC_DOMAIN>` (`src/config/shared/<cloud>/common.ts`). To use another name, set `hostNames.aws`, `hostNames.google` or `hostNames.azure`.
+
+What is created for each cloud:
+
+- **AWS**: the CloudFront distribution gets a custom origin (the API host name, HTTPS only) and cache behaviors for `/api` and `/api/*`. They are not cached (managed policy `CachingDisabled`), allow all methods, and forward the viewer headers, cookies and query strings except `Host` (managed origin request policy `AllViewerExceptHostHeader`).
+- **Google Cloud**: the global load balancer gets a global internet NEG (the API host name, port 443) and a backend service (HTTPS). Its custom request headers replace `Host` with the API host name. The URL map routes `/api` and `/api/*` to it. A dedicated load balancer gets a path matcher for every host. Global internet NEGs take no load balancer health check.
+- **Azure**: the Application Gateway gets a backend pool with the API host name (HTTPS 443, probe `/healthz`), a URL path map on the site's serving listener with the path rule `/api` and `/api/*`, and a rewrite rule set that adds the header.
+
+**Header**: when `ORIGIN_VERIFY_TOKEN` is set in `.env.<env>`, the entries add `X-Origin-Verify: <value>` to the forwarded requests. The API, with the same value, rejects requests without it. When the variable is unset, no header is added and the API does not check it. See "Origin verify token" in [../operations.md](../operations.md).
+
+**Health check**: a site with `api` checks `/api/readyz` by default, so a cloud whose API is down also leaves the weighted records of the public name. Other sites check `/`. `healthCheck.path` overrides either default.
+
+**Limits**:
+
+- AWS: `cloudfront.spaFallback: true` cannot be combined with the API route. The CloudFront error responses would replace the API's 403 and 404 answers, so the synthesis stops.
+- Azure (Basic SKU): a gateway has at most 5 backend pools. Each site with the API route takes two, so the synthesis stops when the limit would be exceeded. Whether the Basic SKU accepts the path rule and the header rewrite is not confirmed yet; check it on a real deployment.
 
 ### Public name (`publicName`)
 

@@ -38,6 +38,8 @@ export interface AzureAppGwListenerConfig {
    * Default: every host name
    */
   hostNames?: string[];
+  /** Path rules of this listener only (default: the gateway's pathRules) */
+  pathRules?: AzureAppGwPathRule[];
 }
 
 /**
@@ -72,6 +74,14 @@ export interface AzureAppGwPathRule {
   name: string;
   paths: string[];
   backendName: string;
+  /** Rewrite rule set applied to the matching requests (rewriteRuleSets) */
+  rewriteRuleSetName?: string;
+}
+
+/** Rewrite rule set that sets request headers (fixed values) */
+export interface AzureAppGwRewriteRuleSet {
+  name: string;
+  requestHeaders: { name: string; value: string }[];
 }
 
 /**
@@ -127,6 +137,7 @@ export interface AzureAppGwConfig {
   listeners: AzureAppGwListenerConfig[];
   backends: AzureAppGwBackendConfig[];
   pathRules?: AzureAppGwPathRule[];
+  rewriteRuleSets?: AzureAppGwRewriteRuleSet[];
   wafConfig?: {
     enabled: boolean;
     firewallMode: "Detection" | "Prevention";
@@ -149,6 +160,8 @@ export function createAzureAppGwResources(
   config: AzureAppGwConfig,
 ) {
   const names = appGwNames(config);
+  const pathRulesOf = (l: AzureAppGwListenerConfig): AzureAppGwPathRule[] =>
+    l.pathRules ?? config.pathRules ?? [];
 
   // 1. Public IP creation (Standard SKU is mandatory for v2)
   const publicIp = new PublicIp(scope, `pip-${config.key ?? config.name}`, {
@@ -340,8 +353,22 @@ export function createAzureAppGwResources(
       })),
 
     // --- Request Routing Rules ---
+    rewriteRuleSet: config.rewriteRuleSets?.map((set) => ({
+      name: set.name,
+      rewriteRule: [
+        {
+          name: `${set.name}-headers`,
+          ruleSequence: 100,
+          requestHeaderConfiguration: set.requestHeaders.map((h) => ({
+            headerName: h.name,
+            headerValue: h.value,
+          })),
+        },
+      ],
+    })),
+
     requestRoutingRule: config.listeners.map((l, index) => {
-      const hasPathRules = config.pathRules && config.pathRules.length > 0;
+      const hasPathRules = pathRulesOf(l).length > 0;
       const isRedirect = !!l.redirectToListener;
 
       return {
@@ -365,23 +392,24 @@ export function createAzureAppGwResources(
       };
     }),
 
-    urlPathMap:
-      config.pathRules && config.pathRules.length > 0
-        ? config.listeners.map((l) => ({
+    // Every listener with path rules (the gateway's apply to all of them)
+    urlPathMap: config.listeners
+      .filter((l) => pathRulesOf(l).length > 0)
+      .map((l) => ({
             name: names.urlPathMap(l),
             // Default backend from listener config if no path matches
             defaultBackendAddressPoolName: names.pool(l.defaultBackendName!),
             defaultBackendHttpSettingsName: names.setting(
               l.defaultBackendName!,
             ),
-            pathRule: config.pathRules!.map((rule) => ({
+            pathRule: pathRulesOf(l).map((rule) => ({
               name: rule.name,
               paths: rule.paths,
               backendAddressPoolName: names.pool(rule.backendName),
               backendHttpSettingsName: names.setting(rule.backendName),
+              rewriteRuleSetName: rule.rewriteRuleSetName,
             })),
-          }))
-        : [],
+          })),
   });
 
   return { appGw, publicIp };

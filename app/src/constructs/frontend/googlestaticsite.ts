@@ -1,4 +1,7 @@
 import { ComputeBackendBucket } from "@cdktn/provider-google/lib/compute-backend-bucket";
+import { ComputeBackendService } from "@cdktn/provider-google/lib/compute-backend-service";
+import { ComputeGlobalNetworkEndpoint } from "@cdktn/provider-google/lib/compute-global-network-endpoint";
+import { ComputeGlobalNetworkEndpointGroup } from "@cdktn/provider-google/lib/compute-global-network-endpoint-group";
 import { ComputeGlobalAddress } from "@cdktn/provider-google/lib/compute-global-address";
 import { ComputeGlobalForwardingRule } from "@cdktn/provider-google/lib/compute-global-forwarding-rule";
 import { ComputeTargetHttpProxy } from "@cdktn/provider-google/lib/compute-target-http-proxy";
@@ -81,12 +84,63 @@ export function createGoogleStaticSiteBucket(
   return { bucket, backendBucket };
 }
 
+export interface GoogleApiBackendParams {
+  /** Construct ID part (the site's) */
+  id: string;
+  /** Names of the internet NEG and the backend service */
+  negName: string;
+  backendServiceName: string;
+  /** API host name (HTTPS on 443); also sent as the Host header */
+  hostName: string;
+  /** Headers added to the forwarded requests */
+  headers: { name: string; value: string }[];
+}
+
+/**
+ * Backend service of the API route: a global internet NEG with the API's
+ * host name (HTTPS, 443). The Host header is replaced with the API's host
+ * name, and `headers` are added (custom request headers of the backend
+ * service). Global internet NEGs take no load balancer health check.
+ */
+export function createGoogleApiBackend(
+  scope: Construct,
+  provider: GoogleProvider,
+  params: GoogleApiBackendParams,
+): ComputeBackendService {
+  const prefix = `google-static-${params.id}-api`;
+  const neg = new ComputeGlobalNetworkEndpointGroup(scope, `${prefix}-neg`, {
+    provider,
+    name: params.negName,
+    networkEndpointType: "INTERNET_FQDN_PORT",
+    defaultPort: 443,
+  });
+  new ComputeGlobalNetworkEndpoint(scope, `${prefix}-endpoint`, {
+    provider,
+    globalNetworkEndpointGroup: neg.name,
+    fqdn: params.hostName,
+    port: 443,
+  });
+  return new ComputeBackendService(scope, `${prefix}-backend-service`, {
+    provider,
+    name: params.backendServiceName,
+    protocol: "HTTPS",
+    loadBalancingScheme: "EXTERNAL_MANAGED",
+    backend: [{ group: neg.id }],
+    customRequestHeaders: [
+      `Host: ${params.hostName}`,
+      ...params.headers.map((h) => `${h.name}: ${h.value}`),
+    ],
+  });
+}
+
 /** One site served by the load balancer: its host name and backend bucket */
 export interface GoogleStaticLbSite {
   /** Construct ID part and path matcher name (lowercase letters, digits, hyphens) */
   key: string;
   hostName: string;
   backendBucket: ComputeBackendBucket;
+  /** API route: these paths go to this backend service (createGoogleApiBackend) */
+  api?: { backendService: ComputeBackendService; paths: string[] };
 }
 
 export interface GoogleStaticLbParams {
@@ -140,20 +194,26 @@ export function createGoogleStaticLb(
     labels: params.labels,
   });
 
+  // A dedicated load balancer with the API route gets one path matcher for
+  // every host; a shared one has a path matcher per host name anyway
+  const matchers = params.hostRules || params.sites[0].api !== undefined;
   const urlMap = new ComputeUrlMap(scope, `${prefix}-urlmap`, {
     provider,
     name: params.urlMapName,
     defaultService: params.sites[0].backendBucket.id,
-    hostRule: params.hostRules
+    hostRule: matchers
       ? params.sites.map((site) => ({
-          hosts: [site.hostName],
+          hosts: params.hostRules ? [site.hostName] : ["*"],
           pathMatcher: `pm-${site.key}`,
         }))
       : undefined,
-    pathMatcher: params.hostRules
+    pathMatcher: matchers
       ? params.sites.map((site) => ({
           name: `pm-${site.key}`,
           defaultService: site.backendBucket.id,
+          pathRule: site.api
+            ? [{ paths: site.api.paths, service: site.api.backendService.id }]
+            : undefined,
         }))
       : undefined,
   });
