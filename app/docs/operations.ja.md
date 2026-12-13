@@ -59,6 +59,15 @@ Azure の静的サイト（`src/config/frontend/azure/`）の注意：
 - ストレージアカウントは中身ごと削除されます。残したい内容は、`cdktn destroy` の前に別に退避してください。
 - フロントエンドの Key Vault（Let's Encrypt のときだけ）は、RBAC のみでインターネットから到達できます。証明書は、フロントエンドの Container Apps 環境の更新ジョブが更新します。失敗は、ジョブの実行一覧（`az containerapp job execution list`）で確認できます。
 
+GitHub Actions からのフロントエンドの配信（任意。`src/config/frontend/delivery.ts`。既定では無効）：
+
+1. サイトのリポジトリ（既定 `Otazoman/multipleclouds-frontend-app`）と GitHub App を作ります。App はそのリポジトリだけにインストールし、権限は Administration、Environments、Metadata です。
+2. `GITHUB_APP_ID`、`GITHUB_APP_INSTALLATION_ID`、`GITHUB_APP_PEM_FILE` を `.env.<環境名>` に入れます。
+3. `src/config/frontend/delivery.ts` で `enabled: true` にします。
+4. `cdktn diff base frontend` の後、`cdktn deploy base frontend` を実行します。
+
+詳しくは [configuration/frontend.ja.md](configuration/frontend.ja.md) の「GitHub Actions からの配信」を参照してください。
+
 本文の `cdktn deploy`・`cdktn diff`・`cdktn destroy` は、スタック名を付けない場合も上のコマンドを指します。1 つのスタックだけを実行するには `--ignore-missing-stack-dependencies` を付けます。例：`cdktn deploy backend --ignore-missing-stack-dependencies`。
 
 **既存の deploy：** このスタック分割の前に deploy した環境の公開ゾーンは、古い state にあります。`base` へ移す（state の移行）手順は用意しません。そのような環境は、先に前の版で destroy してから、この構成を deploy してください（`cdktn deploy base backend frontend`）。

@@ -55,6 +55,48 @@ What is created for each cloud:
 - AWS: `cloudfront.spaFallback: true` cannot be combined with the API route. The CloudFront error responses would replace the API's 403 and 404 answers, so the synthesis stops.
 - Azure (Basic SKU): a gateway has at most 5 backend pools. Each site with the API route takes two, so the synthesis stops when the limit would be exceeded. Whether the Basic SKU accepts the path rule and the header rewrite is not confirmed yet; check it on a real deployment.
 
+### Delivery from GitHub Actions (`delivery.ts`)
+
+`src/config/frontend/delivery.ts` (created by `src/stacks/frontend/delivery.ts`, called from `frontendstack.ts`). The site's GitHub repository builds the site once and deploys it to every cloud of the site with GitHub Actions over OpenID Connect. No keys are stored. For each cloud that builds the site, cdktn creates an identity that only this site and this GitHub environment can use:
+
+- **AWS**: an IAM role that GitHub's OIDC provider can assume for `repo:<owner>/<repo>:environment:<env>`. The provider is created or looked up by `aws.oidcProvider`.
+- **Google Cloud**: a workload identity pool and provider, and a service account with `objectAdmin` on the site's bucket.
+- **Azure**: a user-assigned identity with a federated credential, and Storage Blob Data Contributor on the storage account.
+
+It also creates the GitHub environment (`github.environment`). Its deployment branch policy allows only `github.branch` to deploy. Its Variables are set for the clouds that build the site (Variables are not secrets):
+
+| Variable | Set for | Value |
+|---|---|---|
+| `AWS_ROLE_ARN`, `AWS_REGION`, `AWS_S3_BUCKET`, `AWS_CLOUDFRONT_DISTRIBUTION_ID` | AWS | The role, the region, the bucket and the distribution of the site |
+| `GCP_PROJECT`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCS_BUCKET` | Google Cloud | The project, the workload identity provider, the service account and the bucket |
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_STORAGE_ACCOUNT` | Azure | The identity, the tenant, the subscription and the storage account |
+
+**Off by default** (`enabled: byEnv({ default: false })`). Turn it on after the repository and the GitHub App exist. Otherwise the deploy fails.
+
+**GitHub App** (created by the operator): install it on the repository only, with these permissions: Administration (write), Environments (write), Metadata (read). Put these in `.env.<env>`:
+
+- `GITHUB_APP_ID`
+- `GITHUB_APP_INSTALLATION_ID`
+- `GITHUB_APP_PEM_FILE`: the content of the private key on one line, with each newline written as `\n`, in single quotes: `GITHUB_APP_PEM_FILE='-----BEGIN RSA PRIVATE KEY-----\nMIIE...\n-----END RSA PRIVATE KEY-----'`. `compose.yaml` reads `.env.<env>` without a shell, so `$(cat ...)` does not work; the provider turns `\n` into newlines. Print the line with `awk 'NF {sub(/\r/, ""); printf "%s\\n", $0}' app.pem`. Keep the key file outside the repository.
+
+The GitHub provider reads these itself, so the key is not in the synthesized files.
+
+Settings:
+
+| Item | Description | Allowed values | Default | Notes |
+|---|---|---|---|---|
+| `enabled` | Create the delivery | `boolean` | `false` (`byEnv`) | `false`: nothing is created |
+| `name` | Logical name (construct IDs and default resource names) | string | `feweb` | |
+| `github.owner` | Owner (user or organization) of the repository | string | `Otazoman` | |
+| `github.repository` | Repository name | string | `multipleclouds-frontend-app` | |
+| `github.environment` | GitHub environment for the deployment environment | `dev`, `stg`, `prod` | `dev` / `stg` / `prod` (`byEnv`) | |
+| `github.branch` | The only branch that can deploy to the environment | string | `dev` / `staging` / `prod` (`byEnv`) | Same branch-to-environment mapping as the backend |
+| `site` | Frontend site delivered | name of a built site in `sites.ts` | `feweb` | Otherwise the synthesis stops |
+| `aws.oidcProvider` | GitHub's OIDC provider in the AWS account (one per account) | `"create"`, `"existing"` | `"create"` | `"create"`: cdktn creates it. `"existing"`: it is looked up (created by hand or by another tool) |
+| `google.workloadIdentityPoolId` | ID of the workload identity pool | 4-32 lowercase letters, digits or hyphens, not starting with `gcp-` | `fe-github-2026-1213` (committed value) | The ID carries a date. A deleted pool keeps its ID for 30 days. Change the ID before building again within 30 days of a destroy |
+| `google.workloadIdentityProviderId` | ID of the provider in the pool | 4-32 characters (same rules) | `github` | |
+| `names.awsRole`, `names.googleServiceAccount`, `names.azureIdentity` | Resource names (optional) | string | `<PROJECT_NAME>-<cloud>-<type>-<name>` | The Google service account ID is at most 30 characters |
+
 ### Public name (`publicName`)
 
 Example (`src/config/frontend/sites.ts`, the dev name per environment):

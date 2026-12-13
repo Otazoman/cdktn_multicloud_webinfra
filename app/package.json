@@ -22,6 +22,7 @@
   "dependencies": {
     "@cdktn/provider-aws": "26.0.1",
     "@cdktn/provider-azurerm": "19.1.0",
+    "@cdktn/provider-github": "19.0.0",
     "@cdktn/provider-google": "22.1.0",
     "@cdktn/provider-null": "16.0.0",
     "cdktn": "^0.25.1",

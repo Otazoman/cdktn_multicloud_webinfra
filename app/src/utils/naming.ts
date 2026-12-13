@@ -21,6 +21,8 @@ export const NAME_RULES = {
   azureContainerRegistry: { maxLength: 50, allowHyphen: false },
   /** Azure Container Apps / jobs names */
   azureContainerApp: { maxLength: 32 },
+  /** Google service account IDs (6-30 characters) */
+  googleServiceAccount: { maxLength: 30 },
 } satisfies Record<string, NameRule>;
 
 /**

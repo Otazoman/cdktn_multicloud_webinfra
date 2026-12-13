@@ -39,6 +39,7 @@ import {
   azureStaticSiteConfigs,
 } from "../../../config/frontend/azure/staticsites";
 import { frontendSiteConfigs } from "../../../config/frontend/sites";
+import { FrontendDeliveryTargets } from "../../../constructs/frontend/deliverytypes";
 import { enabledBuiltSites } from "../enabledsites";
 import { API_PROBE_PATH, API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
 import { createAzureCertRenewalJob } from "../../../constructs/container/azurecertjob";
@@ -577,7 +578,9 @@ export function createAzureStaticSites(
   scope: Construct,
   providers: Providers,
   publicNames: Record<string, { name: string; zoneId: string }> = {},
-  logAnalyticsWorkspaceId?: string
+  logAnalyticsWorkspaceId?: string,
+  /** Filled with each site's storage account (frontend delivery) */
+  targets?: FrontendDeliveryTargets
 ): AzureSiteEndpoint[] {
   assertAzureStaticSites();
   const endpoints: AzureSiteEndpoint[] = [];
@@ -841,6 +844,12 @@ export function createAzureStaticSites(
           ttl: DNS_TTL_SECONDS,
           targetResourceId: gateway.publicIp.id,
         });
+      }
+      if (targets) {
+        targets.azure[p.site.name] = {
+          storageAccountName: storages[i].storage.account.name,
+          storageAccountId: storages[i].storage.account.id,
+        };
       }
       new TerraformOutput(scope, `azure-static-${p.id}-storage-account-name`, {
         value: storages[i].storage.account.name,
