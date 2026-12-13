@@ -43,12 +43,22 @@ cdktn deploy base backend frontend
 cdktn destroy frontend backend base   # frontend and backend first, then base
 ```
 
-To deploy or destroy only the frontend (it needs only `base`):
+To deploy, diff or destroy only the frontend (it needs only `base`), set
+`CDKTN_STACKS` for the command:
 
 ```bash
-cdktn deploy base frontend
-cdktn destroy frontend base
+CDKTN_STACKS=base,frontend cdktn diff base frontend
+CDKTN_STACKS=base,frontend cdktn deploy base frontend
+CDKTN_STACKS=base,frontend cdktn destroy frontend base
 ```
+
+`cdktn` synthesizes every stack of the app, even when the command names only some.
+`CDKTN_STACKS=base,frontend` leaves the backend out of the app, so a configuration error
+of the backend does not stop the run, and `destroy frontend base` does not need `backend`.
+Without the variable, `cdktn destroy frontend base` fails with "The following dependant
+stacks are not included in the stacks to run: backend". The same works for the backend
+alone with `CDKTN_STACKS=base,backend`. Set the variable on the command line only, not in
+`.env.<env>`.
 
 Notes on the Google static sites (`src/config/frontend/google/`):
 
@@ -81,7 +91,7 @@ Frontend delivery from GitHub Actions (optional, `src/config/frontend/delivery.t
 1. Create the site's repository (default `Otazoman/multipleclouds-frontend-app`) and the GitHub App (installed on that repository only; Administration, Environments and Metadata permissions).
 2. Put `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID` and `GITHUB_APP_PEM_FILE` in `.env.<env>`.
 3. Set `enabled: true` in `src/config/frontend/delivery.ts`.
-4. `cdktn diff base frontend`, then `cdktn deploy base frontend`.
+4. `CDKTN_STACKS=base,frontend cdktn diff base frontend`, then `CDKTN_STACKS=base,frontend cdktn deploy base frontend`.
 
 Details: [configuration/frontend.md](configuration/frontend.md), "Delivery from GitHub Actions".
 

@@ -13,6 +13,7 @@
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
 | `DEPLOY_ENV`（環境変数） | deploy する環境 | `dev`、`stg`、`prod`（`src/config/environment.ts` の一覧 `ENVIRONMENTS`） | **必須** | 未指定や不明な値では synth が止まる。`compose.yaml` が設定する |
+| `CDKTN_STACKS`（環境変数。コマンドで指定する） | `app.ts` が合成するスタック。`base`、`backend`、`frontend` をカンマで区切って指定する | 必須ではない。指定がない場合のデフォルト値は 3 つすべてのスタック | コマンドごとに指定します（例: `CDKTN_STACKS=base,frontend cdktn deploy base frontend`）。`.env.<環境名>` には入れません。不明な名前では synth が止まります。[operations.ja.md](../operations.ja.md) の「スタック」を参照 |
 | `ENVIRONMENTS` | 環境名の一覧 | 文字列の配列 | `["dev", "stg", "prod"]` | 環境を増やすとき: ここに追加し、`.env.<環境名>` を作り、`default` のない `byEnv` をすべて埋める（型エラーで場所が分かる） |
 | `byEnv({...})` | 環境ごとの値 | すべての環境（`{ dev, stg, prod }`）、または `{ default, <環境名>?: ... }` | — | 設定ファイルの読み込み時に評価される |
 | `envScopedName(base, { hyphen })` | 環境ごとに一意である必要がある名前 | `-` を使えない名前は `hyphen: false` | `hyphen: true` | `dev` は `base` のまま。ほかの環境は `-<環境名>`（または `<環境名>`）が付く。Key Vault、ACR、Azure DB のサーバー、Azure Files のアカウントで使う |

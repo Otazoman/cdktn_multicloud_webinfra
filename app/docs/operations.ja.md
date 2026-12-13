@@ -36,12 +36,15 @@ cdktn deploy base backend frontend
 cdktn destroy frontend backend base   # frontend と backend を先に、次に base
 ```
 
-frontend だけを deploy・destroy するには（base だけが必要です）：
+frontend だけを deploy・diff・destroy するには（base だけが必要です）、コマンドごとに `CDKTN_STACKS` を指定します：
 
 ```bash
-cdktn deploy base frontend
-cdktn destroy frontend base
+CDKTN_STACKS=base,frontend cdktn diff base frontend
+CDKTN_STACKS=base,frontend cdktn deploy base frontend
+CDKTN_STACKS=base,frontend cdktn destroy frontend base
 ```
+
+cdktn は、コマンドにスタック名の一部しか指定しなくても、アプリのすべてのスタックを合成します。`CDKTN_STACKS=base,frontend` では backend がアプリに含まれないため、backend の設定の誤りで実行が止まることはなく、`destroy frontend base` に `backend` を指定する必要もありません。この変数がないと、`cdktn destroy frontend base` は「The following dependant stacks are not included in the stacks to run: backend」で失敗します。backend だけの場合は `CDKTN_STACKS=base,backend` で同じようにできます。変数は、`.env.<環境名>` ではなくコマンドの行に指定してください。
 
 Google の静的サイト（`src/config/frontend/google/`）の注意：
 
@@ -64,7 +67,7 @@ GitHub Actions からのフロントエンドの配信（任意。`src/config/fr
 1. サイトのリポジトリ（既定 `Otazoman/multipleclouds-frontend-app`）と GitHub App を作ります。App はそのリポジトリだけにインストールし、権限は Administration、Environments、Metadata です。
 2. `GITHUB_APP_ID`、`GITHUB_APP_INSTALLATION_ID`、`GITHUB_APP_PEM_FILE` を `.env.<環境名>` に入れます。
 3. `src/config/frontend/delivery.ts` で `enabled: true` にします。
-4. `cdktn diff base frontend` の後、`cdktn deploy base frontend` を実行します。
+4. `CDKTN_STACKS=base,frontend cdktn diff base frontend` の後、`CDKTN_STACKS=base,frontend cdktn deploy base frontend` を実行します。
 
 詳しくは [configuration/frontend.ja.md](configuration/frontend.ja.md) の「GitHub Actions からの配信」を参照してください。
 

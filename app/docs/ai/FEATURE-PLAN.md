@@ -12,9 +12,9 @@
 | 対象 | 状態 |
 |---|---|
 | アプリ（`multicloud_api_apps`） | `dev` は `4a9ce68`（PR #14 まで。#14 は API-23a: ヘッダー `X-Origin-Verify` の確認と `/api` 付きのパス）。`staging`・`prod`・`main` は `cfe7426`（2026-10-12）のまま |
-| cdktn（`cdktn_multicloud_webinfra`） | `main` は `7dcb33f`（PR #15 まで）。PR #15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR6a（frontend の `/api/*` の経路）は PR を出したところ。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
+| cdktn（`cdktn_multicloud_webinfra`） | `main` は `c8d49f6`（PR #17 まで）。PR #17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
 | dev の環境 | destroy 済み。`state/dev/` の `base`・`backend` の state は空（2026-12-06）。分割後の 3 スタックの構成はまだ一度も構築していない |
-| バージョン | cdktn 0.25.1、プロバイダー aws 26.0.1・azurerm 19.1.0・google 22.1.0。構成は cdktn の `app/src/config/commonsettings.ts` |
+| バージョン | cdktn 0.25.1、プロバイダー aws 26.0.1・azurerm 19.1.0・google 22.1.0・github 19.0.0。構成は cdktn の `app/src/config/commonsettings.ts` |
 
 **できていること（分割前の構成で、dev で確認済み）**
 
@@ -23,16 +23,15 @@
 - 変更履歴の削除ジョブ、アラート、証明書の自動発行と更新、NS の委任。
 - 実測（東京の 3 リージョン）: クラウド間の往復 5〜6ms。書き込みはプライマリと同じクラウドから 19ms、他から 31〜38ms。
 
-**実装済み・構築で未確認**: フロントエンド（3 クラウドの静的サイトと公開の名前、`/api/*` の経路）、API-23（ヘッダーの確認）、レプリケーションの監視、`api-errors` の段階 3 化。確認の項目は §4。
+**実装済み・構築で未確認**: フロントエンド（3 クラウドの静的サイトと公開の名前、`/api/*` の経路）、API-23（ヘッダーの確認）、レプリケーションの監視、`api-errors` の段階 3 化。確認の項目は §4。2026-12-13 に、フロントエンドをクラウドごとに単体で構築して確かめた（証明書・公開の名前・`/api/*` なし、`CDKTN_STACKS=base,frontend` 相当）: AWS は CloudFront の名前で HTTPS、Google と Azure は LB の IP で HTTP。どれも置いた `index.html` が表示され、destroy まで通った。GCS を非公開のまま LB から読めることも確かめた
 
 ## 2. 次にやる順番
 
-2026-12-12 に §16.5 の 1〜3（API-23a・API-23b・PR6a）、2026-12-13 に 4（PR6b）を実装した。**次は PR6b のマージと PR6c から**（設計は feat05 §16）。
+2026-12-12 に §16.5 の 1〜3（API-23a・API-23b・PR6a）、2026-12-13 に 4（PR6b）を実装した。PR6a は PR #16、PR6b は PR #17 でマージ済み。**次は PR6c から**（設計は feat05 §16）。
 
-1. **cdktn の PR6b のマージ**。マージしたらローカルの `main` を最新にする
-2. **PR6b（cdktn、実装済み・PR）: 配信の ID と GitHub のプロバイダー**。設定は `app/src/config/frontend/delivery.ts`（既定は `enabled: false`。リポジトリと GitHub App ができたら `true` にする）。Google のプールの ID は日付入り（`fe-github-2026-1213`。destroy から 30 日以内に作り直すなら変える）。秘密鍵は `.env.<env>` に 1 行（改行を `\n`、単一引用符）で書く（compose がシェルを通さないため）。以下は実装前のメモ: AWS の GitHub OIDC のプロバイダーとロール、Google の Workload Identity のプールとサービスアカウント、Azure のマネージド ID と連携の資格情報（feat05 §16.4）。GitHub の environment と Variables は `@cdktn/provider-github`（19.0.0）で作る。**依存関係の追加なので、実装の前に承認を取る**。認証は GitHub App（App の ID、インストールの ID、秘密鍵のパスを `.env.<env>` に。秘密鍵はリポジトリの外）。実装で確かめること: プロバイダーの `app_auth` の渡し方。課金なし
-3. **PR6c: フロントエンドのリポジトリ**。利用者が `Otazoman/multipleclouds-frontend-app` と GitHub App（`multipleclouds-frontend-app` にだけインストール。権限は Administration と Environments の書き込み、Metadata の読み取り）を作る。サンプルのサイトとワークフロー（ビルド 1 回 → 3 クラウドへ配る。AWS `aws s3 sync --delete` と CloudFront のキャッシュの削除、Google `gcloud storage rsync --delete-unmatched-destination-objects`、Azure `azcopy sync --delete-destination=true`）。実装で確かめること: GitHub Actions で `azcopy` が Entra ID（`azure/login` の後）で動く設定。課金なし
-4. **構築で確認**（§4）。課金あり。構築の前に Cloud SQL の名前を新しい日時に変える（§6）
+1. **PR6b（cdktn、マージ済み・PR #17）: 配信の ID と GitHub のプロバイダー**。設定は `app/src/config/frontend/delivery.ts`（既定は `enabled: false`。リポジトリと GitHub App ができたら `true` にする）。Google のプールの ID は日付入り（`fe-github-2026-1213`。destroy から 30 日以内に作り直すなら変える）。秘密鍵は `.env.<env>` に 1 行（改行を `\n`、単一引用符）で書く（compose がシェルを通さないため）。作るもの: AWS の GitHub OIDC のプロバイダーとロール、Google の Workload Identity のプールとサービスアカウント、Azure のマネージド ID と連携の資格情報、GitHub の environment と Variables（`@cdktn/provider-github` 19.0.0、GitHub App で認証）。構築で確かめること: 空の `app_auth` で App の環境変数を読むこと。課金なし
+2. **PR6c: フロントエンドのリポジトリ**。利用者が `Otazoman/multipleclouds-frontend-app` と GitHub App（`multipleclouds-frontend-app` にだけインストール。権限は Administration と Environments の書き込み、Metadata の読み取り）を作る。サンプルのサイトとワークフロー（ビルド 1 回 → 3 クラウドへ配る。AWS `aws s3 sync --delete` と CloudFront のキャッシュの削除、Google `gcloud storage rsync --delete-unmatched-destination-objects`、Azure `azcopy sync --delete-destination=true`）。実装で確かめること: GitHub Actions で `azcopy` が Entra ID（`azure/login` の後）で動く設定。課金なし
+3. **構築で確認**（§4）。課金あり。構築の前に Cloud SQL の名前を新しい日時に変える（§6）
 
 ## 3. 残課題（テーマ別）
 
@@ -59,7 +58,7 @@
 
 | ID | 優先度 | 内容 | 状態と次の一手 |
 |---|---|---|---|
-| FE-01 PR6 | P2 | フロントエンド用リポジトリと各クラウドへの配信（CI/CD） | 方針決定（2026-12-12、feat05 §16）: リポジトリ `multipleclouds-frontend-app` の GitHub Actions で 1 回ビルドし、OIDC で 3 クラウドへ配る。cdktn が各クラウドの ID と GitHub の environment・Variables（GitHub のプロバイダー）を作る。ブランチはバックエンドと同じ。PR6a（`/api/*` の経路）は PR 済み。PR6b・PR6c は §2 の 2〜3 |
+| FE-01 PR6 | P2 | フロントエンド用リポジトリと各クラウドへの配信（CI/CD） | 方針決定（2026-12-12、feat05 §16）: リポジトリ `multipleclouds-frontend-app` の GitHub Actions で 1 回ビルドし、OIDC で 3 クラウドへ配る。cdktn が各クラウドの ID と GitHub の environment・Variables（GitHub のプロバイダー）を作る。ブランチはバックエンドと同じ。PR6a（`/api/*` の経路）は PR #16、PR6b（配信の ID と GitHub のプロバイダー）は PR #17 でマージ済み。PR6c は §2 の 2 |
 | FE-01 残り | P3 | 公開の名前の既存ゾーン（`createZone: false`）、Azure の synth テスト、Blob の匿名読み取りを閉じる、stg・prod での `feweb` の扱い（`clouds` が環境ごとでないため `build: true` になる。feat07 §9.3） | PR6 の後か本番の構成を決めるとき |
 | API-25 | P2 | WAF・レート制限 | 費用のため当面は使わない（API-23 は WAF なしの方式にした）。必要になったら Azure の入り口（§5）と一緒に再検討 |
 | API-26 | P2 | 本番の DB の管理者パスワード | dev は公開されているサンプルの値（了承済み）。stg・prod では必ず変える。state は作業端末だけに置く |
@@ -103,7 +102,7 @@ API-01〜04、API-06（プールの分離）、API-07、API-08、API-13〜19、A
 | PSA の接続 | `deletion_policy = "REMOVE_PEERING"` で、手で消さずに destroy が通る | — |
 | レプリケーションの監視 | チェックジョブが 3 クラウドで 5 分ごとに動き、止めると `replication-check-failed` が鳴る。標準メトリクスのアラーム。未確認の項目は feat06 §7（`OldestReplicationSlotLag`、`pg_monitor`、閾値、費用、Azure の自動拡張） | API-20a |
 | API-23 と `/api/*` の経路 | 3 クラウドで `https://feweb…/api/graphql` が入口経由で動き、`api.<cloud>…/graphql` への直接のアクセスがヘッダーなしで 403 になる。API を止めたクラウドが重み付けから外れる（ヘルスチェック `/api/readyz`）。Azure の Basic SKU がパスのルールとヘッダーの書き換えを受け付けるか。AWS はパイプラインを 1 回実行してから（タスク定義に値が入る） | API-23、FE-01 PR6a |
-| フロントエンド | 3 クラウドのサイトと公開の名前 `feweb.tohonokai.com`。重み付け（エイリアスと A の混在、ヘルスチェック）、1 クラウドを止めたときに外れるか、各証明書の発行（ACM の SAN、Google の DNS 認証を Route 53 に、Azure の lego が CNAME をたどる）、Basic SKU（課金、固定 IP、プローブ、同じサブネットに複数）、GCS を非公開で LB から読めるか。一覧は feat05 §13・§15.5 | FE-01 |
+| フロントエンド | 3 クラウドのサイトと公開の名前 `feweb.tohonokai.com`。重み付け（エイリアスと A の混在、ヘルスチェック）、1 クラウドを止めたときに外れるか、各証明書の発行（ACM の SAN、Google の DNS 認証を Route 53 に、Azure の lego が CNAME をたどる）、Basic SKU（課金、固定 IP、プローブ、同じサブネットに複数）、GCS を非公開で LB から読めるか（単体の試験で確認済み、2026-12-13）。一覧は feat05 §13・§15.5 | FE-01 |
 
 ## 5. 決定事項（今も有効なもの）
 

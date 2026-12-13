@@ -707,3 +707,24 @@ test("frontend site refers to a built Azure static site: synthesizes", () => {
     resourcesOf(synthFrontend(), "azurerm_application_gateway")
   ).toHaveLength(1);
 });
+
+test("unused shared gateway with Let's Encrypt (not created): no Log Analytics workspace", () => {
+  // The gateway is built but no built site uses it, so it is not created (warned in staticsites.ts)
+  azureFrontendAppGwConfigs.push(gateway({ certificateConfig: LE }));
+  azureStaticSiteConfigs.push(
+    site({ entry: { type: "dedicated", sku: "Basic", capacity: 1, certificateConfig: NO_CERT } })
+  );
+  const synth = synthFrontend();
+  expect(resourcesOf(synth, "azurerm_application_gateway")).toHaveLength(1);
+  expect(resourcesOf(synth, "azurerm_log_analytics_workspace")).toHaveLength(0);
+  expect(resourcesOf(synth, "azurerm_monitor_scheduled_query_rules_alert_v2")).toHaveLength(0);
+});
+
+test("shared gateway with Let's Encrypt used by a built site: Log Analytics workspace exists", () => {
+  azureFrontendAppGwConfigs.push(gateway({ certificateConfig: LE }));
+  azureStaticSiteConfigs.push(
+    sharedSite("site-a", "frontend-appgw", { hostName: `site-a.${PUBLIC_DOMAIN}` })
+  );
+  const synth = synthFrontend();
+  expect(resourcesOf(synth, "azurerm_log_analytics_workspace")).toHaveLength(1);
+});
