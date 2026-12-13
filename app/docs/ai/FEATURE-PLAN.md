@@ -27,10 +27,10 @@
 
 ## 2. 次にやる順番
 
-2026-12-12 に §16.5 の 1〜3（API-23a・API-23b・PR6a）まで終えた。**2026-12-13 は 4〜6 から**（設計は feat05 §16）。
+2026-12-12 に §16.5 の 1〜3（API-23a・API-23b・PR6a）、2026-12-13 に 4（PR6b）を実装した。**次は PR6b のマージと PR6c から**（設計は feat05 §16）。
 
-1. **cdktn の PR6a のマージ**（frontend の `/api/*` の経路とヘッダー、公開の名前のヘルスチェック `/api/readyz`）。マージしたらローカルの `main` を最新にする
-2. **PR6b（cdktn）: 配信の ID と GitHub のプロバイダー**。AWS の GitHub OIDC のプロバイダーとロール、Google の Workload Identity のプールとサービスアカウント、Azure のマネージド ID と連携の資格情報（feat05 §16.4）。GitHub の environment と Variables は `@cdktn/provider-github`（19.0.0）で作る。**依存関係の追加なので、実装の前に承認を取る**。認証は GitHub App（App の ID、インストールの ID、秘密鍵のパスを `.env.<env>` に。秘密鍵はリポジトリの外）。実装で確かめること: プロバイダーの `app_auth` の渡し方。課金なし
+1. **cdktn の PR6b のマージ**。マージしたらローカルの `main` を最新にする
+2. **PR6b（cdktn、実装済み・PR）: 配信の ID と GitHub のプロバイダー**。設定は `app/src/config/frontend/delivery.ts`（既定は `enabled: false`。リポジトリと GitHub App ができたら `true` にする）。Google のプールの ID は日付入り（`fe-github-2026-1213`。destroy から 30 日以内に作り直すなら変える）。秘密鍵は `.env.<env>` に 1 行（改行を `\n`、単一引用符）で書く（compose がシェルを通さないため）。以下は実装前のメモ: AWS の GitHub OIDC のプロバイダーとロール、Google の Workload Identity のプールとサービスアカウント、Azure のマネージド ID と連携の資格情報（feat05 §16.4）。GitHub の environment と Variables は `@cdktn/provider-github`（19.0.0）で作る。**依存関係の追加なので、実装の前に承認を取る**。認証は GitHub App（App の ID、インストールの ID、秘密鍵のパスを `.env.<env>` に。秘密鍵はリポジトリの外）。実装で確かめること: プロバイダーの `app_auth` の渡し方。課金なし
 3. **PR6c: フロントエンドのリポジトリ**。利用者が `Otazoman/multipleclouds-frontend-app` と GitHub App（`multipleclouds-frontend-app` にだけインストール。権限は Administration と Environments の書き込み、Metadata の読み取り）を作る。サンプルのサイトとワークフロー（ビルド 1 回 → 3 クラウドへ配る。AWS `aws s3 sync --delete` と CloudFront のキャッシュの削除、Google `gcloud storage rsync --delete-unmatched-destination-objects`、Azure `azcopy sync --delete-destination=true`）。実装で確かめること: GitHub Actions で `azcopy` が Entra ID（`azure/login` の後）で動く設定。課金なし
 4. **構築で確認**（§4）。課金あり。構築の前に Cloud SQL の名前を新しい日時に変える（§6）
 

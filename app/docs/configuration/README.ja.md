@@ -10,7 +10,7 @@
 |---|---|
 | [common.ja.md](common.ja.md) | 環境、アカウント、機能の切り替え、VPN の接続、命名、アドレスの割り当て、認証情報と秘密の値（`.env.<環境名>`） |
 | [common.ja.md](common.ja.md#親ゾーンからの委任srcconfigbaseparentdnsts) | `src/config/base/parentdns.ts`（base のスタック：親ゾーンの NS レコード）。`src/config/publiczones.ts`（base のスタック：公開ゾーン）はまだ文書化していません |
-| [frontend.ja.md](frontend.ja.md) | `src/config/frontend/`（フロントエンドのサイト：AWS、Google Cloud、Azure の静的サイト、公開名、証明書の監視） |
+| [frontend.ja.md](frontend.ja.md) | `src/config/frontend/`（フロントエンドのサイト：AWS、Google Cloud、Azure の静的サイト、公開名、証明書の監視、GitHub Actions からの配信 `delivery.ts`） |
 | [aws.ja.md](aws.ja.md) | `src/config/backend/aws/` |
 | [google.ja.md](google.ja.md) | `src/config/backend/google/` |
 | [azure.ja.md](azure.ja.md) | `src/config/backend/azure/` |

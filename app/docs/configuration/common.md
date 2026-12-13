@@ -146,5 +146,7 @@ The ECS service ignores task definition changes (CI/CD deploys new revisions). A
 | `FRONTEND_ALERT_EMAILS` | Addresses of the frontend alerts (comma-separated), optional | `src/config/frontend/notification.ts` (default: `ALERT_EMAILS`) | Kept out of Git. See [frontend.md](frontend.md) |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Object IDs (comma-separated) allowed to set the Key Vault secrets | `src/config/backend/azure/secret.ts` (`secretsOfficerPrincipalIds`) | Not secret, but tenant-specific: kept out of Git |
 | `ORIGIN_VERIFY_TOKEN` | Optional. Value of the `X-Origin-Verify` header that the frontend sends to the API; empty: no check | `src/config/shared/apicontainer.ts` (`token`) | Secret. See [operations.md](../operations.md), "Secrets" |
+| `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID` | IDs of the GitHub App that the frontend delivery signs in with. Needed only when `src/config/frontend/delivery.ts` is enabled | `src/config/frontend/delivery.ts` | Kept out of Git. See [frontend.md](frontend.md), "Delivery from GitHub Actions" |
+| `GITHUB_APP_PEM_FILE` | Content of the GitHub App's private key (PEM). Needed only when the frontend delivery is enabled | `src/config/frontend/delivery.ts` | Secret. Keep the key file outside the repository. See [frontend.md](frontend.md) |
 
 Quoting: Docker Compose reads `.env.<env>`. Wrap values that contain `$` in **single quotes** (otherwise `$...` is expanded, even inside double quotes), and values that contain ` #` in quotes.

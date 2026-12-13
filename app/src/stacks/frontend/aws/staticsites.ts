@@ -17,6 +17,7 @@ import { frontendSiteConfigs } from "../../../config/frontend/sites";
 import { isCloudEnabled, isFeatureEnabled } from "../../../config/features";
 import { createAwsCertificate } from "../../../constructs/certificates/awsacm";
 import { createAwsStaticSite } from "../../../constructs/frontend/awsstaticsite";
+import { FrontendDeliveryTargets } from "../../../constructs/frontend/deliverytypes";
 import { enabledBuiltSites } from "../enabledsites";
 import { API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
 import { Providers } from "../../../providers/providers";
@@ -99,6 +100,8 @@ export function createAwsStaticSites(
   scope: Construct,
   providers: Providers,
   publicNames: Record<string, { name: string; zoneId: string }> = {},
+  /** Filled with each site's bucket and distribution (frontend delivery) */
+  targets?: FrontendDeliveryTargets,
 ): AwsSiteEndpoint[] {
   assertAwsStaticSites();
   const endpoints: AwsSiteEndpoint[] = [];
@@ -218,6 +221,14 @@ export function createAwsStaticSites(
       }
     }
 
+    if (targets) {
+      targets.aws[site.name] = {
+        bucketName: staticSite.bucket.bucket,
+        bucketArn: staticSite.bucket.arn,
+        distributionId: staticSite.distribution.id,
+        distributionArn: staticSite.distribution.arn,
+      };
+    }
     new TerraformOutput(scope, `aws-static-${id}-bucket-name`, {
       value: staticSite.bucket.bucket,
     });

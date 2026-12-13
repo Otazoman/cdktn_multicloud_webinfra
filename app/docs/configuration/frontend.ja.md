@@ -55,6 +55,48 @@ api: { enabled: true },
 - AWS：`cloudfront.spaFallback: true` は API ルートと一緒に使えません。CloudFront のエラー応答が API の 403 と 404 の応答を置き換えてしまうため、synth はエラーで止まります。
 - Azure（Basic SKU）：ゲートウェイのバックエンドプールは最大 5 個です。API ルートを持つサイトは 2 個使うので、上限を超えると synth はエラーで止まります。Basic SKU がパスのルールとヘッダーの書き換えを受け付けるかは、まだ確認していません。実際のデプロイで確認してください。
 
+### GitHub Actions からの配信（`delivery.ts`）
+
+`src/config/frontend/delivery.ts`（`src/stacks/frontend/delivery.ts` が作ります。`frontendstack.ts` から呼ばれます）。サイトの GitHub リポジトリが、サイトを一度ビルドし、GitHub Actions から OpenID Connect で、サイトのあるすべてのクラウドへ配信します。鍵は保存しません。サイトをビルドするクラウドごとに、cdktn はこのサイトと、この GitHub 環境だけが使える ID を作ります。
+
+- **AWS**: GitHub の OIDC プロバイダーが `repo:<owner>/<repo>:environment:<env>` として引き受けられる IAM ロール。プロバイダーは `aws.oidcProvider` に従って作るか、探します。
+- **Google Cloud**: ワークロード ID プールとプロバイダー、そしてサイトのバケットに `objectAdmin` を持つサービスアカウント。
+- **Azure**: フェデレーション資格情報付きのユーザー割り当てマネージド ID。ストレージアカウントに Storage Blob Data Contributor。
+
+GitHub 環境（`github.environment`）も作ります。そのデプロイのブランチの規則で、デプロイできるのは `github.branch` のブランチだけです。Variables は、サイトをビルドするクラウドの分だけ設定します（Variables は秘密ではありません）：
+
+| Variable | 設定するクラウド | 値 |
+|---|---|---|
+| `AWS_ROLE_ARN`、`AWS_REGION`、`AWS_S3_BUCKET`、`AWS_CLOUDFRONT_DISTRIBUTION_ID` | AWS | サイトのロール、リージョン、バケット、ディストリビューション |
+| `GCP_PROJECT`、`GCP_WORKLOAD_IDENTITY_PROVIDER`、`GCP_SERVICE_ACCOUNT`、`GCS_BUCKET` | Google Cloud | プロジェクト、ワークロード ID のプロバイダー、サービスアカウント、バケット |
+| `AZURE_CLIENT_ID`、`AZURE_TENANT_ID`、`AZURE_SUBSCRIPTION_ID`、`AZURE_STORAGE_ACCOUNT` | Azure | ID、テナント、サブスクリプション、ストレージアカウント |
+
+**既定では無効**です（`enabled: byEnv({ default: false })`）。リポジトリと GitHub App を作ったあとで有効にしてください。そうしないと、deploy が失敗します。
+
+**GitHub App**（運用者が作ります）：リポジトリだけにインストールし、権限は Administration（書き込み）、Environments（書き込み）、Metadata（読み取り）にします。`.env.<env>` に次を入れます：
+
+- `GITHUB_APP_ID`
+- `GITHUB_APP_INSTALLATION_ID`
+- `GITHUB_APP_PEM_FILE`：秘密鍵の内容。改行を `\n` と書いて 1 行にし、単一引用符で囲みます：`GITHUB_APP_PEM_FILE='-----BEGIN RSA PRIVATE KEY-----\nMIIE...\n-----END RSA PRIVATE KEY-----'`。`compose.yaml` はシェルを通さずに `.env.<env>` を読むので、`$(cat ...)` は使えません。`\n` はプロバイダーが改行に戻します。1 行の形は `awk 'NF {sub(/\r/, ""); printf "%s\\n", $0}' app.pem` で出せます。鍵のファイルは、リポジトリの外に置いてください。
+
+GitHub のプロバイダーがこれらを自分で読むため、鍵は合成された設定ファイルに入りません。
+
+設定の項目：
+
+| 項目 | 説明 | 指定できる値 | 既定値 | 備考 |
+|---|---|---|---|---|
+| `enabled` | 配信を作る | `boolean` | `false`（`byEnv`） | `false` のときは何も作らない |
+| `name` | 論理名（construct の ID と既定の名前） | 文字列 | `feweb` | |
+| `github.owner` | リポジトリの所有者（ユーザーまたは組織） | 文字列 | `Otazoman` | |
+| `github.repository` | リポジトリ名 | 文字列 | `multipleclouds-frontend-app` | |
+| `github.environment` | その環境に対応する GitHub 環境 | `dev`、`stg`、`prod` | `dev` / `stg` / `prod`（`byEnv`） | |
+| `github.branch` | その環境へデプロイできる唯一のブランチ | 文字列 | `dev` / `staging` / `prod`（`byEnv`） | バックエンドと同じ、ブランチと環境の対応 |
+| `site` | 配信するフロントエンドのサイト | `sites.ts` で構築されるサイトの名前 | `feweb` | 違うと合成が止まる |
+| `aws.oidcProvider` | AWS アカウントの GitHub の OIDC プロバイダー（アカウントごとに 1 つ） | `"create"`、`"existing"` | `"create"` | `"create"`：cdktn が作る。`"existing"`：探す（手で作成、または別のツールが作成） |
+| `google.workloadIdentityPoolId` | ワークロード ID プールの ID | 4〜32 文字の小文字、数字、ハイフン。`gcp-` で始めない | `fe-github-2026-1213`（コミット済みの値） | ID に日付を入れます。削除したプールは ID を 30 日間残します。destroy の後 30 日以内に再び構築するときは、ID を変えてください |
+| `google.workloadIdentityProviderId` | プール内のプロバイダーの ID | 4〜32 文字（同じ規則） | `github` | |
+| `names.awsRole`、`names.googleServiceAccount`、`names.azureIdentity` | リソースの名前（任意） | 文字列 | `<PROJECT_NAME>-<cloud>-<type>-<name>` | Google のサービスアカウント ID は 30 文字以内 |
+
 ### 公開の名前（`publicName`）
 
 例（`src/config/frontend/sites.ts`、環境ごとの dev の名前）：

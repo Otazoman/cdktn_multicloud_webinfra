@@ -497,7 +497,7 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 
 ## 16. PR6 の配信と API への経路（API-23）の設計（2026-12-12）
 
-状態: 方針決定（2026-12-12、利用者）。§16.6 の要決定も同日に決めた。§16.5 の 1〜3 は 2026-12-12 に実装した（アプリ PR #14 の API-23a、cdktn PR #15 の API-23b、PR6a の frontend の経路。設定は `src/config/frontend/sites.ts` の `api`、経路は `src/stacks/frontend/apiroute.ts`）。4〜6 は未着手。
+状態: 方針決定（2026-12-12、利用者）。§16.6 の要決定も同日に決めた。§16.5 の 1〜3 は 2026-12-12 に実装した（アプリ PR #14 の API-23a、cdktn PR #15 の API-23b、PR6a の frontend の経路。設定は `src/config/frontend/sites.ts` の `api`、経路は `src/stacks/frontend/apiroute.ts`）。4（PR6b: 配信の ID と GitHub のプロバイダー、`src/config/frontend/delivery.ts`）は 2026-12-13 に実装した。5〜6 は未着手。
 この節は §10（パイプライン）、§11 の「各クラウドのパイプライン」「Azure の CI/CD」「フロントエンドのリポジトリ名」、§12 の Blob の保留の記述を置き換える。
 
 ### 16.1 決定事項

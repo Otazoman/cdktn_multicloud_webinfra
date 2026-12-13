@@ -76,6 +76,15 @@ Notes on the Azure static sites (`src/config/frontend/azure/`):
   only. Its certificates are renewed by the renewal job of the frontend's Container Apps
   environment; a failed job is visible in the job's execution list (`az containerapp job execution list`).
 
+Frontend delivery from GitHub Actions (optional, `src/config/frontend/delivery.ts`; off by default):
+
+1. Create the site's repository (default `Otazoman/multipleclouds-frontend-app`) and the GitHub App (installed on that repository only; Administration, Environments and Metadata permissions).
+2. Put `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID` and `GITHUB_APP_PEM_FILE` in `.env.<env>`.
+3. Set `enabled: true` in `src/config/frontend/delivery.ts`.
+4. `cdktn diff base frontend`, then `cdktn deploy base frontend`.
+
+Details: [configuration/frontend.md](configuration/frontend.md), "Delivery from GitHub Actions".
+
 In the text, `cdktn deploy`, `cdktn diff` and `cdktn destroy` without stack
 names mean the commands above. To run one stack alone, add
 `--ignore-missing-stack-dependencies`, e.g.

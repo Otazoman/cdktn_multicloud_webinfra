@@ -30,6 +30,7 @@ import {
 } from "../../../config/frontend/google/staticsites";
 import { frontendSiteConfigs } from "../../../config/frontend/sites";
 import { isCloudEnabled, isFeatureEnabled } from "../../../config/features";
+import { FrontendDeliveryTargets } from "../../../constructs/frontend/deliverytypes";
 import { enabledBuiltSites } from "../enabledsites";
 import { API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
 import { createGoogleCertificateMap, createGoogleGlobalCertificate } from "../../../constructs/certificates/googlemanagedssl";
@@ -264,6 +265,8 @@ export function createGoogleStaticSites(
   scope: Construct,
   providers: Providers,
   publicNames: Record<string, { name: string; zoneId: string }> = {},
+  /** Filled with each site's bucket (frontend delivery) */
+  targets?: FrontendDeliveryTargets,
 ): GoogleSiteEndpoint[] {
   assertGoogleStaticSites();
   const endpoints: GoogleSiteEndpoint[] = [];
@@ -348,6 +351,7 @@ export function createGoogleStaticSites(
         rrdatas: [ip.address],
       });
     }
+    if (targets) targets.google[p.site.name] = { bucketName: bucket.name };
     new TerraformOutput(scope, `google-static-${p.id}-bucket-name`, { value: bucket.name });
     new TerraformOutput(scope, `google-static-${p.id}-backend-bucket-name`, {
       value: backendBucket.name,
