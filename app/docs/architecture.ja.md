@@ -47,7 +47,7 @@ config の import の規則: `src/config/` は `src/config/`、`src/utils/env.ts
 | `frontend` | クラウドごとの静的サイト、公開の名前（Route 53 のゾーンと重み付きのレコード）、証明書の期限の監視 | `base` だけに依存する。`base` より前に destroy する |
 
 [operations.ja.md](operations.ja.md) のコマンドは 3 つのスタックすべてを指定します（例: `cdktn deploy base backend frontend`）。
-`cdktn deploy base frontend` で frontend だけを実行できます。
+`CDKTN_STACKS=base,frontend cdktn deploy base frontend` で frontend だけを実行できます。
 
 ### バックエンドのスタック
 

@@ -17,8 +17,7 @@ import { Construct } from "constructs";
 import { createAwsSnsTopics } from "../../constructs/observability/awssns";
 import { AzureMonitorResources } from "../../constructs/observability/azuremonitor";
 import { isFeatureEnabled } from "../../config/features";
-import { azureFrontendAppGwConfigs } from "../../config/frontend/azure/appgateways";
-import { azureStaticSiteConfigs } from "../../config/frontend/azure/staticsites";
+import { azureFrontendHasLetsEncrypt } from "./azure/staticsites";
 import { frontendAzureNetworkConfig } from "../../config/frontend/azure/network";
 import { frontendNotifications } from "../../config/frontend/notification";
 import { PROJECT_NAME } from "../../config/shared/google/common";
@@ -136,19 +135,8 @@ export function createFrontendLogWorkspace(
   scope: Construct,
   providers: Providers,
 ): AzureMonitorResources | undefined {
-  // Only with a Let's Encrypt renewal job (Azure enabled)
-  const letsEncrypt =
-    azureStaticSiteConfigs.some(
-      (s) =>
-        s.build &&
-        s.entry.type === "dedicated" &&
-        s.entry.certificateConfig.enabled &&
-        s.entry.certificateConfig.mode === "LETS_ENCRYPT",
-    ) ||
-    azureFrontendAppGwConfigs.some(
-      (gw) => gw.build && gw.certificateConfig.enabled && gw.certificateConfig.mode === "LETS_ENCRYPT",
-    );
-  if (!isFeatureEnabled("azure", "frontend") || !letsEncrypt) return undefined;
+  // Only with a Let's Encrypt renewal job (Azure enabled); same plans as the static sites
+  if (!isFeatureEnabled("azure", "frontend") || !azureFrontendHasLetsEncrypt()) return undefined;
   return new AzureMonitorResources(scope, "frontend-azure-logs", providers.azure, {
     resourceGroupName: frontendAzureNetworkConfig.resourceGroupName,
     location: frontendAzureNetworkConfig.location,

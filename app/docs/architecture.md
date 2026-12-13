@@ -48,7 +48,7 @@ Import rules: `src/stacks/base/` and `src/stacks/frontend/` import only `src/sta
 | `frontend` | Static sites of each cloud, the public name (Route 53 zone and weighted records) and certificate expiry monitoring | Depends on `base` only; destroyed before `base` |
 
 The commands in [operations.md](operations.md) name all three stacks, e.g. `cdktn deploy base backend frontend`.
-`cdktn deploy base frontend` runs the frontend alone.
+`CDKTN_STACKS=base,frontend cdktn deploy base frontend` runs the frontend alone.
 
 ### Backend stack
 

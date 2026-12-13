@@ -1,4 +1,4 @@
-# Multi-Cloud Backend — cdktn application
+# Multi-Cloud Web Infrastructure — cdktn application
 
 [日本語](README.ja.md)
 
@@ -65,8 +65,8 @@ Run inside the container from this directory.
 | `cdktn diff base backend frontend` | Show the plan of the three stacks |
 | `cdktn deploy base backend frontend` | Apply (`base` first; see [docs/operations.md](docs/operations.md), "Stacks") |
 | `cdktn destroy frontend backend base` | Delete all resources (see [docs/operations.md](docs/operations.md)) |
-| `cdktn deploy base frontend` | Apply the frontend only (it needs only `base`) |
-| `cdktn destroy frontend base` | Delete the frontend only |
+| `CDKTN_STACKS=base,frontend cdktn deploy base frontend` | Apply the frontend only (it needs only `base`) |
+| `CDKTN_STACKS=base,frontend cdktn destroy frontend base` | Delete the frontend only |
 | `npx tsc --noEmit -p .` | Type check |
 | `npx jest __tests__/regression/synthmatrix.test.ts` | Regression test: synthesizes every env × VPN connection pattern and checks invariants |
 

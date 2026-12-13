@@ -1,4 +1,4 @@
-# Multi-Cloud Backend — cdktn アプリケーション
+# Multi-Cloud Web Infrastructure — cdktn アプリケーション
 
 [English](README.md)
 
@@ -61,8 +61,8 @@
 | `cdktn diff base backend frontend` | 3 つのスタックの plan を表示する |
 | `cdktn deploy base backend frontend` | 適用する（`base` を先に。[docs/operations.ja.md](docs/operations.ja.md) の「スタック」を参照） |
 | `cdktn destroy frontend backend base` | すべてのリソースを削除する（[docs/operations.ja.md](docs/operations.ja.md) を参照） |
-| `cdktn deploy base frontend` | frontend だけを適用する（`base` だけが必要） |
-| `cdktn destroy frontend base` | frontend だけを削除する |
+| `CDKTN_STACKS=base,frontend cdktn deploy base frontend` | frontend だけを適用する（`base` だけが必要） |
+| `CDKTN_STACKS=base,frontend cdktn destroy frontend base` | frontend だけを削除する |
 | `npx tsc --noEmit -p .` | 型チェック |
 | `npx jest __tests__/regression/synthmatrix.test.ts` | 回帰テスト: 環境 × VPN の接続のすべてのパターンを合成し、守るべき条件を確認する |
 

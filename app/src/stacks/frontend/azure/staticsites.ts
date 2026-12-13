@@ -216,6 +216,20 @@ function planGateways(
 }
 
 /**
+ * Whether the Azure frontend creates a Let's Encrypt certificate (and so the
+ * renewal job and its Log Analytics workspace): a built dedicated site, or a
+ * shared gateway that a built site uses. Built from the same plans as
+ * createAzureStaticSites, so an unused shared gateway does not count.
+ * Call only when the Azure frontend is enabled (it warns about built sites otherwise).
+ */
+export function azureFrontendHasLetsEncrypt(): boolean {
+  const plans = planGateways({}, enabledBuiltSites("azure", CONFIG_FILE, azureStaticSiteConfigs));
+  return plans.some(
+    (plan) => plan.certificate.enabled && plan.certificate.mode === "LETS_ENCRYPT",
+  );
+}
+
+/**
  * Resource names of one gateway (kind, name), the same defaults as the
  * constructs use: gateway, public IP, and for Let's Encrypt the identity,
  * Key Vault certificate and renewal job.

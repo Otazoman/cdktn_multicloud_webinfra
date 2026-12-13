@@ -13,6 +13,7 @@ One container (and one `.env.<env>`) per environment; the environment is chosen 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
 | `DEPLOY_ENV` (environment variable) | Environment to deploy | `dev`, `stg`, `prod` (the list `ENVIRONMENTS` in `src/config/environment.ts`) | **Required** | Unset or unknown value stops synth. Set by `compose.yaml` |
+| `CDKTN_STACKS` (environment variable, set on the command line) | Stacks that `app.ts` synthesizes: comma-separated names of `base`, `backend`, `frontend` | Not required. Default: all three stacks | Set per command, e.g. `CDKTN_STACKS=base,frontend cdktn deploy base frontend`. Not in `.env.<env>`. An unknown name stops synth. See [operations.md](../operations.md), "Stacks" |
 | `ENVIRONMENTS` | List of environment names | array of strings | `["dev", "stg", "prod"]` | To add an environment: add it here, create `.env.<name>`, then fill every `byEnv` that has no `default` (a type error shows where) |
 | `byEnv({...})` | Value per environment | Either all environments (`{ dev, stg, prod }`) or `{ default, <env>?: ... }` | — | Evaluated when the config file is loaded |
 | `envScopedName(base, { hyphen })` | Name that must be unique per environment | `hyphen: false` for names that do not allow `-` | `hyphen: true` | `dev` keeps `base`; other environments get `-<env>` (or `<env>`). Used for Key Vault, ACR, Azure DB servers, Azure Files accounts |

@@ -1,4 +1,4 @@
-# Multi-Cloud Backend
+# Multi-Cloud Web Infrastructure
 
 [日本語](README.ja.md)
 
