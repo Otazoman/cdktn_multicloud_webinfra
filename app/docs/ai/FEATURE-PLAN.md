@@ -1,6 +1,6 @@
 # FEATURE-PLAN: multicloud_api_apps と cdktn_multicloud_webinfra の残課題
 
-- 最終更新: 2026-12-12。**再開時は §2「次にやる順番」から。**
+- 最終更新: 2026-12-13。**再開時は §2「次にやる順番」から。**
 - このファイルには、今の状態・次にやること・残課題・今も有効な決定・注意点だけを書く。終わった課題の経緯は Git の履歴と各設計書にある（この書き換えの前の版: アプリの repo で `git show a4cdb1d:docs/ai/FEATURE-PLAN.md`）。2026-12-12 にアプリの repo から cdktn に移した。それまでの履歴はアプリの repo（`docs/ai/FEATURE-PLAN.md`）。
 - 設計書（このフォルダ）: `feat05_frontend_design.md`（FE-01。配信と API-23 は §16）、`feat06_replication_monitoring_design.md`（API-20a）、`feat07_layout_cleanup_design.md`（ディレクトリとファイル名の整理）。削除済みの FEAT-01・03・04 の設計書は cdktn で `git show c423582^:app/docs/ai/<file>`。
 - 手順: 構築・destroy・既知の問題は `../operations.ja.md`（英・日）。アプリ側はアプリの `docs/getting-started.md`・`docs/operations.md`。
@@ -12,8 +12,8 @@
 | 対象 | 状態 |
 |---|---|
 | アプリ（`multicloud_api_apps`） | `dev` は `4a9ce68`（PR #14 まで。#14 は API-23a: ヘッダー `X-Origin-Verify` の確認と `/api` 付きのパス）。`staging`・`prod`・`main` は `cfe7426`（2026-10-12）のまま |
-| cdktn（`cdktn_multicloud_webinfra`） | `main` は `c8d49f6`（PR #17 まで）。PR #17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
-| dev の環境 | destroy 済み。`state/dev/` の `base`・`backend` の state は空（2026-12-06）。分割後の 3 スタックの構成はまだ一度も構築していない |
+| cdktn（`cdktn_multicloud_webinfra`） | `main` は `027534d`（PR #18 まで）。PR #18 は `CDKTN_STACKS`（synth するスタックを選び、frontend だけの deploy・destroy を backend の設定から切り離す）と frontend の Log Analytics の判定の修正、#17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
+| dev の環境 | destroy 済み。`state/dev/` の `base`・`backend`・`frontend` の state は空。backend は分割後の構成でまだ一度も構築していない。frontend はクラウドごとの単体だけ構築して destroy した（2026-12-13） |
 | バージョン | cdktn 0.25.1、プロバイダー aws 26.0.1・azurerm 19.1.0・google 22.1.0・github 19.0.0。構成は cdktn の `app/src/config/commonsettings.ts` |
 
 **できていること（分割前の構成で、dev で確認済み）**
@@ -27,11 +27,15 @@
 
 ## 2. 次にやる順番
 
-2026-12-12 に §16.5 の 1〜3（API-23a・API-23b・PR6a）、2026-12-13 に 4（PR6b）を実装した。PR6a は PR #16、PR6b は PR #17 でマージ済み。**次は PR6c から**（設計は feat05 §16）。
+上から順に進める。コードを直したら、ブランチで作業し、`main` への PR にする（マージは利用者）。終わった行は消す。
 
-1. **PR6b（cdktn、マージ済み・PR #17）: 配信の ID と GitHub のプロバイダー**。設定は `app/src/config/frontend/delivery.ts`（既定は `enabled: false`。リポジトリと GitHub App ができたら `true` にする）。Google のプールの ID は日付入り（`fe-github-2026-1213`。destroy から 30 日以内に作り直すなら変える）。秘密鍵は `.env.<env>` に 1 行（改行を `\n`、単一引用符）で書く（compose がシェルを通さないため）。作るもの: AWS の GitHub OIDC のプロバイダーとロール、Google の Workload Identity のプールとサービスアカウント、Azure のマネージド ID と連携の資格情報、GitHub の environment と Variables（`@cdktn/provider-github` 19.0.0、GitHub App で認証）。構築で確かめること: 空の `app_auth` で App の環境変数を読むこと。課金なし
-2. **PR6c: フロントエンドのリポジトリ**。利用者が `Otazoman/multipleclouds-frontend-app` と GitHub App（`multipleclouds-frontend-app` にだけインストール。権限は Administration と Environments の書き込み、Metadata の読み取り）を作る。サンプルのサイトとワークフロー（ビルド 1 回 → 3 クラウドへ配る。AWS `aws s3 sync --delete` と CloudFront のキャッシュの削除、Google `gcloud storage rsync --delete-unmatched-destination-objects`、Azure `azcopy sync --delete-destination=true`）。実装で確かめること: GitHub Actions で `azcopy` が Entra ID（`azure/login` の後）で動く設定。課金なし
-3. **構築で確認**（§4）。課金あり。構築の前に Cloud SQL の名前を新しい日時に変える（§6）
+| 順 | やること | 内容・前提 | 課金 |
+|---|---|---|---|
+| ① | 3 クラウド一緒のフロントエンド（DNS と証明書付き） | `CDKTN_STACKS=base,frontend` で、base（3 クラウドの公開ゾーン）と frontend（各証明書と公開の名前 `feweb.tohonokai.com`）を構築する。`/api/*` の経路は切る（backend なし）。確かめること: ACM・Google の Certificate Manager・Azure の Let's Encrypt（lego が CNAME をたどる）の発行、エイリアス（AWS）と A（Google・Azure）が混在する重み付けとヘルスチェック、1 クラウドを止めたときに外れるか（§4）。前提: 親アカウントのポリシーに `feweb.tohonokai.com` を足す（`../configuration/frontend.ja.md`「運用者の作業」）、Azure のリソースグループと Basic SKU の登録（済み）。Azure の deploy は証明書の発行を最大 30 分待つ | あり |
+| ② | フロントエンドの CI/CD | リポジトリ `Otazoman/multipleclouds-frontend-app` の GitHub Actions で 1 回ビルドし、OIDC で各クラウドへ配る（feat05 §16）。**1 クラウドだけで構築する場合も考える**（作られていないクラウドの配信を飛ばす。Variables の有無で判断するなど）。cdktn 側は PR6b で実装済み（`app/src/config/frontend/delivery.ts`、既定は `enabled: false`。Google のプールの ID は日付入りの `fe-github-2026-1213` で、destroy から 30 日以内に作り直すなら変える。GitHub App の秘密鍵は `.env.<env>` に 1 行で書く）。前提: 利用者がリポジトリと GitHub App（そのリポジトリだけにインストール。Administration と Environments の書き込み、Metadata の読み取り）を作る。確かめること: 空の `app_auth` で App の環境変数を読むこと、`azcopy` が `azure/login` の後に Entra ID で動くこと、`gcloud storage rsync` が objectAdmin だけで動くこと | 構築するときだけ |
+| ③ | フロントエンドとバックエンドのアプリ | 書籍管理のサンプルアプリにする（フロントエンドは ② のリポジトリ、バックエンドは `multicloud_api_apps`）。画面・API・DB のスキーマを設計してから作る | なし |
+| ④ | フロントエンドとバックエンドを組み合わせたテスト | backend を含めて 3 スタックを構築し（`cdktn deploy base backend frontend`）、`/api/*` の経路（`X-Origin-Verify`、API-23）を通しで確かめる。ヘルスチェックは `/api/readyz`。構築の前に Cloud SQL の名前を新しい日時に変える（§6）。確認の項目は §4 | あり |
+| ⑤ | フロントエンドのセキュリティの検討 | WAF・レート制限（API-25、費用のため保留中）、Blob の匿名読み取りを閉じる（FE-01 残り）、セキュリティヘッダー（CSP など）、CloudFront・LB・App Gateway の TLS の設定などを洗い出し、方針を決める | 方針しだい |
 
 ## 3. 残課題（テーマ別）
 
@@ -58,7 +62,7 @@
 
 | ID | 優先度 | 内容 | 状態と次の一手 |
 |---|---|---|---|
-| FE-01 PR6 | P2 | フロントエンド用リポジトリと各クラウドへの配信（CI/CD） | 方針決定（2026-12-12、feat05 §16）: リポジトリ `multipleclouds-frontend-app` の GitHub Actions で 1 回ビルドし、OIDC で 3 クラウドへ配る。cdktn が各クラウドの ID と GitHub の environment・Variables（GitHub のプロバイダー）を作る。ブランチはバックエンドと同じ。PR6a（`/api/*` の経路）は PR #16、PR6b（配信の ID と GitHub のプロバイダー）は PR #17 でマージ済み。PR6c は §2 の 2 |
+| FE-01 PR6 | P2 | フロントエンド用リポジトリと各クラウドへの配信（CI/CD） | 方針決定（2026-12-12、feat05 §16）: リポジトリ `multipleclouds-frontend-app` の GitHub Actions で 1 回ビルドし、OIDC で 3 クラウドへ配る。cdktn が各クラウドの ID と GitHub の environment・Variables（GitHub のプロバイダー）を作る。ブランチはバックエンドと同じ。PR6a（`/api/*` の経路）は PR #16、PR6b（配信の ID と GitHub のプロバイダー）は PR #17 でマージ済み。残りの CI/CD は §2 の ② |
 | FE-01 残り | P3 | 公開の名前の既存ゾーン（`createZone: false`）、Azure の synth テスト、Blob の匿名読み取りを閉じる、stg・prod での `feweb` の扱い（`clouds` が環境ごとでないため `build: true` になる。feat07 §9.3） | PR6 の後か本番の構成を決めるとき |
 | API-25 | P2 | WAF・レート制限 | 費用のため当面は使わない（API-23 は WAF なしの方式にした）。必要になったら Azure の入り口（§5）と一緒に再検討 |
 | API-26 | P2 | 本番の DB の管理者パスワード | dev は公開されているサンプルの値（了承済み）。stg・prod では必ず変える。state は作業端末だけに置く |
