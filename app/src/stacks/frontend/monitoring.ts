@@ -179,6 +179,9 @@ function renewalAlertCommon() {
     operator: "GreaterThan" as const,
     threshold: 0,
     actionGroups: [frontendNotifications.azure.actionGroupName],
+    // The _CL tables appear only after the first log arrives, so Azure
+    // would reject the rule at creation on a new workspace.
+    skipQueryValidation: true,
   };
 }
 

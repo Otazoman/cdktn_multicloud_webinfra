@@ -396,6 +396,7 @@ describe("frontend stack with a public name (Azure, Let's Encrypt)", () => {
     );
     expect(env).toBeDefined();
     expect(env![1].log_analytics_workspace_id).toContain("azurerm_log_analytics_workspace");
+    expect(env![1].logs_destination).toBe("log-analytics");
   });
 
   test("scheduled query alerts on a failed renewal go to the action group", () => {
@@ -415,6 +416,7 @@ describe("frontend stack with a public name (Azure, Let's Encrypt)", () => {
       expect(alert.scopes[0]).toContain("azurerm_log_analytics_workspace");
       expect(alert.action.action_groups[0]).toContain("azurerm_monitor_action_group");
       expect(alert.criteria[0].threshold).toBe(0);
+      expect(alert.skip_query_validation).toBe(true);
     }
   });
 });
