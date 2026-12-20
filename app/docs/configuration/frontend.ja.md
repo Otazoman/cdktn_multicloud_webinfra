@@ -171,6 +171,8 @@ Azure の更新アラートは、スケジュールされたクエリのルー�
 
 テーブル名と列名は、Log Analytics を送り先にした Container Apps で Microsoft が文書化しているもの（`ContainerAppSystemLogs_CL`、`ContainerAppConsoleLogs_CL`、`ContainerAppName_s`、`EnvironmentName_s`、`Log_s`）です。Microsoft のログ監視のページには、ジョブの実行が失敗したときの理由は載っていません。そのためルール 2 は、文書化された `Error` のメッセージに一致させています（ジョブ実行の理由には一致しません）。失敗した実行がどのメッセージを書くかは、dev で更新を失敗させ、ジョブ名で `ContainerAppSystemLogs_CL` を検索して確認してください。
 
+両ルールは、クエリの検証なし（`skipQueryValidation`）で作成されます。`_CL` テーブルは最初のログが届いたときに初めて現れるためです。そのためクエリに誤りがあっても、デプロイでは報告されません。最初のログが届いたら、Log Analytics で両方のクエリを実行して確認してください。
+
 ## AWS の静的サイト（`aws/staticsites.ts`）
 
 `awsStaticSiteConfigs`：サイトごとに 1 エントリー。1 エントリーは、非公開の S3 バケット 1 つと、それを配信する CloudFront ディストリビューション 1 つ（オリジンアクセスコントロール）を作ります。サイトのホスト名は、それを含む AWS の公開ゾーンに A・AAAA のエイリアスレコードを持ちます。

@@ -171,6 +171,8 @@ Azure renewal alerts (two scheduled query rules, same action group, 15-minute wi
 
 The table and column names are the ones Microsoft documents for Container Apps with a Log Analytics destination (`ContainerAppSystemLogs_CL`, `ContainerAppConsoleLogs_CL`; `ContainerAppName_s`, `EnvironmentName_s`, `Log_s`). Microsoft's log-monitoring page does not list a reason for a failed job execution, so rule 2 matches the documented `Error` messages, not a job-execution reason. To check which messages a failed execution writes, run a failing renewal on dev and query `ContainerAppSystemLogs_CL` for the job name.
 
+Both rules are created without query validation (`skipQueryValidation`), because the `_CL` tables appear only when the first logs arrive. A mistake in a query is therefore not reported by the deploy. After the first logs arrive, run both queries in Log Analytics to check them.
+
 ## AWS static sites (`aws/staticsites.ts`)
 
 `awsStaticSiteConfigs`: one entry per site. Each entry creates one private S3 bucket served by one CloudFront distribution (origin access control). The site's host name gets alias records in the AWS public zone that contains it.

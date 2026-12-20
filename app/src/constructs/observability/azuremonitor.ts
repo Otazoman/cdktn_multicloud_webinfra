@@ -77,6 +77,12 @@ export interface AzureLogAlertDefinition {
   actionGroups?: string[];
   description?: string;
   enabled?: boolean;
+  /**
+   * Create the rule without Azure validating the query. Needed when a table
+   * the query uses does not exist yet (Log Analytics creates custom `_CL`
+   * tables only when the first log arrives).
+   */
+  skipQueryValidation?: boolean;
 }
 
 /**
@@ -278,6 +284,7 @@ export class AzureMonitorResources extends Construct {
             evaluationFrequency: logDef.evaluationFrequency,
             windowDuration: logDef.windowDuration,
             enabled: logDef.enabled ?? true,
+            skipQueryValidation: logDef.skipQueryValidation,
             tags: config.tags,
             description: logDef.description,
             criteria: [

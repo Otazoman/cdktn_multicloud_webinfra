@@ -117,6 +117,9 @@ export function createAzureCertEnvironment(
     name: params.name,
     location: params.location,
     resourceGroupName: params.resourceGroupName,
+    // The provider rejects log_analytics_workspace_id unless logs_destination
+    // is "log-analytics" (azurerm 5.14.0), so set both or neither.
+    logsDestination: params.logAnalyticsWorkspaceId ? "log-analytics" : undefined,
     logAnalyticsWorkspaceId: params.logAnalyticsWorkspaceId,
   });
 }
