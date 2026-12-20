@@ -1,6 +1,6 @@
 # FEATURE-PLAN: multicloud_api_apps と cdktn_multicloud_webinfra の残課題
 
-- 最終更新: 2026-12-13。**再開時は §2「次にやる順番」から。**
+- 最終更新: 2026-12-20。**再開時は §2「次にやる順番」から。**
 - このファイルには、今の状態・次にやること・残課題・今も有効な決定・注意点だけを書く。終わった課題の経緯は Git の履歴と各設計書にある（この書き換えの前の版: アプリの repo で `git show a4cdb1d:docs/ai/FEATURE-PLAN.md`）。2026-12-12 にアプリの repo から cdktn に移した。それまでの履歴はアプリの repo（`docs/ai/FEATURE-PLAN.md`）。
 - 設計書（このフォルダ）: `feat05_frontend_design.md`（FE-01。配信と API-23 は §16）、`feat06_replication_monitoring_design.md`（API-20a）、`feat07_layout_cleanup_design.md`（ディレクトリとファイル名の整理）。削除済みの FEAT-01・03・04 の設計書は cdktn で `git show c423582^:app/docs/ai/<file>`。
 - 手順: 構築・destroy・既知の問題は `../operations.ja.md`（英・日）。アプリ側はアプリの `docs/getting-started.md`・`docs/operations.md`。
@@ -12,8 +12,8 @@
 | 対象 | 状態 |
 |---|---|
 | アプリ（`multicloud_api_apps`） | `dev` は `4a9ce68`（PR #14 まで。#14 は API-23a: ヘッダー `X-Origin-Verify` の確認と `/api` 付きのパス）。`staging`・`prod`・`main` は `cfe7426`（2026-10-12）のまま |
-| cdktn（`cdktn_multicloud_webinfra`） | `main` は `027534d`（PR #18 まで）。PR #18 は `CDKTN_STACKS`（synth するスタックを選び、frontend だけの deploy・destroy を backend の設定から切り離す）と frontend の Log Analytics の判定の修正、#17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
-| dev の環境 | destroy 済み。`state/dev/` の `base`・`backend`・`frontend` の state は空。backend は分割後の構成でまだ一度も構築していない。frontend はクラウドごとの単体だけ構築して destroy した（2026-12-13） |
+| cdktn（`cdktn_multicloud_webinfra`） | `main` は `f81bda7`（PR #20 まで）。PR #20 は初めての Azure の構築で見つかった 2 つの不具合の修正（証明書ジョブの Container Apps 環境に `logs_destination = "log-analytics"` がなかった。更新の 2 つのアラートは `skipQueryValidation` で作る。`_CL` のテーブルは最初のログが届くまで無いため）。#19 は前回の計画の更新。PR #18 は `CDKTN_STACKS`（synth するスタックを選び、frontend だけの deploy・destroy を backend の設定から切り離す）と frontend の Log Analytics の判定の修正、#17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
+| dev の環境 | destroy 済み。`state/dev/` の `base`・`backend`・`frontend` の state は空。backend は分割後の構成でまだ一度も構築していない。frontend は 3 クラウドを一緒に（DNS と証明書付きで）構築して destroy した（2026-12-20） |
 | バージョン | cdktn 0.25.1、プロバイダー aws 26.0.1・azurerm 19.1.0・google 22.1.0・github 19.0.0。構成は cdktn の `app/src/config/commonsettings.ts` |
 
 **できていること（分割前の構成で、dev で確認済み）**
@@ -23,18 +23,19 @@
 - 変更履歴の削除ジョブ、アラート、証明書の自動発行と更新、NS の委任。
 - 実測（東京の 3 リージョン）: クラウド間の往復 5〜6ms。書き込みはプライマリと同じクラウドから 19ms、他から 31〜38ms。
 
-**実装済み・構築で未確認**: フロントエンド（3 クラウドの静的サイトと公開の名前、`/api/*` の経路）、API-23（ヘッダーの確認）、レプリケーションの監視、`api-errors` の段階 3 化。確認の項目は §4。2026-12-13 に、フロントエンドをクラウドごとに単体で構築して確かめた（証明書・公開の名前・`/api/*` なし、`CDKTN_STACKS=base,frontend` 相当）: AWS は CloudFront の名前で HTTPS、Google と Azure は LB の IP で HTTP。どれも置いた `index.html` が表示され、destroy まで通った。GCS を非公開のまま LB から読めることも確かめた
+**実装済み・構築で未確認**: `/api/*` の経路、API-23（ヘッダーの確認）、レプリケーションの監視、`api-errors` の段階 3 化。確認の項目は §4。
+
+**フロントエンドは確認済み**（2026-12-20、`/api/*` なし）: 3 クラウドの HTTPS、公開の名前 `feweb.tohonokai.com`、ACM・Google・Let's Encrypt の証明書（いずれも SAN に入る）、親ゾーンへの NS の委任、エイリアスと A の混在の重み付け（3 つすべてが返る）、Azure（停止）と AWS（ヘルスチェックを反転）で外れて戻ること、Basic SKU の固定 IP とプローブ。GCS を非公開のまま LB から読めることは 2026-12-13 に確認済み。
 
 ## 2. 次にやる順番
 
-上から順に進める。コードを直したら、ブランチで作業し、`main` への PR にする（マージは利用者）。終わった行は消す。
+上から順に進める。① は 2026-12-20 に終わったので消した。次は ②。番号は他の場所から参照しているので詰めていない。コードを直したら、ブランチで作業し、`main` への PR にする（マージは利用者）。終わった行は消す。
 
 | 順 | やること | 内容・前提 | 課金 |
 |---|---|---|---|
-| ① | 3 クラウド一緒のフロントエンド（DNS と証明書付き） | `CDKTN_STACKS=base,frontend` で、base（3 クラウドの公開ゾーン）と frontend（各証明書と公開の名前 `feweb.tohonokai.com`）を構築する。`/api/*` の経路は切る（backend なし）。確かめること: ACM・Google の Certificate Manager・Azure の Let's Encrypt（lego が CNAME をたどる）の発行、エイリアス（AWS）と A（Google・Azure）が混在する重み付けとヘルスチェック、1 クラウドを止めたときに外れるか（§4）。前提: 親アカウントのポリシーに `feweb.tohonokai.com` を足す（`../configuration/frontend.ja.md`「運用者の作業」）、Azure のリソースグループと Basic SKU の登録（済み）。Azure の deploy は証明書の発行を最大 30 分待つ | あり |
-| ② | フロントエンドの CI/CD | リポジトリ `Otazoman/multipleclouds-frontend-app` の GitHub Actions で 1 回ビルドし、OIDC で各クラウドへ配る（feat05 §16）。**1 クラウドだけで構築する場合も考える**（作られていないクラウドの配信を飛ばす。Variables の有無で判断するなど）。cdktn 側は PR6b で実装済み（`app/src/config/frontend/delivery.ts`、既定は `enabled: false`。Google のプールの ID は日付入りの `fe-github-2026-1213` で、destroy から 30 日以内に作り直すなら変える。GitHub App の秘密鍵は `.env.<env>` に 1 行で書く）。前提: 利用者がリポジトリと GitHub App（そのリポジトリだけにインストール。Administration と Environments の書き込み、Metadata の読み取り）を作る。確かめること: 空の `app_auth` で App の環境変数を読むこと、`azcopy` が `azure/login` の後に Entra ID で動くこと、`gcloud storage rsync` が objectAdmin だけで動くこと | 構築するときだけ |
+| ② | フロントエンドの CI/CD | リポジトリ `Otazoman/multipleclouds-frontend-app` の GitHub Actions で 1 回ビルドし、OIDC で各クラウドへ配る（feat05 §16）。**1 クラウドだけで構築する場合も考える**（作られていないクラウドの配信を飛ばす。Variables の有無で判断するなど）。cdktn 側は PR6b で実装済み（`app/src/config/frontend/delivery.ts`、既定は `enabled: false`。Google のプールの ID は日付入りの `fe-github-2026-1213` で、destroy から 30 日以内に作り直すなら変える。GitHub App の秘密鍵は `.env.<env>` に 1 行で書く）。前提: 利用者がリポジトリと GitHub App を作る（どちらもまだ無い。App はそのリポジトリだけにインストール。Administration と Environments の書き込み、Metadata の読み取り）。確かめること: 空の `app_auth` で App の環境変数を読むこと、`azcopy` が `azure/login` の後に Entra ID で動くこと、`gcloud storage rsync` が objectAdmin だけで動くこと | 構築するときだけ |
 | ③ | フロントエンドとバックエンドのアプリ | 書籍管理のサンプルアプリにする（フロントエンドは ② のリポジトリ、バックエンドは `multicloud_api_apps`）。画面・API・DB のスキーマを設計してから作る | なし |
-| ④ | フロントエンドとバックエンドを組み合わせたテスト | backend を含めて 3 スタックを構築し（`cdktn deploy base backend frontend`）、`/api/*` の経路（`X-Origin-Verify`、API-23）を通しで確かめる。ヘルスチェックは `/api/readyz`。構築の前に Cloud SQL の名前を新しい日時に変える（§6）。確認の項目は §4 | あり |
+| ④ | フロントエンドとバックエンドを組み合わせたテスト | backend を含めて 3 スタックを構築し（`cdktn deploy base backend frontend`）、`/api/*` の経路（`X-Origin-Verify`、API-23）を通しで確かめる。ヘルスチェックは `/api/readyz`。構築の前に Cloud SQL の名前を新しい日時に変える（§6）。構築の段階は 1 にしてから始める（`npm run build-stage` で確認）。`app/src/config/frontend/sites.ts` の `api.enabled` は true（コミットの値）。確認の項目は §4 | あり |
 | ⑤ | フロントエンドのセキュリティの検討 | WAF・レート制限（API-25、費用のため保留中）、Blob の匿名読み取りを閉じる（FE-01 残り）、セキュリティヘッダー（CSP など）、CloudFront・LB・App Gateway の TLS の設定などを洗い出し、方針を決める | 方針しだい |
 
 ## 3. 残課題（テーマ別）
@@ -106,7 +107,7 @@ API-01〜04、API-06（プールの分離）、API-07、API-08、API-13〜19、A
 | PSA の接続 | `deletion_policy = "REMOVE_PEERING"` で、手で消さずに destroy が通る | — |
 | レプリケーションの監視 | チェックジョブが 3 クラウドで 5 分ごとに動き、止めると `replication-check-failed` が鳴る。標準メトリクスのアラーム。未確認の項目は feat06 §7（`OldestReplicationSlotLag`、`pg_monitor`、閾値、費用、Azure の自動拡張） | API-20a |
 | API-23 と `/api/*` の経路 | 3 クラウドで `https://feweb…/api/graphql` が入口経由で動き、`api.<cloud>…/graphql` への直接のアクセスがヘッダーなしで 403 になる。API を止めたクラウドが重み付けから外れる（ヘルスチェック `/api/readyz`）。Azure の Basic SKU がパスのルールとヘッダーの書き換えを受け付けるか。AWS はパイプラインを 1 回実行してから（タスク定義に値が入る） | API-23、FE-01 PR6a |
-| フロントエンド | 3 クラウドのサイトと公開の名前 `feweb.tohonokai.com`。重み付け（エイリアスと A の混在、ヘルスチェック）、1 クラウドを止めたときに外れるか、各証明書の発行（ACM の SAN、Google の DNS 認証を Route 53 に、Azure の lego が CNAME をたどる）、Basic SKU（課金、固定 IP、プローブ、同じサブネットに複数）、GCS を非公開で LB から読めるか（単体の試験で確認済み、2026-12-13）。一覧は feat05 §13・§15.5 | FE-01 |
+| フロントエンド | 未確認（確認済みの項目は §1）: Google を止めたときに DNS の応答から外れるか。実際の更新の失敗でアラートメールが届くか。Azure の自動更新（期限の前）。同じサブネットに複数の Application Gateway。Basic SKU の課金。一覧は feat05 §13・§15.5 | FE-01 |
 
 ## 5. 決定事項（今も有効なもの）
 
@@ -129,7 +130,7 @@ API-01〜04、API-06（プールの分離）、API-07、API-08、API-13〜19、A
 
 - 手順は `../operations.ja.md`「環境を構築する」（段階 1〜3 の 3 回の deploy、シークレット、DB のセットアップ、パイプラインの手動実行）。
 - Cloud SQL の名前を新しい日時に変える（`app/src/config/backend/google/cloudsql/cloudsql.ts`。今は `…-2026-1101-1600`）。
-- フロントエンドを作るなら: Azure のリソースグループを先に作る、Basic SKU の機能の登録（済み）、親アカウントのポリシーに `feweb` を足す（`../configuration/frontend.ja.md`「運用者の作業」）。
+- フロントエンドを作るなら: 親アカウントのポリシーに `feweb` を足す（済み。`../configuration/frontend.ja.md`「運用者の作業」）。Azure のリソースグループと Basic SKU の機能の登録も済み。
 - 削除ジョブの確認・アラートを鳴らす・死活監視の確認のコマンドは、この書き換えの前の版の §5 にある（アプリの repo で `git show a4cdb1d:docs/ai/FEATURE-PLAN.md`）。
 
 ## 7. 運用で分かった注意点
@@ -161,3 +162,8 @@ API-01〜04、API-06（プールの分離）、API-07、API-08、API-13〜19、A
 - Azure の `Application Insights Smart Detection` のアクション グループは destroy で消えない。そのままにする（2026-11-23 決定）。
 - `az containerapp job start --image --env-vars` は、その実行のコンテナの定義をまるごと置き換える。
 - Azure の Let's Encrypt は、同じ名前の証明書が 7 日に 5 枚まで。
+
+**フロントエンド**
+
+- 最初の Azure の構築の後は、2 つの更新アラートのクエリを Log Analytics で直接実行して確かめる。deploy はクエリの誤りを報告しない（`skipQueryValidation`。`_CL` のテーブルは最初のログが届くまで無い）。
+- Route 53 の振り分けを CloudFront を止めずに試すには `aws route53 update-health-check --health-check-id <ヘルスチェックの ID> --inverted`。元に戻すのは `--no-inverted`。その間に deploy しない。
