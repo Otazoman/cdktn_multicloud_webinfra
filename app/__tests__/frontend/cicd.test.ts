@@ -207,7 +207,7 @@ describe("policies are limited to the site's resources", () => {
     expect(actions.some((a) => a.startsWith("s3:") && !["s3:ListBucket", "s3:GetBucketLocation", "s3:PutObject", "s3:GetObject", "s3:DeleteObject"].includes(a))).toBe(false);
   });
 
-  test("Google: the project logWriter and objectAdmin on the site's bucket only", () => {
+  test("Google: the project logWriter, and objectAdmin and legacyBucketReader on the site's bucket only", () => {
     const synth = synthCicd(onlyCloud("google"));
     const member = "google-fe-cicd-feweb-sa";
     const project = Object.values<any>(resourcesOf(synth, "google_project_iam_member")).find((m) =>
@@ -215,11 +215,14 @@ describe("policies are limited to the site's resources", () => {
     );
     expect(project.role).toBe("roles/logging.logWriter");
     expect(project.project).toBe("multicloud-sitevpn-project");
-    const bucket = Object.values<any>(resourcesOf(synth, "google_storage_bucket_iam_member")).find((m) =>
+    const buckets = Object.values<any>(resourcesOf(synth, "google_storage_bucket_iam_member")).filter((m) =>
       m.member.includes(member),
     );
-    expect(bucket.bucket).toContain("google_storage_bucket.google-static-feweb-bucket");
-    expect(bucket.role).toBe("roles/storage.objectAdmin");
+    for (const bucket of buckets) {
+      expect(bucket.bucket).toContain("google_storage_bucket.google-static-feweb-bucket");
+    }
+    // gcloud storage rsync needs storage.buckets.get, which objectAdmin does not include
+    expect(buckets.map((b) => b.role).sort()).toEqual(["roles/storage.legacyBucketReader", "roles/storage.objectAdmin"]);
     expect(first(one(synth, "google_cloudbuild_trigger").substitutions)._GCS_BUCKET ?? one(synth, "google_cloudbuild_trigger").substitutions._GCS_BUCKET).toContain(
       "google_storage_bucket.google-static-feweb-bucket",
     );

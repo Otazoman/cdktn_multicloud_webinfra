@@ -35,7 +35,8 @@ export interface GoogleFrontendCicdParams {
 
 /**
  * Cloud Build trigger of the frontend site, running as a dedicated service
- * account: logWriter on the project and objectAdmin on the site's bucket only.
+ * account: logWriter on the project, and objectAdmin and legacyBucketReader on
+ * the site's bucket only.
  */
 export function createGoogleFrontendCicd(
   scope: Construct,
@@ -66,6 +67,15 @@ export function createGoogleFrontendCicd(
     member,
   });
 
+  // `gcloud storage rsync` reads the bucket itself first (storage.buckets.get),
+  // which objectAdmin does not include
+  const bucketReader = new StorageBucketIamMember(scope, `${prefix}-bucket-reader`, {
+    provider,
+    bucket: params.target.bucketName,
+    role: "roles/storage.legacyBucketReader",
+    member,
+  });
+
   const repository = new Cloudbuildv2Repository(scope, `${prefix}-repo`, {
     provider,
     project: params.project,
@@ -89,7 +99,7 @@ export function createGoogleFrontendCicd(
     substitutions: {
       _GCS_BUCKET: params.target.bucketName,
     },
-    dependsOn: [logWriter, bucketAdmin],
+    dependsOn: [logWriter, bucketAdmin, bucketReader],
   });
 
   return { trigger, serviceAccount };

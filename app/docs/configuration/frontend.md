@@ -69,7 +69,7 @@ A cloud with the flag on but no built site gets a warning and nothing else.
 What is created per cloud:
 
 - **AWS**: a CodeBuild project (no VPC, not privileged) with its build role, a CloudWatch log group, and a webhook for pushes to the branches. The role may write its log group, use the CodeConnections connection, list and write the site's bucket objects, and invalidate the site's CloudFront distribution. Environment variables: `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`. The build reads `buildspec.yml`.
-- **Google Cloud**: a service account with `logging.logWriter` on the project and `storage.objectAdmin` on the site's bucket only; a 2nd gen repository on the existing connection; and a Cloud Build trigger (regional) for the branches. The build reads `cloudbuild.yaml`, with the substitution `_GCS_BUCKET`.
+- **Google Cloud**: a service account with `logging.logWriter` on the project and `storage.objectAdmin` and `storage.legacyBucketReader` (`gcloud storage rsync` reads the bucket's metadata) on the site's bucket only; a 2nd gen repository on the existing connection; and a Cloud Build trigger (regional) for the branches. The build reads `cloudbuild.yaml`, with the substitution `_GCS_BUCKET`.
 - **Azure**: a user-assigned identity with Storage Blob Data Contributor on the site's storage account only; an Azure DevOps service connection (workload identity federation, no secret) and its federated credential; a pipeline (`azure-pipelines.yml`, variable `STORAGE_ACCOUNT`) on the Microsoft-hosted pool "Azure Pipelines", authorized for the connection.
 
 The branches are per environment (`branches`): `dev` uses `["dev"]`, `stg` uses `["staging"]`, `prod` uses `["prod"]`. Each is an exact branch name.
