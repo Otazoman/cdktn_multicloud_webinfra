@@ -69,7 +69,7 @@ api: { enabled: true },
 クラウドごとに作るもの：
 
 - **AWS**：CodeBuild プロジェクト（VPC なし、特権モードなし）、そのビルドロール、CloudWatch Logs のロググループ、ブランチへの push で起動する webhook。ロールに許可するのは、自分のロググループへの書き込み、CodeConnections 接続の利用、サイトのバケットのオブジェクトの一覧・書き込み、サイトの CloudFront ディストリビューションの無効化だけです。環境変数は `S3_BUCKET` と `CLOUDFRONT_DISTRIBUTION_ID`。ビルドは `buildspec.yml` を読みます。
-- **Google Cloud**：プロジェクトの `logging.logWriter` と、サイトのバケットだけの `storage.objectAdmin` を持つサービスアカウント、既存の接続を使う 2nd gen のリポジトリ、ブランチ用の（リージョナルな）Cloud Build トリガー。ビルドは `cloudbuild.yaml` を読み、置換変数 `_GCS_BUCKET` を受け取ります。
+- **Google Cloud**：プロジェクトの `logging.logWriter` と、サイトのバケットだけの `storage.objectAdmin` と `storage.legacyBucketReader`（`gcloud storage rsync` がバケットの情報を読むため）を持つサービスアカウント、既存の接続を使う 2nd gen のリポジトリ、ブランチ用の（リージョナルな）Cloud Build トリガー。ビルドは `cloudbuild.yaml` を読み、置換変数 `_GCS_BUCKET` を受け取ります。
 - **Azure**：サイトのストレージアカウントだけに Storage Blob Data Contributor を持つユーザー割り当てマネージド ID、Azure DevOps のサービス接続（ワークロード ID フェデレーション。シークレットなし）とそのフェデレーション資格情報、パイプライン（`azure-pipelines.yml`、変数 `STORAGE_ACCOUNT`）。Microsoft がホストするプール "Azure Pipelines" で動き、サービス接続の使用を許可されます。
 
 ブランチは環境ごとに `branches` で決めます。`dev` は `["dev"]`、`stg` は `["staging"]`、`prod` は `["prod"]` です。いずれも完全一致のブランチ名です。
