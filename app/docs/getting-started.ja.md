@@ -445,6 +445,8 @@ aws route53 change-resource-record-sets \
 
 ### CI/CD: GitHub との接続（初回の deploy の前に）
 
+フロントエンドの CI/CD（`features.frontendCicd`、`src/config/frontend/cicd.ts`）は、同じ接続で `Otazoman/multipleclouds-frontend-app` をビルドします。新しい接続は不要です。上で作った接続が使う GitHub App（AWS Connector for GitHub、Google Cloud Build、Azure Pipelines）のそれぞれの「リポジトリへのアクセス」に、このリポジトリを追加してください。**Only select repositories** で作った接続は、リストにないリポジトリを見られません。
+
 `features.cicd` を有効にすると、変更がマージされたときに、各クラウドがアプリのリポジトリをビルドします。GitHub との接続にはブラウザでの承認が必要で、Terraform ではできません。そのため、`cdktn deploy` の**前に**接続を作ります。cdktn は、その接続を名前で参照します。この作業は環境ごとに 1 回行います。以下でインストールする GitHub App は、どれもアプリのリポジトリだけを対象にします。
 
 最初にシェルで名前を設定します（必要に応じて変えてください）。後で、同じ値を cdktn の設定ファイルに書きます。

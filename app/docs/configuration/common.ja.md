@@ -40,7 +40,8 @@
 | `...features.dbs` | マネージドのリレーショナル DB（とそのシークレット） | `boolean` | `false`（すべてのクラウド） | PostgreSQL のみ |
 | `...features.storage` | ファイルストレージ（EFS / Filestore / Azure Files） | `boolean` | `false` | |
 | `...features.containers` | マネージドコンテナとそのロードバランサー | `boolean` | `false` | |
-| `...features.cicd` | CI/CD | `boolean` | `false` | |
+| `...features.cicd` | CI/CD（バックエンドのもの。アプリのリポジトリをビルドする） | `boolean` | `false` | |
+| `...features.frontendCicd` | フロントエンドのサイトの CI/CD（`src/config/frontend/cicd.ts`）。`cicd` とは別。クラウドが有効で、そのクラウドがサイトをビルドするときだけ作る（`features.frontend` と `sites.ts` のビルドするサイト）。これが有効でもビルドするサイトがないクラウドには、警告だけを出して何も作らない | `boolean` | `false`（すべてのクラウド） | |
 | `...features.dns` | 公開 DNS のゾーンとレコード | `boolean` | `false` | `false` では公開ゾーンと A レコードを作らない。AWS のマネージド証明書は検証に公開ゾーンが必要なため、これも作られない。`true` では、1 つのクラウドで作る 2 つのロードバランサーが同じホスト名（`dnsConfig`）を使えない。親ゾーンからの委任では、2 つのクラウドが同じ公開ゾーンを使えない。どちらも synth が名前を示して止まる |
 | `...features.alerting` | 通知先とアラーム / アラートポリシー | `boolean` | AWS `false`、Google `false`、Azure `true` | |
 | `...features.logArchive` | コンテナのログをオブジェクトストレージに保管する | `boolean` | `false` | バケット / アカウントの名前を、そのクラウドの監視の設定に書く必要がある |
@@ -147,7 +148,5 @@ ECS サービスはタスク定義の変更を無視します（CI/CD が新し�
 | `FRONTEND_ALERT_EMAILS` | フロントエンドのアラートの通知先のアドレス（カンマ区切り）。任意 | `src/config/frontend/notification.ts`（既定: `ALERT_EMAILS`） | Git に入れない。[frontend.ja.md](frontend.ja.md) を参照 |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Key Vault のシークレットを設定できるオブジェクト ID（カンマ区切り） | `src/config/backend/azure/secret.ts`（`secretsOfficerPrincipalIds`） | 秘密の値ではないが、テナントごとの値なので Git に入れない |
 | `ORIGIN_VERIFY_TOKEN` | 任意。フロントエンドが API に送る `X-Origin-Verify` ヘッダーの値。空のときは確認しない | `src/config/shared/apicontainer.ts`（`token`） | 秘密の値。[operations.ja.md](../operations.ja.md) の「シークレット」を参照 |
-| `GITHUB_APP_ID`、`GITHUB_APP_INSTALLATION_ID` | フロントエンドの配信がサインインに使う GitHub App の ID。`src/config/frontend/delivery.ts` を有効にしたときだけ必要 | `src/config/frontend/delivery.ts` | Git に入れない。[frontend.ja.md](frontend.ja.md) の「GitHub Actions からの配信」を参照 |
-| `GITHUB_APP_PEM_FILE` | GitHub App の秘密鍵（PEM）の内容。フロントエンドの配信を有効にしたときだけ必要 | `src/config/frontend/delivery.ts` | 秘密の値。鍵のファイルはリポジトリの外に置く。[frontend.ja.md](frontend.ja.md) を参照 |
 
 引用符: `.env.<環境名>` は Docker Compose が読みます。`$` を含む値は**シングルクォート**で囲みます（囲まないと、ダブルクォートの中でも `$...` が展開されます）。` #` を含む値も引用符で囲みます。

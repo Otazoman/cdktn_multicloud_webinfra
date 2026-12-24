@@ -541,6 +541,13 @@ Terraform cannot do, so create them **before** `cdktn deploy`; cdktn then
 references them by name. Do this once per environment. Every GitHub App
 installation below is limited to the application repository only.
 
+The frontend CI/CD (`features.frontendCicd`, `src/config/frontend/cicd.ts`) builds
+the frontend repository `Otazoman/multipleclouds-frontend-app` with the same
+connections. No new connection is needed: add that repository to the repository
+access of each GitHub App (AWS Connector for GitHub, Google Cloud Build, Azure
+Pipelines) that the connections above use. A connection created with **Only
+select repositories** does not see a repository that is not in its list.
+
 Set the names once in your shell (change them as needed) and write the same
 values to the cdktn config files afterwards:
 

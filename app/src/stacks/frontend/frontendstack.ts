@@ -5,7 +5,7 @@ import { currentEnv } from "../../config/environment";
 import { createAwsStaticSites } from "./aws/staticsites";
 import { createAzureStaticSites } from "./azure/staticsites";
 import { createGoogleStaticSites } from "./google/staticsites";
-import { createFrontendDelivery, emptyDeliveryTargets } from "./delivery";
+import { createFrontendCicd, emptyDeliveryTargets } from "./cicd";
 import { createProviders } from "../../providers/providers";
 import {
   createFrontendAwsCertAlarms,
@@ -48,7 +48,7 @@ export class FrontendStack extends TerraformStack {
     // ── Static sites per cloud ──────────────────────────────────────────────
     // The renewal job's logs go to the frontend workspace (created before the job's environment)
     const azureLogs = createFrontendLogWorkspace(this, providers);
-    // Each cloud records its sites' buckets / storage accounts for the delivery
+    // Each cloud records its sites' buckets / storage accounts for the CI/CD
     const deliveryTargets = emptyDeliveryTargets();
     const aws = createAwsStaticSites(this, providers, publicNames.aws, deliveryTargets);
     const google = createGoogleStaticSites(this, providers, publicNames.google, deliveryTargets);
@@ -60,8 +60,8 @@ export class FrontendStack extends TerraformStack {
       deliveryTargets,
     );
 
-    // ── Delivery from GitHub Actions (src/config/frontend/delivery.ts; off by default)
-    createFrontendDelivery(this, providers, deliveryTargets);
+    // ── CI/CD of the site per cloud (src/config/frontend/cicd.ts; off by default)
+    createFrontendCicd(this, providers, deliveryTargets);
 
     // ── Weighted records of the public names (after the clouds' endpoints)
     const endpoints = frontendCloudEndpoints({ aws, google, azure });

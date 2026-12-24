@@ -86,14 +86,15 @@ Notes on the Azure static sites (`src/config/frontend/azure/`):
   only. Its certificates are renewed by the renewal job of the frontend's Container Apps
   environment; a failed job is visible in the job's execution list (`az containerapp job execution list`).
 
-Frontend delivery from GitHub Actions (optional, `src/config/frontend/delivery.ts`; off by default):
+Frontend CI/CD (optional, `src/config/frontend/cicd.ts`; off by default, flag `frontendCicd` in `src/config/commonsettings.ts`). Each cloud builds the site with its own service on a push to the environment's branch of `Otazoman/multipleclouds-frontend-app`, and uploads it to the cloud's site:
 
-1. Create the site's repository (default `Otazoman/multipleclouds-frontend-app`) and the GitHub App (installed on that repository only; Administration, Environments and Metadata permissions).
-2. Put `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID` and `GITHUB_APP_PEM_FILE` in `.env.<env>`.
-3. Set `enabled: true` in `src/config/frontend/delivery.ts`.
+1. Make sure the connections the backend uses (AWS CodeConnections `multicloud-github`, Google Cloud Build `multicloud-github`, Azure DevOps GitHub service connection) cover the frontend repository too. No new connection is needed.
+2. Put the repository's `buildspec.yml`, `cloudbuild.yaml` and `azure-pipelines.yml` in place (the build definitions are in the frontend repository).
+3. Set `frontendCicd: true` for each cloud that should build the site in `src/config/commonsettings.ts`.
 4. `CDKTN_STACKS=base,frontend cdktn diff base frontend`, then `CDKTN_STACKS=base,frontend cdktn deploy base frontend`.
+5. A new site is empty until each pipeline has run once by hand: start the CodeBuild project, the Cloud Build trigger (Run trigger) and the Azure DevOps pipeline, and check that each uploads to its site.
 
-Details: [configuration/frontend.md](configuration/frontend.md), "Delivery from GitHub Actions".
+Details: [configuration/frontend.md](configuration/frontend.md), "CI/CD of the site".
 
 In the text, `cdktn deploy`, `cdktn diff` and `cdktn destroy` without stack
 names mean the commands above. To run one stack alone, add
