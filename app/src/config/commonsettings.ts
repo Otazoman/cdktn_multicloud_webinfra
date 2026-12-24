@@ -83,6 +83,12 @@ export interface CloudFeatures {
    * build: true is created only with this on (and the cloud enabled)
    */
   frontend: boolean;
+  /**
+   * CI/CD of the frontend site (src/config/frontend/cicd.ts), separate from
+   * `cicd`, which is the backend's. Created only for a cloud that builds the site
+   * (clouds.<cloud>.features.frontend and a built site in src/config/frontend/sites.ts)
+   */
+  frontendCicd: boolean;
 }
 
 export interface CloudSettings {
@@ -104,6 +110,7 @@ export const clouds: Record<CloudId, CloudSettings> = {
       alerting: true,
       logArchive: false,
       frontend: true,
+      frontendCicd: false,
     },
   },
   google: {
@@ -118,6 +125,7 @@ export const clouds: Record<CloudId, CloudSettings> = {
       alerting: true,
       logArchive: false,
       frontend: true,
+      frontendCicd: false,
     },
   },
   azure: {
@@ -132,6 +140,7 @@ export const clouds: Record<CloudId, CloudSettings> = {
       alerting: false,
       logArchive: false,
       frontend: true,
+      frontendCicd: false,
     },
   },
 };

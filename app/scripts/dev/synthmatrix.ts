@@ -28,6 +28,7 @@ const allFeaturesOn = {
     alerting: true,
     logArchive: false,
     frontend: true,
+    frontendCicd: true,
   },
 };
 

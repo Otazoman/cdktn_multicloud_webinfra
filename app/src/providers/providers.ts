@@ -1,6 +1,5 @@
 import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
 import { AzurermProvider } from "@cdktn/provider-azurerm/lib/provider";
-import { GithubProvider } from "@cdktn/provider-github/lib/provider";
 import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
 import { NullProvider } from "@cdktn/provider-null/lib/provider";
 import { Construct } from "constructs";
@@ -8,7 +7,6 @@ import { Construct } from "constructs";
 import { AzuredevopsProvider } from "../../.gen/providers/azuredevops/provider";
 import { REGION as AWS_REGION } from "../config/shared/aws/common";
 import { azureDevOpsConfig } from "../config/shared/azure/cicd";
-import { frontendDeliveryConfig } from "../config/frontend/delivery";
 import { accounts } from "../config/commonsettings";
 import { currentEnv } from "../config/environment";
 import { isCloudEnabled } from "../config/features";
@@ -55,14 +53,6 @@ export interface Providers {
    * can still remove those resources.
    */
   awsUsEast1(): AwsProvider;
-  /**
-   * Returns the GitHub provider of the frontend delivery's owner
-   * (src/config/frontend/delivery.ts), creating it on first use. It signs in as
-   * the GitHub App of GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID and
-   * GITHUB_APP_PEM_FILE (.env.<env>), which the provider reads itself: an
-   * empty app_auth block, so the private key is not synthesized.
-   */
-  github(): GithubProvider;
 }
 
 export const createProviders = (scope: Construct): Providers => {
@@ -94,7 +84,6 @@ export const createProviders = (scope: Construct): Providers => {
   let azuredevopsProvider: AzuredevopsProvider | undefined;
   let awsParentDnsProvider: AwsProvider | undefined;
   let awsUsEast1Provider: AwsProvider | undefined;
-  let githubProvider: GithubProvider | undefined;
 
   return {
     aws: awsProvider,
@@ -121,15 +110,6 @@ export const createProviders = (scope: Construct): Providers => {
         assumeRole: [{ roleArn: parent.roleArn, sessionName: "cdktn-ns-delegation" }],
       });
       return awsParentDnsProvider;
-    },
-    github: () => {
-      if (!githubProvider) {
-        githubProvider = new GithubProvider(scope, "github", {
-          owner: frontendDeliveryConfig.github.owner,
-        });
-        githubProvider.addOverride("app_auth", {});
-      }
-      return githubProvider;
     },
     awsUsEast1: () => {
       awsUsEast1Provider ??= new AwsProvider(scope, "aws-us-east-1", {

@@ -55,47 +55,50 @@ api: { enabled: true },
 - AWS：`cloudfront.spaFallback: true` は API ルートと一緒に使えません。CloudFront のエラー応答が API の 403 と 404 の応答を置き換えてしまうため、synth はエラーで止まります。
 - Azure（Basic SKU）：ゲートウェイのバックエンドプールは最大 5 個です。API ルートを持つサイトは 2 個使うので、上限を超えると synth はエラーで止まります。Basic SKU がパスのルールとヘッダーの書き換えを受け付けるかは、まだ確認していません。実際のデプロイで確認してください。
 
-### GitHub Actions からの配信（`delivery.ts`）
+### サイトの CI/CD（`cicd.ts`、機能 `frontendCicd`）
 
-`src/config/frontend/delivery.ts`（`src/stacks/frontend/delivery.ts` が作ります。`frontendstack.ts` から呼ばれます）。サイトの GitHub リポジトリが、サイトを一度ビルドし、GitHub Actions から OpenID Connect で、サイトのあるすべてのクラウドへ配信します。鍵は保存しません。サイトをビルドするクラウドごとに、cdktn はこのサイトと、この GitHub 環境だけが使える ID を作ります。
+`src/config/frontend/cicd.ts`（`frontendCicdConfig`）に、各クラウドがサイトをビルドしてアップロードする方法を書きます。`src/stacks/frontend/cicd.ts` が作り、`frontendstack.ts` から呼ばれます。各クラウドは、そのクラウドのサービスでフロントエンドのリポジトリをビルドし、環境のブランチへの push で、そのクラウドのサイトへアップロードします。VPC は使わず、鍵は保存しません。
 
-- **AWS**: GitHub の OIDC プロバイダーが `repo:<owner>/<repo>:environment:<env>` として引き受けられる IAM ロール。プロバイダーは `aws.oidcProvider` に従って作るか、探します。
-- **Google Cloud**: ワークロード ID プールとプロバイダー、そしてサイトのバケットに `objectAdmin` を持つサービスアカウント。
-- **Azure**: フェデレーション資格情報付きのユーザー割り当てマネージド ID。ストレージアカウントに Storage Blob Data Contributor。
+クラウドごとに次の条件をすべて満たすときだけ CI/CD を作ります。
 
-GitHub 環境（`github.environment`）も作ります。そのデプロイのブランチの規則で、デプロイできるのは `github.branch` のブランチだけです。Variables は、サイトをビルドするクラウドの分だけ設定します（Variables は秘密ではありません）：
+- `clouds.<cloud>.enabled` が有効で、`clouds.<cloud>.features.frontendCicd` が有効（`src/config/commonsettings.ts`。既定ではすべてのクラウドで無効）。
+- そのクラウドがサイトをビルドする（`sites.ts` の `clouds.<cloud>` があり、`features.frontend` が有効）。
 
-| Variable | 設定するクラウド | 値 |
-|---|---|---|
-| `AWS_ROLE_ARN`、`AWS_REGION`、`AWS_S3_BUCKET`、`AWS_CLOUDFRONT_DISTRIBUTION_ID` | AWS | サイトのロール、リージョン、バケット、ディストリビューション |
-| `GCP_PROJECT`、`GCP_WORKLOAD_IDENTITY_PROVIDER`、`GCP_SERVICE_ACCOUNT`、`GCS_BUCKET` | Google Cloud | プロジェクト、ワークロード ID のプロバイダー、サービスアカウント、バケット |
-| `AZURE_CLIENT_ID`、`AZURE_TENANT_ID`、`AZURE_SUBSCRIPTION_ID`、`AZURE_STORAGE_ACCOUNT` | Azure | ID、テナント、サブスクリプション、ストレージアカウント |
+フラグは有効でもビルドするサイトがないクラウドには、警告を出して何も作りません。
 
-**既定では無効**です（`enabled: byEnv({ default: false })`）。リポジトリと GitHub App を作ったあとで有効にしてください。そうしないと、deploy が失敗します。
+クラウドごとに作るもの：
 
-**GitHub App**（運用者が作ります）：リポジトリだけにインストールし、権限は Administration（書き込み）、Environments（書き込み）、Metadata（読み取り）にします。`.env.<env>` に次を入れます：
+- **AWS**：CodeBuild プロジェクト（VPC なし、特権モードなし）、そのビルドロール、CloudWatch Logs のロググループ、ブランチへの push で起動する webhook。ロールに許可するのは、自分のロググループへの書き込み、CodeConnections 接続の利用、サイトのバケットのオブジェクトの一覧・書き込み、サイトの CloudFront ディストリビューションの無効化だけです。環境変数は `S3_BUCKET` と `CLOUDFRONT_DISTRIBUTION_ID`。ビルドは `buildspec.yml` を読みます。
+- **Google Cloud**：プロジェクトの `logging.logWriter` と、サイトのバケットだけの `storage.objectAdmin` を持つサービスアカウント、既存の接続を使う 2nd gen のリポジトリ、ブランチ用の（リージョナルな）Cloud Build トリガー。ビルドは `cloudbuild.yaml` を読み、置換変数 `_GCS_BUCKET` を受け取ります。
+- **Azure**：サイトのストレージアカウントだけに Storage Blob Data Contributor を持つユーザー割り当てマネージド ID、Azure DevOps のサービス接続（ワークロード ID フェデレーション。シークレットなし）とそのフェデレーション資格情報、パイプライン（`azure-pipelines.yml`、変数 `STORAGE_ACCOUNT`）。Microsoft がホストするプール "Azure Pipelines" で動き、サービス接続の使用を許可されます。
 
-- `GITHUB_APP_ID`
-- `GITHUB_APP_INSTALLATION_ID`
-- `GITHUB_APP_PEM_FILE`：秘密鍵の内容。改行を `\n` と書いて 1 行にし、単一引用符で囲みます：`GITHUB_APP_PEM_FILE='-----BEGIN RSA PRIVATE KEY-----\nMIIE...\n-----END RSA PRIVATE KEY-----'`。`compose.yaml` はシェルを通さずに `.env.<env>` を読むので、`$(cat ...)` は使えません。`\n` はプロバイダーが改行に戻します。1 行の形は `awk 'NF {sub(/\r/, ""); printf "%s\\n", $0}' app.pem` で出せます。鍵のファイルは、リポジトリの外に置いてください。
+ブランチは環境ごとに `branches` で決めます。`dev` は `["dev"]`、`stg` は `["staging"]`、`prod` は `["prod"]` です。いずれも完全一致のブランチ名です。
 
-GitHub のプロバイダーがこれらを自分で読むため、鍵は合成された設定ファイルに入りません。
+GitHub との接続は、バックエンドが使っているものです。フロントエンドのリポジトリ（`Otazoman/multipleclouds-frontend-app`）を、AWS の CodeConnections 接続、Google Cloud Build の接続、Azure DevOps の GitHub サービス接続のすべてでカバーしておく必要があります（[getting-started.ja.md](../getting-started.ja.md) を参照）。新しい接続は作りません。
 
-設定の項目：
+設定（`src/config/frontend/cicd.ts`）：
 
 | 項目 | 説明 | 指定できる値 | 既定値 | 備考 |
 |---|---|---|---|---|
-| `enabled` | 配信を作る | `boolean` | `false`（`byEnv`） | `false` のときは何も作らない |
-| `name` | 論理名（construct の ID と既定の名前） | 文字列 | `feweb` | |
-| `github.owner` | リポジトリの所有者（ユーザーまたは組織） | 文字列 | `Otazoman` | |
-| `github.repository` | リポジトリ名 | 文字列 | `multipleclouds-frontend-app` | |
-| `github.environment` | その環境に対応する GitHub 環境 | `dev`、`stg`、`prod` | `dev` / `stg` / `prod`（`byEnv`） | |
-| `github.branch` | その環境へデプロイできる唯一のブランチ | 文字列 | `dev` / `staging` / `prod`（`byEnv`） | バックエンドと同じ、ブランチと環境の対応 |
-| `site` | 配信するフロントエンドのサイト | `sites.ts` で構築されるサイトの名前 | `feweb` | 違うと合成が止まる |
-| `aws.oidcProvider` | AWS アカウントの GitHub の OIDC プロバイダー（アカウントごとに 1 つ） | `"create"`、`"existing"` | `"create"` | `"create"`：cdktn が作る。`"existing"`：探す（手で作成、または別のツールが作成） |
-| `google.workloadIdentityPoolId` | ワークロード ID プールの ID | 4〜32 文字の小文字、数字、ハイフン。`gcp-` で始めない | `fe-github-2026-1213`（コミット済みの値） | ID に日付を入れます。削除したプールは ID を 30 日間残します。destroy の後 30 日以内に再び構築するときは、ID を変えてください |
-| `google.workloadIdentityProviderId` | プール内のプロバイダーの ID | 4〜32 文字（同じ規則） | `github` | |
-| `names.awsRole`、`names.googleServiceAccount`、`names.azureIdentity` | リソースの名前（任意） | 文字列 | `<PROJECT_NAME>-<cloud>-<type>-<name>` | Google のサービスアカウント ID は 30 文字以内 |
+| `name` | 論理名（構成要素の ID と既定のリソース名） | 文字列 | `feweb` | |
+| `site` | ビルドしてアップロードするフロントエンドのサイト | `sites.ts` のビルドするサイトの名前 | `feweb` | 違う場合、フラグが有効なクラウドがあると合成が止まる |
+| `repository.owner`、`repository.name` | フロントエンドアプリケーションの GitHub リポジトリ | 文字列 | `Otazoman`、`multipleclouds-frontend-app` | |
+| `branches` | ビルドを起動するブランチ（環境ごと） | 完全一致のブランチ名のリスト | `dev` / `staging` / `prod`（`byEnv`） | |
+| `aws.codeConnectionName` | GitHub への CodeConnections 接続（名前で探す） | 文字列 | `multicloud-github` | バックエンドと同じく手で作る |
+| `aws.computeType` | CodeBuild のコンピュートタイプ | CodeBuild の値 | `BUILD_GENERAL1_SMALL` | |
+| `aws.image` | CodeBuild のイメージ（Node.js 22 を含むこと） | CodeBuild のイメージ識別子 | `aws/codebuild/amazonlinux-x86_64-standard:5.0` | Amazon Linux 2 のイメージは Node.js 22 を一覧に載せていない |
+| `aws.buildspec` | リポジトリのビルド定義 | パス | `buildspec.yml` | |
+| `aws.logRetentionInDays` | ビルドログの保存日数 | CloudWatch Logs の値 | `30` | |
+| `google.connectionName` | GitHub への Cloud Build 接続（2nd gen） | 文字列 | `multicloud-github` | `google.location` にある接続 |
+| `google.location` | 接続とトリガーのリージョン | リージョン | `asia-northeast1`（共通の `LOCATION`） | |
+| `google.filename` | リポジトリのビルド定義 | パス | `cloudbuild.yaml` | |
+| `azure.githubServiceConnectionName` | Azure DevOps プロジェクトの GitHub サービス接続 | 文字列 | `src/config/shared/azure/cicd.ts` の値 | |
+| `azure.azureServiceConnectionName` | サブスクリプションへの Azure DevOps サービス接続 | 文字列 | `frontend-deploy` | `azure-pipelines.yml` の `azureSubscription` と一致させる |
+| `azure.ymlPath` | リポジトリのビルド定義 | パス | `azure-pipelines.yml` | |
+| `azure.agentPoolName` | エージェントプール | 文字列 | `Azure Pipelines` | Microsoft がホストするプール。作成するものはない |
+| `names.awsRole`、`names.awsProject`、`names.googleServiceAccount`、`names.googleTrigger`、`names.azureIdentity`、`names.azurePipeline` | リソース名（任意） | 文字列 | `<PROJECT_NAME>-<クラウド>-<種類>-<name>` | Google のサービスアカウント ID は 30 文字以内 |
+
+ビルド定義はフロントエンドのリポジトリにあります（`buildspec.yml`、`cloudbuild.yaml`、`azure-pipelines.yml`）。サイトに内容が入るまでに、各パイプラインを一度手で実行する必要があります（[operations.ja.md](../operations.ja.md) を参照）。
 
 ### 公開の名前（`publicName`）
 

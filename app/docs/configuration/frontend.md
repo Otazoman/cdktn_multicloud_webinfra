@@ -55,47 +55,50 @@ What is created for each cloud:
 - AWS: `cloudfront.spaFallback: true` cannot be combined with the API route. The CloudFront error responses would replace the API's 403 and 404 answers, so the synthesis stops.
 - Azure (Basic SKU): a gateway has at most 5 backend pools. Each site with the API route takes two, so the synthesis stops when the limit would be exceeded. Whether the Basic SKU accepts the path rule and the header rewrite is not confirmed yet; check it on a real deployment.
 
-### Delivery from GitHub Actions (`delivery.ts`)
+### CI/CD of the site (`cicd.ts`, the flag `frontendCicd`)
 
-`src/config/frontend/delivery.ts` (created by `src/stacks/frontend/delivery.ts`, called from `frontendstack.ts`). The site's GitHub repository builds the site once and deploys it to every cloud of the site with GitHub Actions over OpenID Connect. No keys are stored. For each cloud that builds the site, cdktn creates an identity that only this site and this GitHub environment can use:
+`src/config/frontend/cicd.ts` (`frontendCicdConfig`) describes how each cloud builds the site and uploads it. `src/stacks/frontend/cicd.ts` creates it, called from `frontendstack.ts`. Each cloud builds the site with its own service, from the frontend repository on a push to the environment's branch, and uploads it to the site of that cloud. No VPC is used, and no key is stored.
 
-- **AWS**: an IAM role that GitHub's OIDC provider can assume for `repo:<owner>/<repo>:environment:<env>`. The provider is created or looked up by `aws.oidcProvider`.
-- **Google Cloud**: a workload identity pool and provider, and a service account with `objectAdmin` on the site's bucket.
-- **Azure**: a user-assigned identity with a federated credential, and Storage Blob Data Contributor on the storage account.
+A cloud gets its CI/CD only when all of these hold:
 
-It also creates the GitHub environment (`github.environment`). Its deployment branch policy allows only `github.branch` to deploy. Its Variables are set for the clouds that build the site (Variables are not secrets):
+- `clouds.<cloud>.enabled` is on and `clouds.<cloud>.features.frontendCicd` is on (`src/config/commonsettings.ts`; off for every cloud by default);
+- the cloud builds the site (`clouds.<cloud>` in `sites.ts`, and its `features.frontend` is on).
 
-| Variable | Set for | Value |
-|---|---|---|
-| `AWS_ROLE_ARN`, `AWS_REGION`, `AWS_S3_BUCKET`, `AWS_CLOUDFRONT_DISTRIBUTION_ID` | AWS | The role, the region, the bucket and the distribution of the site |
-| `GCP_PROJECT`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCS_BUCKET` | Google Cloud | The project, the workload identity provider, the service account and the bucket |
-| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_STORAGE_ACCOUNT` | Azure | The identity, the tenant, the subscription and the storage account |
+A cloud with the flag on but no built site gets a warning and nothing else.
 
-**Off by default** (`enabled: byEnv({ default: false })`). Turn it on after the repository and the GitHub App exist. Otherwise the deploy fails.
+What is created per cloud:
 
-**GitHub App** (created by the operator): install it on the repository only, with these permissions: Administration (write), Environments (write), Metadata (read). Put these in `.env.<env>`:
+- **AWS**: a CodeBuild project (no VPC, not privileged) with its build role, a CloudWatch log group, and a webhook for pushes to the branches. The role may write its log group, use the CodeConnections connection, list and write the site's bucket objects, and invalidate the site's CloudFront distribution. Environment variables: `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`. The build reads `buildspec.yml`.
+- **Google Cloud**: a service account with `logging.logWriter` on the project and `storage.objectAdmin` on the site's bucket only; a 2nd gen repository on the existing connection; and a Cloud Build trigger (regional) for the branches. The build reads `cloudbuild.yaml`, with the substitution `_GCS_BUCKET`.
+- **Azure**: a user-assigned identity with Storage Blob Data Contributor on the site's storage account only; an Azure DevOps service connection (workload identity federation, no secret) and its federated credential; a pipeline (`azure-pipelines.yml`, variable `STORAGE_ACCOUNT`) on the Microsoft-hosted pool "Azure Pipelines", authorized for the connection.
 
-- `GITHUB_APP_ID`
-- `GITHUB_APP_INSTALLATION_ID`
-- `GITHUB_APP_PEM_FILE`: the content of the private key on one line, with each newline written as `\n`, in single quotes: `GITHUB_APP_PEM_FILE='-----BEGIN RSA PRIVATE KEY-----\nMIIE...\n-----END RSA PRIVATE KEY-----'`. `compose.yaml` reads `.env.<env>` without a shell, so `$(cat ...)` does not work; the provider turns `\n` into newlines. Print the line with `awk 'NF {sub(/\r/, ""); printf "%s\\n", $0}' app.pem`. Keep the key file outside the repository.
+The branches are per environment (`branches`): `dev` uses `["dev"]`, `stg` uses `["staging"]`, `prod` uses `["prod"]`. Each is an exact branch name.
 
-The GitHub provider reads these itself, so the key is not in the synthesized files.
+The GitHub connections are the ones the backend uses: the frontend repository (`Otazoman/multipleclouds-frontend-app`) must be covered by the AWS CodeConnections connection, the Google Cloud Build connection and the Azure DevOps GitHub service connection (see [getting-started.md](../getting-started.md)). No new connection is created.
 
-Settings:
+Settings (`src/config/frontend/cicd.ts`):
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
-| `enabled` | Create the delivery | `boolean` | `false` (`byEnv`) | `false`: nothing is created |
 | `name` | Logical name (construct IDs and default resource names) | string | `feweb` | |
-| `github.owner` | Owner (user or organization) of the repository | string | `Otazoman` | |
-| `github.repository` | Repository name | string | `multipleclouds-frontend-app` | |
-| `github.environment` | GitHub environment for the deployment environment | `dev`, `stg`, `prod` | `dev` / `stg` / `prod` (`byEnv`) | |
-| `github.branch` | The only branch that can deploy to the environment | string | `dev` / `staging` / `prod` (`byEnv`) | Same branch-to-environment mapping as the backend |
-| `site` | Frontend site delivered | name of a built site in `sites.ts` | `feweb` | Otherwise the synthesis stops |
-| `aws.oidcProvider` | GitHub's OIDC provider in the AWS account (one per account) | `"create"`, `"existing"` | `"create"` | `"create"`: cdktn creates it. `"existing"`: it is looked up (created by hand or by another tool) |
-| `google.workloadIdentityPoolId` | ID of the workload identity pool | 4-32 lowercase letters, digits or hyphens, not starting with `gcp-` | `fe-github-2026-1213` (committed value) | The ID carries a date. A deleted pool keeps its ID for 30 days. Change the ID before building again within 30 days of a destroy |
-| `google.workloadIdentityProviderId` | ID of the provider in the pool | 4-32 characters (same rules) | `github` | |
-| `names.awsRole`, `names.googleServiceAccount`, `names.azureIdentity` | Resource names (optional) | string | `<PROJECT_NAME>-<cloud>-<type>-<name>` | The Google service account ID is at most 30 characters |
+| `site` | Frontend site built and uploaded | name of a built site in `sites.ts` | `feweb` | Otherwise the synthesis stops when a cloud has the flag on |
+| `repository.owner`, `repository.name` | GitHub repository of the frontend application | string | `Otazoman`, `multipleclouds-frontend-app` | |
+| `branches` | Branches whose pushes start the build (per environment) | list of exact branch names | `dev` / `staging` / `prod` (`byEnv`) | |
+| `aws.codeConnectionName` | CodeConnections connection to GitHub (looked up by name) | string | `multicloud-github` | Created by hand, as for the backend |
+| `aws.computeType` | CodeBuild compute type | CodeBuild values | `BUILD_GENERAL1_SMALL` | |
+| `aws.image` | CodeBuild image (must offer Node.js 22) | CodeBuild image identifier | `aws/codebuild/amazonlinux-x86_64-standard:5.0` | The Amazon Linux 2 image does not list Node.js 22 |
+| `aws.buildspec` | Build definition in the repository | path | `buildspec.yml` | |
+| `aws.logRetentionInDays` | Days to keep the build logs | CloudWatch values | `30` | |
+| `google.connectionName` | Cloud Build GitHub connection (2nd gen) | string | `multicloud-github` | In `google.location` |
+| `google.location` | Region of the connection and the trigger | region | `asia-northeast1` (shared `LOCATION`) | |
+| `google.filename` | Build definition in the repository | path | `cloudbuild.yaml` | |
+| `azure.githubServiceConnectionName` | GitHub service connection of the Azure DevOps project | string | from `src/config/shared/azure/cicd.ts` | |
+| `azure.azureServiceConnectionName` | Azure DevOps service connection to the subscription | string | `frontend-deploy` | Must match `azureSubscription` in `azure-pipelines.yml` |
+| `azure.ymlPath` | Build definition in the repository | path | `azure-pipelines.yml` | |
+| `azure.agentPoolName` | Agent pool | string | `Azure Pipelines` | The Microsoft-hosted pool; nothing is created for it |
+| `names.awsRole`, `names.awsProject`, `names.googleServiceAccount`, `names.googleTrigger`, `names.azureIdentity`, `names.azurePipeline` | Resource names (optional) | string | `<PROJECT_NAME>-<cloud>-<type>-<name>` | The Google service account ID is at most 30 characters |
+
+The build definitions are in the frontend repository (`buildspec.yml`, `cloudbuild.yaml`, `azure-pipelines.yml`). Each pipeline must run once by hand before the site has content (see [operations.md](../operations.md)).
 
 ### Public name (`publicName`)
 

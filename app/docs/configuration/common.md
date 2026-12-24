@@ -40,7 +40,8 @@ Example: `byEnv({ default: {}, stg: { awsAccountId: "123456789012", azureSubscri
 | `...features.dbs` | Managed relational databases (and their secrets) | `boolean` | `false` (all clouds) | PostgreSQL only |
 | `...features.storage` | File storage (EFS / Filestore / Azure Files) | `boolean` | `false` | |
 | `...features.containers` | Managed containers and their load balancers | `boolean` | `false` | |
-| `...features.cicd` | CI/CD | `boolean` | `false` | |
+| `...features.cicd` | CI/CD (the backend's: builds the application repository) | `boolean` | `false` | |
+| `...features.frontendCicd` | CI/CD of the frontend site (`src/config/frontend/cicd.ts`), separate from `cicd`. Created only for a cloud that is enabled and builds the site (`features.frontend` and a built site in `sites.ts`); a cloud with this on but no built site gets a warning and nothing | `boolean` | `false` (all clouds) | |
 | `...features.dns` | Public DNS zones and records | `boolean` | `false` | When `false`, public zones and A records are not created. AWS-managed certificates need a public zone for validation, so they are not created either. With `true`, two built load balancers of a cloud must not use the same host name (`dnsConfig`), and with the parent zone delegation two clouds must not use the same public zone: synth stops with the names |
 | `...features.alerting` | Notification targets and alarms / alert policies | `boolean` | AWS `false`, Google `false`, Azure `true` | |
 | `...features.logArchive` | Archive container logs to object storage | `boolean` | `false` | The bucket / account names must be set in the cloud's monitoring config |
@@ -147,7 +148,5 @@ The ECS service ignores task definition changes (CI/CD deploys new revisions). A
 | `FRONTEND_ALERT_EMAILS` | Addresses of the frontend alerts (comma-separated), optional | `src/config/frontend/notification.ts` (default: `ALERT_EMAILS`) | Kept out of Git. See [frontend.md](frontend.md) |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Object IDs (comma-separated) allowed to set the Key Vault secrets | `src/config/backend/azure/secret.ts` (`secretsOfficerPrincipalIds`) | Not secret, but tenant-specific: kept out of Git |
 | `ORIGIN_VERIFY_TOKEN` | Optional. Value of the `X-Origin-Verify` header that the frontend sends to the API; empty: no check | `src/config/shared/apicontainer.ts` (`token`) | Secret. See [operations.md](../operations.md), "Secrets" |
-| `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID` | IDs of the GitHub App that the frontend delivery signs in with. Needed only when `src/config/frontend/delivery.ts` is enabled | `src/config/frontend/delivery.ts` | Kept out of Git. See [frontend.md](frontend.md), "Delivery from GitHub Actions" |
-| `GITHUB_APP_PEM_FILE` | Content of the GitHub App's private key (PEM). Needed only when the frontend delivery is enabled | `src/config/frontend/delivery.ts` | Secret. Keep the key file outside the repository. See [frontend.md](frontend.md) |
 
 Quoting: Docker Compose reads `.env.<env>`. Wrap values that contain `$` in **single quotes** (otherwise `$...` is expanded, even inside double quotes), and values that contain ` #` in quotes.
