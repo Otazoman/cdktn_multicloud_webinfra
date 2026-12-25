@@ -2,6 +2,7 @@ import { ApplicationGateway } from "@cdktn/provider-azurerm/lib/application-gate
 import { AzurermProvider } from "@cdktn/provider-azurerm/lib/provider";
 import { PublicIp } from "@cdktn/provider-azurerm/lib/public-ip";
 import { WebApplicationFirewallPolicy } from "@cdktn/provider-azurerm/lib/web-application-firewall-policy";
+import { MonitorDiagnosticSetting } from "@cdktn/provider-azurerm/lib/monitor-diagnostic-setting";
 import { Construct } from "constructs";
 import { resourceName } from "../../utils/naming";
 import * as fs from "fs";
@@ -93,11 +94,27 @@ export interface AzureWafCustomRule {
   ruleType: "MatchRule";
   action: "Allow" | "Block" | "Log";
   matchConditions: {
-    matchVariables: { variableName: string }[];
+    /** selector: the header name for RequestHeaders (other variables: none) */
+    matchVariables: { variableName: string; selector?: string }[];
     operator: string;
     negationCondition?: boolean;
-    matchValues: string[];
+    /** Transforms applied before the match (e.g. Lowercase). Default: none */
+    transforms?: string[];
+    /** Omitted for the operator Any */
+    matchValues?: string[];
   }[];
+}
+
+/**
+ * FEAT-09 §2, §7: header every request must carry (X-Origin-Verify). The
+ * gateway answers 403 itself without it (or with another value), except the
+ * exempt paths (GET answers of the API, src/config/shared/apicontainer.ts).
+ * Needs a WAF_v2 gateway with wafConfig: the rules go into its WAF policy.
+ */
+export interface AzureAppGwRequiredHeader {
+  name: string;
+  value: string;
+  exemptPaths: string[];
 }
 
 /**
@@ -118,6 +135,7 @@ export interface AzureAppGwConfig {
     frontendIpConfiguration?: string;
     /** Frontend port name per port number */
     frontendPorts?: Record<number, string>;
+    wafDiagnosticSetting?: string;
   };
   location: string;
   resourceGroupName: string;
@@ -143,8 +161,25 @@ export interface AzureAppGwConfig {
     firewallMode: "Detection" | "Prevention";
     ruleSetType?: string;
     ruleSetVersion?: string;
+    /** Policy settings (WAF policy policySettings), passed on only when set */
+    requestBodyCheck?: boolean;
+    maxRequestBodySizeInKb?: number;
+    requestBodyInspectLimitInKb?: number;
+    fileUploadLimitInMb?: number;
   };
+  /**
+   * Header every request must carry (FEAT-09 §2). Needs sku WAF_v2 and
+   * wafConfig. Unset: no check. Its two Block rules use the priorities 1 and 2
+   * and the names OriginHeaderMissing and OriginHeaderWrong.
+   */
+  requiredHeader?: AzureAppGwRequiredHeader;
   wafCustomRules?: AzureWafCustomRule[];
+  /**
+   * Log Analytics workspace of the WAF log: creates a diagnostic setting that
+   * sends only the category ApplicationGatewayFirewallLog (table AGWFirewallLogs).
+   * Needs WAF_v2. Unset: no diagnostic setting.
+   */
+  wafLogWorkspaceId?: string;
   sslCertificates?: AzureAppGwSslCertificate[];
   /** User-assigned identities of the gateway (Key Vault certificates) */
   identityIds?: string[];
@@ -178,6 +213,28 @@ export function createAzureAppGwResources(
   // Custom rules must be defined in a WebApplicationFirewallPolicy resource, not inside ApplicationGateway
   let wafPolicyId: string | undefined = undefined;
 
+  if (config.requiredHeader && (config.sku.name !== "WAF_v2" || !config.wafConfig)) {
+    throw new Error(
+      `Application Gateway "${config.name}": requiredHeader needs sku WAF_v2 and wafConfig ` +
+        `(its rules go into the WAF policy; src/config/shared/azure/applicationgateways.ts).`,
+    );
+  }
+  const customRules: AzureWafCustomRule[] = [
+    ...(config.requiredHeader ? originHeaderRules(config.requiredHeader) : []),
+    ...(config.wafCustomRules ?? []),
+  ];
+  if (config.requiredHeader) {
+    const clash = (config.wafCustomRules ?? []).find(
+      (rule) => ORIGIN_HEADER_RULE_NAMES.includes(rule.name) || ORIGIN_HEADER_PRIORITIES.includes(rule.priority),
+    );
+    if (clash) {
+      throw new Error(
+        `Application Gateway "${config.name}": WAF custom rule "${clash.name}" (priority ${clash.priority}) ` +
+          `collides with the requiredHeader rules (${ORIGIN_HEADER_RULE_NAMES.join(", ")}; priorities 1 and 2).`,
+      );
+    }
+  }
+
   if (config.sku.name === "WAF_v2" && config.wafConfig) {
     const wafPolicy = new WebApplicationFirewallPolicy(
       scope,
@@ -190,6 +247,10 @@ export function createAzureAppGwResources(
         policySettings: {
           enabled: config.wafConfig.enabled,
           mode: config.wafConfig.firewallMode,
+          requestBodyCheck: config.wafConfig.requestBodyCheck,
+          maxRequestBodySizeInKb: config.wafConfig.maxRequestBodySizeInKb,
+          requestBodyInspectLimitInKb: config.wafConfig.requestBodyInspectLimitInKb,
+          fileUploadLimitInMb: config.wafConfig.fileUploadLimitInMb,
         },
         managedRules: {
           managedRuleSet: [
@@ -199,7 +260,7 @@ export function createAzureAppGwResources(
             },
           ],
         },
-        customRules: config.wafCustomRules?.map((rule) => ({
+        customRules: customRules.length > 0 ? customRules.map((rule) => ({
           name: rule.name,
           priority: rule.priority,
           ruleType: rule.ruleType,
@@ -208,9 +269,10 @@ export function createAzureAppGwResources(
             matchVariables: mc.matchVariables,
             operator: mc.operator,
             negationCondition: mc.negationCondition ?? false,
+            transforms: mc.transforms,
             matchValues: mc.matchValues,
           })),
-        })),
+        })) : undefined,
         tags: config.tags,
       },
     );
@@ -412,7 +474,68 @@ export function createAzureAppGwResources(
           })),
   });
 
+  // 4. WAF log of the gateway (FEAT-09 §7): one diagnostic setting, WAF log only
+  if (config.wafLogWorkspaceId) {
+    new MonitorDiagnosticSetting(scope, `waf-diagnostic-setting-${config.key ?? config.name}`, {
+      provider,
+      name: names.wafDiagnosticSetting,
+      targetResourceId: appGw.id,
+      logAnalyticsWorkspaceId: config.wafLogWorkspaceId,
+      logAnalyticsDestinationType: "Dedicated",
+      enabledLog: [{ category: "ApplicationGatewayFirewallLog" }],
+    });
+  }
+
   return { appGw, publicIp };
+}
+
+/** Names of the two Block rules that check the header (FEAT-09 §7) */
+const ORIGIN_HEADER_RULE_NAMES = ["OriginHeaderMissing", "OriginHeaderWrong"];
+const ORIGIN_HEADER_PRIORITIES = [1, 2];
+
+/**
+ * The two Block rules that answer 403 without the header (FEAT-09 §2, §7).
+ * Two rules, because Microsoft does not document whether a negated Equal
+ * matches a missing header: the first rule matches a missing header (negated Any), the
+ * second a header with another value (negated Equal). Both need the path not
+ * to be an exempt path (negated Equal on RequestUri). No Allow rule: an Allow
+ * would skip the managed rules.
+ */
+function originHeaderRules(requiredHeader: AzureAppGwRequiredHeader): AzureWafCustomRule[] {
+  const notExemptPath = {
+    matchVariables: [{ variableName: "RequestUri" }],
+    operator: "Equal",
+    negationCondition: true,
+    matchValues: requiredHeader.exemptPaths,
+  };
+  const header = { variableName: "RequestHeaders", selector: requiredHeader.name };
+  return [
+    {
+      name: ORIGIN_HEADER_RULE_NAMES[0],
+      priority: ORIGIN_HEADER_PRIORITIES[0],
+      ruleType: "MatchRule",
+      action: "Block",
+      matchConditions: [
+        { matchVariables: [header], operator: "Any", negationCondition: true },
+        notExemptPath,
+      ],
+    },
+    {
+      name: ORIGIN_HEADER_RULE_NAMES[1],
+      priority: ORIGIN_HEADER_PRIORITIES[1],
+      ruleType: "MatchRule",
+      action: "Block",
+      matchConditions: [
+        {
+          matchVariables: [header],
+          operator: "Equal",
+          negationCondition: true,
+          matchValues: [requiredHeader.value],
+        },
+        notExemptPath,
+      ],
+    },
+  ];
 }
 
 /**
@@ -432,6 +555,7 @@ function appGwNames(config: AzureAppGwConfig) {
   return {
     publicIp: name(config.names?.publicIp, "pip", gw),
     wafPolicy: name(config.names?.wafPolicy, "waf-policy", gw),
+    wafDiagnosticSetting: name(config.names?.wafDiagnosticSetting, "diagnostic-setting", gw),
     gatewayIpConfiguration: name(
       config.names?.gatewayIpConfiguration,
       "gw-ip-config",

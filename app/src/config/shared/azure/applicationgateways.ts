@@ -1,4 +1,5 @@
 import { LOCATION, PUBLIC_DOMAIN, RESOURCE_GROUP } from "./common";
+import { byEnv } from "../../environment";
 
 import type { AzureAppGwConfig } from "../../../constructs/loadbalancer/azureappgw";
 
@@ -37,14 +38,52 @@ export interface AzureAppGwCertificateSettings {
 export interface AzureAppGwSettings
   extends Omit<
     AzureAppGwConfig,
-    "subnetId" | "sslCertificates" | "identityIds"
+    "subnetId" | "sslCertificates" | "identityIds" | "requiredHeader" | "wafLogWorkspaceId"
   > {
   subnetName: string;
   dnsConfig?: { subdomain: string; fqdn?: string };
   sslCertificates?: AzureAppGwCertificateSettings[];
   /** User-assigned identity of the gateway (LETS_ENCRYPT certificates). Default: <PROJECT_NAME>-azure-identity-<name> */
   identityName?: string;
+  /**
+   * FEAT-09 §2: the gateway answers 403 without the X-Origin-Verify header
+   * (ORIGIN_VERIFY_TOKEN, src/config/shared/apicontainer.ts originVerify),
+   * except the exempt paths. Needs the token and sku WAF_v2 (the rules are in
+   * the WAF policy); otherwise nothing is checked here and the API checks alone
+   * (src/stacks/backend/clouds/azure/container.ts warns).
+   */
+  verifyOrigin?: boolean;
+  /**
+   * FEAT-09 §7: send the WAF log to the Log Analytics workspace (table
+   * AGWFirewallLogs). Needs sku WAF_v2 and azureMonitorConfig.isEnabled.
+   */
+  wafLogs?: boolean;
 }
+
+/**
+ * SKU of both API gateways (FEAT-09 §7). WAF_v2 costs about 0.30 USD/h more
+ * than Standard_v2 at capacity 1 in Japan East while the gateway exists. stg
+ * and prod are not decided yet. With Standard_v2 only the API itself checks
+ * the header.
+ */
+const API_GATEWAY_SKU = byEnv<"Standard_v2" | "WAF_v2">({
+  default: "Standard_v2",
+  dev: "WAF_v2",
+});
+
+/**
+ * WAF of both API gateways (used with sku WAF_v2). In Detection mode custom
+ * Block rules only log, so the gateway does not refuse anything. The API
+ * accepts request bodies of 100 KB, hence the limit of 128 KB.
+ */
+const API_GATEWAY_WAF = {
+  enabled: true,
+  firewallMode: "Prevention",
+  ruleSetType: "OWASP",
+  ruleSetVersion: "3.2",
+  requestBodyCheck: true,
+  maxRequestBodySizeInKb: 128,
+} as const;
 
 export const azureAppGwConfigs: AzureAppGwSettings[] = [
   {
@@ -66,13 +105,20 @@ export const azureAppGwConfigs: AzureAppGwSettings[] = [
     // minCapacity (0-100) and maxCapacity (2-125); capacity is then ignored.
     useAutoscale: false,
     sku: {
-      name: "Standard_v2",
-      tier: "Standard_v2",
+      name: API_GATEWAY_SKU,
+      tier: API_GATEWAY_SKU,
       capacity: 1,
       // Used only when useAutoscale is true
       minCapacity: 1,
       maxCapacity: 2,
     },
+    wafConfig: API_GATEWAY_WAF,
+    // FEAT-09 §2: the gateway answers 403 without the X-Origin-Verify header
+    // (ORIGIN_VERIFY_TOKEN, src/config/shared/apicontainer.ts originVerify).
+    // Needs the token and sku WAF_v2; without them the setting does nothing.
+    verifyOrigin: true,
+    // FEAT-09 §7: the WAF log goes to the Log Analytics workspace (WAF_v2 only)
+    wafLogs: true,
     // DNS configuration
     dnsConfig: {
       subdomain: PUBLIC_DOMAIN,
@@ -153,10 +199,17 @@ export const azureAppGwConfigs: AzureAppGwSettings[] = [
     build: false,
     useAutoscale: false,
     sku: {
-      name: "Standard_v2",
-      tier: "Standard_v2",
+      name: API_GATEWAY_SKU,
+      tier: API_GATEWAY_SKU,
       capacity: 1,
     },
+    wafConfig: API_GATEWAY_WAF,
+    // FEAT-09 §2: the gateway answers 403 without the X-Origin-Verify header
+    // (ORIGIN_VERIFY_TOKEN, src/config/shared/apicontainer.ts originVerify).
+    // Needs the token and sku WAF_v2; without them the setting does nothing.
+    verifyOrigin: true,
+    // FEAT-09 §7: the WAF log goes to the Log Analytics workspace (WAF_v2 only)
+    wafLogs: true,
     dnsConfig: {
       subdomain: PUBLIC_DOMAIN,
       fqdn: `api.${PUBLIC_DOMAIN}`,

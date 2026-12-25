@@ -13,6 +13,7 @@ import * as cloudlogging from "../../src/config/backend/google/cloudlogging";
 import { googleLogBucketsConfig } from "../../src/config/backend/google/cloudlogging";
 import { gcpRunConfigs } from "../../src/config/backend/google/cloudrun";
 import { googleVpnParams } from "../../src/config/backend/google/vpn";
+import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateways";
 import {
   FEATURE_SETS,
   buildDependencyGraph,
@@ -47,6 +48,7 @@ const mutable: object[] = [
   ...googleLogBucketsConfig,
   azureVpnparams,
   azureAcaEnvironmentDefaults,
+  ...azureAppGwConfigs,
   azureMonitorConfig,
   azureAlertingConfig,
 ];
@@ -223,6 +225,7 @@ describe("logging: switches", () => {
     gcpRunConfigs.forEach((c) => (c.logs = false));
     azureVpnparams.logs = false;
     azureAcaEnvironmentDefaults.logs = false;
+    azureAppGwConfigs.forEach((c) => (c.wafLogs = false));
 
     const synth = synthAllOn();
     resourcesOf(synth, "aws_vpn_connection").forEach((c) => {

@@ -432,7 +432,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
         );
         const azureAppGws: AzureAppGwResourcesWithDns[] = azureAppGwConfigs
           .filter((config) => config.build)
-          .map((config) => {
+          .map(({ verifyOrigin, wafLogs, ...config }) => {
             const subnet = azureVnetResources.subnets[config.subnetName];
             if (!subnet) {
               throw new Error(
@@ -453,12 +453,48 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
 
             const certificates = resolveAppGwCertificates(ctx, config, envMap);
 
+            // FEAT-09 §2, §7: the header every request must carry (src/config/shared/azure/
+            // applicationgateways.ts verifyOrigin). verifyOrigin and wafLogs are not passed to the construct.
+            const isWaf = config.sku.name === "WAF_v2";
+            const originToken = apiContainerConfig.originVerify.token;
+            const checksOrigin = verifyOrigin === true && originToken !== undefined;
+            if (checksOrigin && !isWaf) {
+              console.warn(
+                `⚠️  Warning: Application Gateway "${config.name}" uses sku ${config.sku.name}, which does not ` +
+                  "check the X-Origin-Verify header: only the API checks it. Use WAF_v2 (src/config/shared/azure/applicationgateways.ts).",
+              );
+            }
+            if (checksOrigin && isWaf && config.wafConfig?.firewallMode === "Detection") {
+              console.warn(
+                `⚠️  Warning: Application Gateway "${config.name}" is in Detection mode: its custom rules only log, ` +
+                  "so the gateway does not refuse requests without the X-Origin-Verify header.",
+              );
+            }
+            const requiredHeader =
+              checksOrigin && isWaf
+                ? {
+                    name: apiContainerConfig.originVerify.header,
+                    value: originToken,
+                    exemptPaths: apiContainerConfig.originVerify.exemptPaths,
+                  }
+                : undefined;
+
+            // FEAT-09 §7: the WAF log (WAF_v2 only) goes to the Log Analytics workspace of azureMonitorConfig
+            const workspaceId = azureMonitor?.logAnalyticsWorkspace?.id;
+            if (wafLogs && isWaf && !workspaceId) {
+              console.warn(
+                `⚠️  Warning: Application Gateway "${config.name}": wafLogs needs the Log Analytics Workspace ` +
+                  "(set azureMonitorConfig.isEnabled to true). The WAF log is not sent.",
+              );
+            }
             const resources = createAzureAppGwResources(scope, azureProvider, {
               ...config,
               backends: backendsWithResolvedFqdns,
               subnetId: subnet.id,
               sslCertificates: certificates.sslCertificates,
               identityIds: certificates.identityIds,
+              requiredHeader,
+              wafLogWorkspaceId: wafLogs && isWaf ? workspaceId : undefined,
             });
             // Let's Encrypt: the certificate is in the Key Vault and the
             // gateway's identity can read it before the gateway is created

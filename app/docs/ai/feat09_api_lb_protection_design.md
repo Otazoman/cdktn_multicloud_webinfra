@@ -145,7 +145,18 @@ provider の型定義（`@cdktn/provider-google` 22.1.0、`compute-region-url-ma
 
 ## 7. Azure（Application Gateway WAF_v2）
 
-現状（確認済み）:
+**実装済み（2026-12-25、構築で未確認）**: 実装したファイル:
+- `src/constructs/loadbalancer/azureappgw.ts`: `requiredHeader`（`name`、`value`、`exemptPaths`）。WAF_v2 と `wafConfig` が要る（なければ例外）。WAF ポリシーに 2 つの Block ルールを作る（`OriginHeaderMissing` 優先度 1、`OriginHeaderWrong` 優先度 2）。どちらも例外のパスの条件（否定の Equal、`RequestUri`）を持つ。`matchVariables` の `selector`、一致の条件の `transforms`（トークンには使わない）、演算子 `Any` のときの `matchValues` の省略（型定義では省略可）を足した。`wafConfig` の `requestBodyCheck`・`maxRequestBodySizeInKb`・`requestBodyInspectLimitInKb`・`fileUploadLimitInMb` を渡す（指定したものだけ）。`wafCustomRules` は残す。名前か優先度 1・2 が衝突すると例外。`wafLogWorkspaceId` があれば、診断設定を 1 つ作る（カテゴリ `ApplicationGatewayFirewallLog` だけ、`Dedicated`、テーブル `AGWFirewallLogs`）。
+- `src/config/shared/azure/applicationgateways.ts`: API の 2 つの Gateway。SKU は `byEnv`（dev は `WAF_v2`、それ以外は `Standard_v2`。共通の定数 `API_GATEWAY_SKU`）。`wafConfig` は Prevention、OWASP 3.2、`requestBodyCheck`、`maxRequestBodySizeInKb: 128`。`verifyOrigin: true`、`wafLogs: true`。フロントエンドのゲートウェイは変えていない。
+- `src/stacks/backend/clouds/azure/container.ts`: トークン、`verifyOrigin`、WAF_v2 がそろうとき `requiredHeader` を渡す（`verifyOrigin` は渡さない）。SKU が WAF_v2 でないときと、WAF_v2 が Detection のときは警告を出す。WAF のログは WAF_v2 で、Log Analytics のワークスペースがあるときだけ作る（ワークスペースは段階 1.5 で作られ、Gateway は 6b で作られるので、順序は合う）。
+- テスト: `__tests__/backend/azureoriginverify.test.ts`。
+- 文書: `docs/configuration/azure.md`（と `.ja.md`）、`docs/operations.md`（と `.ja.md`）のオリジン検証の節と「Azure の API の WAF」の節。
+
+**二つのルールにした理由**: Microsoft の文書では、否定の Equal が「ヘッダーがない」要求に一致するかが書かれていない。そこで、ヘッダーがない場合は演算子 `Any` の否定（ヘッダーが存在しない）で、別の値の場合は否定の Equal で、別々に判定する。Allow のルールは作らない（Allow は後ろの管理ルールを飛ばすため）。
+
+**誤検知の調べ方と例外**: 運用の節（operations.md「Azure の API の WAF」）に書いた。ルールの除外（`exclusion`、`ruleGroupOverride`）は、まだ設定に出していない（コードの変更が要る。承認後）。
+
+現状（確認済み。実装前の記述）:
 - API のゲートウェイ `plain-https-appgw` は `Standard_v2`、WAF なし（`src/config/shared/azure/applicationgateways.ts`）。
 - 構築の部品 `src/constructs/loadbalancer/azureappgw.ts` は `WAF_v2` と `wafConfig`・`wafCustomRules` を扱える（`:202` 付近）。
 - API の Container App は内部環境の外部 ingress（`externalEnabled: true`、`internal: true`）で、IP 制限で `web-appgw-subnet` だけ許可（`src/config/backend/azure/containerapps.ts`、`src/stacks/backend/clouds/azure/container.ts:178`）。
@@ -161,17 +172,26 @@ provider の型定義（`@cdktn/provider-google` 22.1.0、`compute-region-url-ma
 
 | 項目 | 内容 | 状態 |
 |---|---|---|
-| 管理ルールセット | カスタムルールと一緒に使う（OWASP 3.2 か Microsoft DRS）。構築の既定は OWASP 3.2 | 要確認（ポリシーが管理ルールを必須にするかは未確認） |
-| 構築の部品の型 | `matchVariables` は `variableName` だけ（`selector` と `transforms` がない。`azureappgw.ts:96`）。`RequestHeaders` の `selector` が必要 | 不一致。部品を広げる必要あり |
-| 要求の本文 | `policySettings` の `requestBodyCheck`・`maxRequestBodySizeInKb` などは型にあるが、部品は渡していない | 不一致。GraphQL の本文が検査される。既定の上限の値は要確認（PowerShell の既定は 128 KB と読める） |
+| 管理ルールセット | カスタムルールと一緒に使う（OWASP 3.2 か Microsoft DRS）。構築の既定は OWASP 3.2 | 要確認（ポリシーが管理ルールを必須にするかは未確認）。DRS 2.2 が Microsoft の推奨（現行）で、CRS 3.2 は legacy と説明されている（2026-12-25 に公式の文書で確認）。OWASP 3.2 は設計どおり残す。変更は別に決める |
+| 構築の部品の型 | `matchVariables` は `variableName` だけ（`selector` と `transforms` がない。`azureappgw.ts:96`）。`RequestHeaders` の `selector` が必要 | 解決（実装）: `selector` と `transforms` を部品に足した |
+| 要求の本文 | `policySettings` の `requestBodyCheck`・`maxRequestBodySizeInKb` などは型にあるが、部品は渡していない | 解決（実装）: 指定したものだけを渡す。API の Gateway は `requestBodyCheck` と 128 KB（API は 100 KB を受け付ける）。GraphQL の本文の誤検知は構築で確認 |
 | 誤検知 | GraphQL の本文や検索の文字列が SQLi などに当たるおそれ | 対策: 書籍の登録・検索・貸出を一通り行ってログを読む → 必要なら `exclusion`（型にあり）か `ruleGroupOverride` で該当のルールだけ外す。全体は外さない |
-| 健康確認の probe | WAF を通るか未確認 | 要確認。通らないなら `/readyz` の例外は監視だけに効く |
-| `RequestUri` と query | 公式の説明は不明確（コミュニティは「query を含まない」と言う） | 要確認。含むなら `QueryString` の変数を別に使う |
+| 健康確認の probe | WAF を通るか未確認 | 要確認（構築で確かめる）。通らないなら `/readyz` の例外は監視だけに効く |
+| `RequestUri` と query | 公式の説明は不明確（コミュニティは「query を含まない」と言う） | 要確認（構築で確かめる）。含むなら `QueryString` の変数を別に使う |
 | ヘッダーの値のログ | WAF のログにヘッダーの値が出るか | 要確認。`policySettings.logScrubbing`（型にあり）で `X-Origin-Verify` を隠せるか、動作の説明が見つからない（要確認） |
-| ログの送り先 | `ApplicationGatewayFirewallLog` を Log Analytics に送るかは、この repo の診断設定を未調査 | 要確認（Azure の監視の設定を見る） |
+| ログの送り先 | `ApplicationGatewayFirewallLog` を Log Analytics に送るかは、この repo の診断設定を未調査 | 解決（実装）: 診断設定 1 つ（`Dedicated`、テーブル `AGWFirewallLogs`。メトリクスとアクセスログは送らない） |
 | 値の置き場所 | ポリシーの `matchValues` と Terraform state | 承知（D4）。Log Analytics には出さない前提で確認 |
-| 費用 | WAF_v2 は Standard_v2 より約 0.26 ドル/時（約 190 ドル/月、前の見積もり）。環境がある間だけ | 要確認（再計算。価格ページ） |
+| 費用 | WAF_v2 は Standard_v2 より、東日本で容量 1 のとき約 0.30 ドル/時高い（価格 API で確認）。環境がある間だけ。dev だけ WAF_v2、stg・prod は未決定 | 解決（dev の設定）。stg・prod の SKU は環境を作るときに決める |
 | Basic の書き換え | 公式の SKU の比較表では、ヘッダーの書き換えは Basic でも使える（URL の書き換えは不可）。書き換えの手順の文書は Standard_v2 と WAF_v2 だけを挙げる | 公式の文書どうしが食い違う。dev の構築で確認（`/api/*` の要求ヘッダーと §10 の応答ヘッダーの両方に関わる） |
+
+**実構築でだけ確かめられること**（コードと型定義からは分からない。dev の構築の後に確認する）:
+- ヘッダーのない要求が、Prevention で本当に 403 になること（2 つのルールが一致すること）。
+- `RequestUri` の Equal が、query 文字列の付いた `/readyz?x=1` などで一致するか。
+- 健康確認の probe（`/readyz` 以外も含む）が WAF で止められていないこと。
+- GraphQL の本文が、管理ルールの誤検知に当たらないこと（運用の節の手順で調べる）。
+- WAF のログ（`AGWFirewallLogs`）に、ヘッダーの値が出ているか（出ていれば、ログの扱いを決める）。
+- 演算子 `Any` で `matchValues` を省いた規則を、Azure が受け付けること（型定義では省略できる。実際の受け付けは未確認）。
+- HTTP の 80 番のリスナーでも、ヘッダーのない要求が 403 になること（リダイレクトより前に判定されるか）。
 
 ## 8. ORIGIN_VERIFY_TOKEN が未設定のとき
 
