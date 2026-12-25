@@ -2,7 +2,7 @@
 
 - 最終更新: 2026-12-25。**再開時は §2「次にやる順番」から。**
 - このファイルには、今の状態・次にやること・残課題・今も有効な決定・注意点だけを書く。終わった課題の経緯は Git の履歴と各設計書にある（この書き換えの前の版: アプリの repo で `git show a4cdb1d:docs/ai/FEATURE-PLAN.md`）。2026-12-12 にアプリの repo から cdktn に移した。それまでの履歴はアプリの repo（`docs/ai/FEATURE-PLAN.md`）。
-- 設計書（このフォルダ）: `feat05_frontend_design.md`（FE-01。配信と API-23 は §16）、`feat06_replication_monitoring_design.md`（API-20a）、`feat07_layout_cleanup_design.md`（ディレクトリとファイル名の整理）。削除済みの FEAT-01・03・04 の設計書は cdktn で `git show c423582^:app/docs/ai/<file>`。
+- 設計書（このフォルダ）: `feat05_frontend_design.md`（FE-01。配信と API-23 は §16）、`feat06_replication_monitoring_design.md`（API-20a）、`feat07_layout_cleanup_design.md`（ディレクトリとファイル名の整理）、`feat08_book_app_design.md`（書籍管理アプリ）、`feat09_api_lb_protection_design.md`（API の LB での保護とフロントエンドのヘッダー）、`feat10_three_stack_test.md`（④ の手順）。削除済みの FEAT-01・03・04 の設計書は cdktn で `git show c423582^:app/docs/ai/<file>`。
 - 手順: 構築・destroy・既知の問題は `../operations.ja.md`（英・日）。アプリ側はアプリの `docs/getting-started.md`・`docs/operations.md`。
 
 ## 1. 今の状態
@@ -11,9 +11,9 @@
 
 | 対象 | 状態 |
 |---|---|
-| アプリ（`multicloud_api_apps`） | `dev` は `4a9ce68`（PR #14 まで。#14 は API-23a: ヘッダー `X-Origin-Verify` の確認と `/api` 付きのパス）。`staging`・`prod`・`main` は `cfe7426`（2026-10-12）のまま |
-| フロントエンドのリポジトリ（`Otazoman/multipleclouds-frontend-app`） | `dev` は `f0ac4e0`。サンプルのサイトと `buildspec.yml`・`cloudbuild.yaml`・`azure-pipelines.yml`。`staging`・`prod` ブランチはまだ無い |
-| cdktn（`cdktn_multicloud_webinfra`） | `main` は `e73f9e0`（PR #23 まで）。PR #23 は Google の配信に `roles/storage.legacyBucketReader` を足した（サイトのバケットだけ）。PR #22 はフロントエンドの CI/CD を各クラウドのサービスにし、GitHub Actions の配信を削除した（`clouds.<cloud>.features.frontendCicd`、既定は無効）。PR #21 は計画の更新。PR #20 は初めての Azure の構築で見つかった 2 つの不具合の修正（証明書ジョブの Container Apps 環境に `logs_destination = "log-analytics"` がなかった。更新の 2 つのアラートは `skipQueryValidation` で作る。`_CL` のテーブルは最初のログが届くまで無いため）。#19 は前回の計画の更新。PR #18 は `CDKTN_STACKS`（synth するスタックを選び、frontend だけの deploy・destroy を backend の設定から切り離す）と frontend の Log Analytics の判定の修正、#17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効。#22 で置き換えた）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
+| アプリ（`multicloud_api_apps`） | `dev` は `a47bc23`（PR #19 まで。#16〜#19 は書籍管理アプリの API: 本、利用者とログイン、`ALLOWED_ORIGIN`、脆弱性の検査。仕様はアプリの `docs/books-app.md`。#14 は API-23a: ヘッダー `X-Origin-Verify` の確認と `/api` 付きのパス）。`staging`・`prod`・`main` は `cfe7426`（2026-10-12）のまま |
+| フロントエンドのリポジトリ（`Otazoman/multipleclouds-frontend-app`） | `dev` は `a5ca8e9`（PR #2 まで）。#1 は React・Vite・TypeScript の土台と脆弱性の検査、#2 は書籍管理の画面（ログイン、一覧、作成と編集、貸し出し）。画面の説明は `docs/screens.md`。手元の 3 ノードのバックエンドと Chromium で確認済み、クラウドでは未確認。`staging`・`prod` ブランチはまだ無い |
+| cdktn（`cdktn_multicloud_webinfra`） | `main` は `cf51262`（PR #31 まで）。#24・#25 は計画と設計（feat08・feat09）、#26 は `SESSION_SECRET`・`ALLOWED_ORIGIN`、#27〜#29 は API の LB でのヘッダーの確認（AWS の ALB、Google の URL マップ、Azure の WAF_v2。SKU は設定で切り替えられる）、#30 は WAF のルールを個別に無効にする設定、#31 はフロントエンドのセキュリティヘッダー。どれも構築では未確認。PR #23 は Google の配信に `roles/storage.legacyBucketReader` を足した（サイトのバケットだけ）。PR #22 はフロントエンドの CI/CD を各クラウドのサービスにし、GitHub Actions の配信を削除した（`clouds.<cloud>.features.frontendCicd`、既定は無効）。PR #21 は計画の更新。PR #20 は初めての Azure の構築で見つかった 2 つの不具合の修正（証明書ジョブの Container Apps 環境に `logs_destination = "log-analytics"` がなかった。更新の 2 つのアラートは `skipQueryValidation` で作る。`_CL` のテーブルは最初のログが届くまで無いため）。#19 は前回の計画の更新。PR #18 は `CDKTN_STACKS`（synth するスタックを選び、frontend だけの deploy・destroy を backend の設定から切り離す）と frontend の Log Analytics の判定の修正、#17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効。#22 で置き換えた）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
 | dev の環境 | destroy 済み。`state/dev/` の `base`・`backend`・`frontend` の state は空。backend は分割後の構成でまだ一度も構築していない。frontend は 3 クラウドを一緒に（DNS と証明書付きで）構築して destroy した（2026-12-20）。frontend の CI/CD は 1 クラウドずつ単体テストし、そのたびに destroy した（AWS・Google は 2026-12-24、Azure は 2026-12-25） |
 | バージョン | cdktn 0.25.1、プロバイダー aws 26.0.1・azurerm 19.1.0・google 22.1.0。構成は cdktn の `app/src/config/commonsettings.ts` |
 
@@ -32,13 +32,12 @@
 
 ## 2. 次にやる順番
 
-上から順に進める。① は 2026-12-20、② は 2026-12-25 に終わったので消した。次は ③。番号は他の場所から参照しているので詰めていない。コードを直したら、ブランチで作業し、`main` への PR にする（マージは利用者）。終わった行は消す。
+上から順に進める。① は 2026-12-20、②・③ は 2026-12-25 に終わったので消した。次は ④。番号は他の場所から参照しているので詰めていない。コードを直したら、ブランチで作業し、`main` への PR にする（マージは利用者）。終わった行は消す。
 
 | 順 | やること | 内容・前提 | 課金 |
 |---|---|---|---|
-| ③ | フロントエンドとバックエンドのアプリ | 書籍管理のサンプルアプリにする（フロントエンドは `multipleclouds-frontend-app`。サンプルのサイトとパイプラインが動いている。実際のアプリに置き換える。バックエンドは `multicloud_api_apps`）。画面・API・DB のスキーマを設計してから作る。【2026-12-25】バックエンドの部分は完了（backend リポジトリの PR #16〜#19 マージ済み）。cdktn 側の `SESSION_SECRET`・`ALLOWED_ORIGIN` の渡し方は実装済み（feat09 §11。フロントエンドのアプリは未了） | なし |
-| ④ | フロントエンドとバックエンドを組み合わせたテスト | backend を含めて 3 スタックを構築し（`cdktn deploy base backend frontend`）、`/api/*` の経路（`X-Origin-Verify`、API-23）を通しで確かめる。ヘルスチェックは `/api/readyz`。構築の前に Cloud SQL の名前を新しい日時に変える（§6）。構築の段階は 1 にしてから始める（`npm run build-stage` で確認）。dev の段階のファイルは今 3 になっている。フロントエンドを CI/CD で配るなら `clouds.<cloud>.features.frontendCicd` を true にする（既定は false）。3 クラウドの CI/CD を一緒に、証明書と公開の名前も確かめる。`app/src/config/frontend/sites.ts` の `api.enabled` は true（コミットの値）。確認の項目は §4 | あり |
-| ⑤ | フロントエンドのセキュリティの検討 | WAF・レート制限（API-25、費用のため保留中）、Blob の匿名読み取りを閉じる（FE-01 残り）、セキュリティヘッダー（CSP など）、CloudFront・LB・App Gateway の TLS の設定などを洗い出し、方針を決める | 方針しだい |
+| ④ | フロントエンドとバックエンドを組み合わせたテスト | 3 スタックを 3 クラウドで構築し、書籍管理アプリを画面から DB まで通して確かめる。**手順は `feat10_three_stack_test.md`**（設定の変更、シークレット、構築、最初の利用者、確認の一覧、片付け）。§4 の項目も一緒に確かめる | あり |
+| ⑤ | フロントエンドのセキュリティの検討 | セキュリティヘッダー（CSP など）は PR #31 で実装済み（④ で確認）。残りは WAF・レート制限（API-25、費用のため保留中）、Blob の匿名読み取りを閉じる（FE-01 残り）、CloudFront・LB・App Gateway の TLS の設定、API の WAF のルールセット（OWASP 3.2 か DRS 2.2）、`index.html` の `Cache-Control` | 方針しだい |
 
 ## 3. 残課題（テーマ別）
 
