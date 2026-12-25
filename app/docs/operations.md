@@ -377,9 +377,20 @@ mode the WAF only logs. Then set `firewallMode` back to `"Prevention"` and deplo
 backend stack again. During Detection the gateway does not refuse requests without the
 `X-Origin-Verify` header: only the API does.
 
-When a rule refuses a request of the app, exclude that rule instead of turning the WAF
-off. The configuration has no setting for an exclusion yet; adding one is a code change
-that needs approval (feat09 §7).
+When a managed rule refuses a correct request of the app, turn off that rule instead
+of the WAF: write its rule group and rule ID from the log into `disabledRules`
+(`API_GATEWAY_WAF` in `src/config/shared/azure/applicationgateways.ts`) and deploy the
+backend stack:
+
+```ts
+disabledRules: { "REQUEST-942-APPLICATION-ATTACK-SQLI": ["942430"] },
+```
+
+Removing the entry and deploying again turns the rule back on. The OWASP rules add up
+a score, and rule `949110` refuses the request when the score is too high. That rule
+cannot be turned off: look for the other rules that matched the same request. Rule
+groups and IDs belong to one rule set, so check `disabledRules` when you change
+`ruleSetType` or `ruleSetVersion`.
 
 ## Alerting
 
