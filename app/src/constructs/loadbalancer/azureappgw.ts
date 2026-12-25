@@ -161,6 +161,11 @@ export interface AzureAppGwConfig {
     firewallMode: "Detection" | "Prevention";
     ruleSetType?: string;
     ruleSetVersion?: string;
+    /**
+     * Managed rules to turn off (false positives): rule IDs per rule group,
+     * with the names of the rule set above. Default: none
+     */
+    disabledRules?: Record<string, string[]>;
     /** Policy settings (WAF policy policySettings), passed on only when set */
     requestBodyCheck?: boolean;
     maxRequestBodySizeInKb?: number;
@@ -257,6 +262,7 @@ export function createAzureAppGwResources(
             {
               type: config.wafConfig.ruleSetType ?? "OWASP",
               version: config.wafConfig.ruleSetVersion ?? "3.2",
+              ruleGroupOverride: disabledRuleOverrides(config),
             },
           ],
         },
@@ -487,6 +493,26 @@ export function createAzureAppGwResources(
   }
 
   return { appGw, publicIp };
+}
+
+/** Overrides that turn off wafConfig.disabledRules (undefined: none) */
+function disabledRuleOverrides(config: AzureAppGwConfig) {
+  const groups = Object.entries(config.wafConfig?.disabledRules ?? {}).filter(([, ids]) => ids.length > 0);
+  for (const [group, ids] of groups) {
+    const bad = ids.find((id, i) => !/^\d+$/.test(id) || ids.indexOf(id) !== i);
+    if (bad !== undefined) {
+      throw new Error(
+        `Application Gateway "${config.name}": wafConfig.disabledRules["${group}"] has "${bad}"; ` +
+          "write each rule ID once, digits only (src/config/shared/azure/applicationgateways.ts).",
+      );
+    }
+  }
+  return groups.length > 0
+    ? groups.map(([ruleGroupName, ids]) => ({
+        ruleGroupName,
+        rule: ids.map((id) => ({ id, enabled: false })),
+      }))
+    : undefined;
 }
 
 /** Names of the two Block rules that check the header (FEAT-09 §7) */

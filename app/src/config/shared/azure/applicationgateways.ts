@@ -76,14 +76,18 @@ const API_GATEWAY_SKU = byEnv<"Standard_v2" | "WAF_v2">({
  * Block rules only log, so the gateway does not refuse anything. The API
  * accepts request bodies of 100 KB, hence the limit of 128 KB.
  */
-const API_GATEWAY_WAF = {
+const API_GATEWAY_WAF: AzureAppGwConfig["wafConfig"] = {
   enabled: true,
   firewallMode: "Prevention",
   ruleSetType: "OWASP",
   ruleSetVersion: "3.2",
+  // Managed rules that refuse correct requests of the app, turned off one by
+  // one (docs/operations.md "WAF of the Azure API"). Rule group and IDs as in
+  // the WAF log, e.g. { "REQUEST-942-APPLICATION-ATTACK-SQLI": ["942430"] }
+  disabledRules: {},
   requestBodyCheck: true,
   maxRequestBodySizeInKb: 128,
-} as const;
+};
 
 export const azureAppGwConfigs: AzureAppGwSettings[] = [
   {

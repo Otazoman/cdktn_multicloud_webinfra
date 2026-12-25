@@ -195,6 +195,38 @@ describe("WAF policy without requiredHeader: as before", () => {
   });
 });
 
+describe("WAF policy: disabledRules (managed rules turned off)", () => {
+  const GROUP = "REQUEST-942-APPLICATION-ATTACK-SQLI";
+  const synthWith = (disabledRules?: Record<string, string[]>) =>
+    policyOf(synthGateway({ wafConfig: { enabled: true, firewallMode: "Prevention", disabledRules } }));
+
+  test("only the listed rules are turned off; the rule set stays", () => {
+    const policy = synthWith({ [GROUP]: ["942100", "942430"], "REQUEST-920-PROTOCOL-ENFORCEMENT": ["920300"] });
+    expect(policy.managed_rules.managed_rule_set).toEqual([
+      {
+        type: "OWASP",
+        version: "3.2",
+        rule_group_override: [
+          { rule_group_name: GROUP, rule: [{ id: "942100", enabled: false }, { id: "942430", enabled: false }] },
+          { rule_group_name: "REQUEST-920-PROTOCOL-ENFORCEMENT", rule: [{ id: "920300", enabled: false }] },
+        ],
+      },
+    ]);
+  });
+
+  test("unset, empty or an empty group: no override, as before", () => {
+    const nothing: (Record<string, string[]> | undefined)[] = [undefined, {}, { [GROUP]: [] }];
+    for (const none of nothing) {
+      expect(synthWith(none).managed_rules.managed_rule_set).toEqual([{ type: "OWASP", version: "3.2" }]);
+    }
+  });
+
+  test("a rule ID that is not a number or is written twice stops the synthesis", () => {
+    expect(() => synthWith({ [GROUP]: ["SQLI"] })).toThrow(/disabledRules.*"SQLI"/);
+    expect(() => synthWith({ [GROUP]: ["942100", "942100"] })).toThrow(/disabledRules.*"942100"/);
+  });
+});
+
 describe("WAF log: diagnostic setting (FEAT-09 §7)", () => {
   test("with a workspace: one setting that sends only the firewall log, to the dedicated table", () => {
     const synth = synthGateway({

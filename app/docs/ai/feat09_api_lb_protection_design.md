@@ -154,7 +154,7 @@ provider の型定義（`@cdktn/provider-google` 22.1.0、`compute-region-url-ma
 
 **二つのルールにした理由**: Microsoft の文書では、否定の Equal が「ヘッダーがない」要求に一致するかが書かれていない。そこで、ヘッダーがない場合は演算子 `Any` の否定（ヘッダーが存在しない）で、別の値の場合は否定の Equal で、別々に判定する。Allow のルールは作らない（Allow は後ろの管理ルールを飛ばすため）。
 
-**誤検知の調べ方と例外**: 運用の節（operations.md「Azure の API の WAF」）に書いた。ルールの除外（`exclusion`、`ruleGroupOverride`）は、まだ設定に出していない（コードの変更が要る。承認後）。
+**誤検知の調べ方と例外**: 運用の節（operations.md「Azure の API の WAF」）に書いた。特定の標準ルールだけを無効にするのは、設定の `wafConfig.disabledRules`（`ruleGroupOverride` で `enabled: false`。既定は空）。項目単位の除外（`exclusion`）は設定に出していない。
 
 現状（確認済み。実装前の記述）:
 - API のゲートウェイ `plain-https-appgw` は `Standard_v2`、WAF なし（`src/config/shared/azure/applicationgateways.ts`）。

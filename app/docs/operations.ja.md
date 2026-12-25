@@ -257,7 +257,13 @@ AGWFirewallLogs | where TimeGenerated > ago(1h) | take 50
 
 アプリの変更を Detection モードで確かめるときは、Gateway の `wafConfig` の `firewallMode` を `"Detection"` にし、backend スタックを deploy して、アプリを使います。Detection モードの WAF は、ログに記録するだけで拒否しません。確かめたら `firewallMode` を `"Prevention"` に戻し、backend スタックをもう一度 deploy します。Detection の間、Gateway は `X-Origin-Verify` ヘッダーのないリクエストを拒否しません。確認するのは API だけです。
 
-アプリのリクエストを、あるルールが拒否するときは、WAF を止めるのではなく、そのルールだけを除外します。設定にはまだ除外の項目がありません。除外を足すのはコードの変更で、承認が必要です（feat09 §7）。
+アプリの正しいリクエストを標準ルールが拒否するときは、WAF を止めるのではなく、そのルールだけを無効にします。ログにあるルールグループとルールの番号を `disabledRules`（`src/config/shared/azure/applicationgateways.ts` の `API_GATEWAY_WAF`）に書き、backend スタックを deploy します:
+
+```ts
+disabledRules: { "REQUEST-942-APPLICATION-ATTACK-SQLI": ["942430"] },
+```
+
+書いた行を消してもう一度 deploy すると、ルールは有効に戻ります。OWASP のルールは点数を足していき、点数が高くなりすぎると、ルール `949110` がリクエストを拒否します。このルールは無効にできないので、同じリクエストに一致したほかのルールを探します。ルールグループと番号はルールセットごとに違うため、`ruleSetType` や `ruleSetVersion` を変えるときは `disabledRules` も見直します。
 
 ## アラート
 
