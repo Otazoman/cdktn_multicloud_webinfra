@@ -456,6 +456,29 @@ API を直接呼ぶ運用担当者は、`.env.<環境名>` の値を使ってヘ
 curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<クラウドのドメイン>/graphql ...
 ```
 
+### セッションの秘密鍵と許可するオリジン（`SESSION_SECRET`・`ALLOWED_ORIGIN`）
+
+`SESSION_SECRET`（`.env.<環境名>` に書く）は、書籍管理アプリのログインのセッションに署名する鍵です。`features.dbs` が有効なクラウドでは、これがないと API は起動しません。32 バイト以上で、すべてのクラウドで同じ値にします。最初に一度だけ作ります:
+
+```bash
+openssl rand -hex 32
+```
+
+`ALLOWED_ORIGIN`（`.env.<環境名>` に書く）は、フロントエンドのサイトのオリジンです。スキームとホストだけを書きます（例: `https://feweb.example.com`。パスと末尾のスラッシュは付けません）。API は、POST リクエストの `Origin` ヘッダーがこのオリジンのものだけを受け付けます。未設定のときは、既定値の `https://<サイトの公開名>` を使います。公開名もないときは、API はオリジンを確認せず、警告をログに出します。公開名は一か所で定義しています: `src/config/shared/frontendname.ts`。名前を変えるときは、このファイルだけを変えます。サイトの公開名と許可するオリジンは、そのあとに従います。`.env.<環境名>` の `ALLOWED_ORIGIN` は、このオリジンを上書きします。
+
+synth は値を確認します。`SESSION_SECRET` が 32 バイト未満の場合は、どの環境でもエラーです。値がないときは、dev では警告、stg と prod ではエラーです。公開名が `ALLOWED_ORIGIN` と一致しない構築済みのサイトがあると、フロントエンドの synth は止まります。
+
+| 変数 | API への渡し方 | クラウド |
+|---|---|---|
+| `SESSION_SECRET` | クラウドのシークレット（AWS Secrets Manager `<PROJECT_NAME>-aws-secret-session-secret`、Google Secret Manager `<PROJECT_NAME>-google-secret-session-secret`、Azure の Container App のシークレット `session-secret`） | API のサービス。定期実行のジョブは受け取りません（AWS のジョブは API のタスク定義で動くので、値を持ちます） |
+| `ALLOWED_ORIGIN` | 環境変数（平文） | API のサービス（ジョブは受け取りません。ただし AWS は除く） |
+
+`ORIGIN_VERIFY_TOKEN` と同じく、値は Terraform の state に残ります。
+
+`SESSION_SECRET` を変えると、全員がサインアウトされます。古い値で作られたセッションは使えなくなります。ログインがすべて 403 になるときは、`ALLOWED_ORIGIN` を、ブラウザに表示されるフロントエンドのサイトのアドレスと照らし合わせてください。
+
+順序: `.env.<環境名>` に `SESSION_SECRET`（と `ALLOWED_ORIGIN`）を設定し、それを使う書籍管理アプリの API イメージを deploy する前に、backend スタックを deploy します。
+
 ## 既知の問題
 
 ### Google Cloud — Cloud Run: サブネットを削除できない（1〜2 時間待ってから、もう一度 destroy）

@@ -36,7 +36,7 @@
 
 | 順 | やること | 内容・前提 | 課金 |
 |---|---|---|---|
-| ③ | フロントエンドとバックエンドのアプリ | 書籍管理のサンプルアプリにする（フロントエンドは `multipleclouds-frontend-app`。サンプルのサイトとパイプラインが動いている。実際のアプリに置き換える。バックエンドは `multicloud_api_apps`）。画面・API・DB のスキーマを設計してから作る | なし |
+| ③ | フロントエンドとバックエンドのアプリ | 書籍管理のサンプルアプリにする（フロントエンドは `multipleclouds-frontend-app`。サンプルのサイトとパイプラインが動いている。実際のアプリに置き換える。バックエンドは `multicloud_api_apps`）。画面・API・DB のスキーマを設計してから作る。【2026-12-25】バックエンドの部分は完了（backend リポジトリの PR #16〜#19 マージ済み）。cdktn 側の `SESSION_SECRET`・`ALLOWED_ORIGIN` の渡し方は実装済み（feat09 §11。フロントエンドのアプリは未了） | なし |
 | ④ | フロントエンドとバックエンドを組み合わせたテスト | backend を含めて 3 スタックを構築し（`cdktn deploy base backend frontend`）、`/api/*` の経路（`X-Origin-Verify`、API-23）を通しで確かめる。ヘルスチェックは `/api/readyz`。構築の前に Cloud SQL の名前を新しい日時に変える（§6）。構築の段階は 1 にしてから始める（`npm run build-stage` で確認）。dev の段階のファイルは今 3 になっている。フロントエンドを CI/CD で配るなら `clouds.<cloud>.features.frontendCicd` を true にする（既定は false）。3 クラウドの CI/CD を一緒に、証明書と公開の名前も確かめる。`app/src/config/frontend/sites.ts` の `api.enabled` は true（コミットの値）。確認の項目は §4 | あり |
 | ⑤ | フロントエンドのセキュリティの検討 | WAF・レート制限（API-25、費用のため保留中）、Blob の匿名読み取りを閉じる（FE-01 残り）、セキュリティヘッダー（CSP など）、CloudFront・LB・App Gateway の TLS の設定などを洗い出し、方針を決める | 方針しだい |
 

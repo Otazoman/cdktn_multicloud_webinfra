@@ -7,6 +7,7 @@ import * as settings from "../../../config/commonsettings";
 import { CloudId } from "../../../config/commonsettings";
 import { isCloudConnected } from "../../../config/connections";
 import { isFeatureEnabled } from "../../../config/features";
+import { currentEnv, EnvName } from "../../../config/environment";
 
 const CLOUDS: CloudId[] = ["aws", "google", "azure"];
 
@@ -177,6 +178,150 @@ export function apiLocalDbHost(
     );
   }
   return databases[0].host;
+}
+
+/** SESSION_SECRET must be at least this many bytes */
+const SESSION_SECRET_MIN_BYTES = 32;
+
+/** The settings the API container checks at synthesis (values only; no secret is printed) */
+export interface ApiContainerSettingValues {
+  originVerifyToken?: string;
+  sessionSecret?: string;
+  allowedOrigin?: string;
+}
+
+/**
+ * Problems with the API container settings (src/config/shared/apicontainer.ts),
+ * split into errors (synthesis stops) and warnings. A missing value is a
+ * warning in dev and an error in stg and prod; a value that is set must be valid.
+ */
+export function apiContainerSettingProblems(
+  env: EnvName,
+  values: ApiContainerSettingValues,
+): { errors: string[]; warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const missing = env === "dev" ? warnings : errors;
+
+  if (values.sessionSecret === undefined) {
+    missing.push(
+      "SESSION_SECRET is not set: the API does not start without it on a cloud with a database " +
+        "(.env.<env>; create it with: openssl rand -hex 32)",
+    );
+  } else if (Buffer.byteLength(values.sessionSecret, "utf8") < SESSION_SECRET_MIN_BYTES) {
+    errors.push(
+      `SESSION_SECRET is shorter than ${SESSION_SECRET_MIN_BYTES} bytes (.env.<env>; ` +
+        "create it with: openssl rand -hex 32). The value is not shown.",
+    );
+  }
+
+  if (values.originVerifyToken === undefined) {
+    missing.push(
+      "ORIGIN_VERIFY_TOKEN is not set: the frontend sends no X-Origin-Verify header and the API " +
+        "does not check it (.env.<env>)",
+    );
+  }
+
+  if (values.allowedOrigin === undefined) {
+    missing.push(
+      "ALLOWED_ORIGIN is not set: the API does not check the Origin header of POST requests " +
+        "(.env.<env>; the frontend origin, e.g. https://feweb.example.com)",
+    );
+  } else if (!isExactHttpOrigin(values.allowedOrigin)) {
+    errors.push(
+      `ALLOWED_ORIGIN "${values.allowedOrigin}" is not an exact http(s) origin: scheme and host ` +
+        "only, no path and no trailing slash (e.g. https://feweb.example.com)",
+    );
+  }
+  return { errors, warnings };
+}
+
+/** True when the value is exactly an http(s) origin (new URL(v).origin === v) */
+export function isExactHttpOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.origin === value;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validates the API container settings at synthesis, when some cloud builds
+ * the API with a database (an API without one is a placeholder). Warnings go
+ * to the console; errors stop the synthesis.
+ */
+export function validateApiContainerSettings(): void {
+  if (!CLOUDS.some((cloud) => isFeatureEnabled(cloud, "dbs"))) {
+    return;
+  }
+  const { originVerify, session } = apiContainerConfig;
+  const { errors, warnings } = apiContainerSettingProblems(currentEnv(), {
+    originVerifyToken: originVerify.token,
+    sessionSecret: session.secret,
+    allowedOrigin: session.allowedOrigin,
+  });
+  for (const warning of warnings) {
+    console.warn(`⚠️  Warning: ${warning}`);
+  }
+  if (errors.length > 0) {
+    throw new Error(`API container settings:\n- ${errors.join("\n- ")}`);
+  }
+}
+
+/**
+ * A secret of the API container whose value cdktn sets (AWS Secrets Manager,
+ * Google Secret Manager, or an Azure Container App secret).
+ */
+export interface ApiSecretValue {
+  /** Secret key (secrets config key, Container App secret name) */
+  key: string;
+  /** Environment variable of the API container */
+  variable: string;
+  description: string;
+  value: string;
+  /** Short name of the Google IAM binding id (keeps the existing addresses) */
+  accessId: string;
+}
+
+/**
+ * The API secrets that have a value (src/config/shared/apicontainer.ts): the
+ * X-Origin-Verify token and SESSION_SECRET. Unset values are left out, so
+ * nothing is created for them. Only the service gets them, not the jobs
+ * (AWS jobs run on the API task definition and do get them).
+ */
+export function apiSecretValues(): ApiSecretValue[] {
+  const { originVerify, session } = apiContainerConfig;
+  return [
+    ...(originVerify.token
+      ? [
+          {
+            key: originVerify.secretKey,
+            variable: originVerify.variable,
+            description: "Value of the X-Origin-Verify header (ORIGIN_VERIFY_TOKEN)",
+            value: originVerify.token,
+            accessId: "token",
+          },
+        ]
+      : []),
+    ...(session.secret
+      ? [
+          {
+            key: session.secretKey,
+            variable: session.variable,
+            description: "Signing key of the sessions (SESSION_SECRET)",
+            value: session.secret,
+            accessId: "session",
+          },
+        ]
+      : []),
+  ];
+}
+
+/** ALLOWED_ORIGIN as a plain environment variable of the API service (none when unset). */
+export function allowedOriginEnvironment(): { name: string; value: string }[] {
+  const { allowedOrigin, allowedOriginVariable } = apiContainerConfig.session;
+  return allowedOrigin ? [{ name: allowedOriginVariable, value: allowedOrigin }] : [];
 }
 
 /** Command of the journal pruning job (apiContainerConfig.journalPrune). */

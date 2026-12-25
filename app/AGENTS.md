@@ -242,7 +242,8 @@ Configuration is split by stack:
 - `src/config/base/`: the parent zone delegation (`parentdns.ts`)
 - `src/config/shared/`: settings that more than one stack reads: `<cloud>/` (`common.ts`
   with regions and names; load balancer, CI/CD and certificate renewal settings),
-  `apicontainer.ts` and `notifications.ts` (used by the backend and frontend stacks)
+  `apicontainer.ts`, `frontendname.ts` (the frontend's public name) and `notifications.ts`
+  (used by the backend and frontend stacks)
 - `src/config/backend/`: the backend stack (`<cloud>/`, `vpn/addressplan.ts`, `cicd.ts`,
   `replicationmonitoring.ts`). The index of the backend's cross-cloud settings is
   `docs/configuration/README.md`.

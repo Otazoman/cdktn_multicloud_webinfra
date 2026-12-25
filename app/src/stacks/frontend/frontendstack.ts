@@ -7,6 +7,7 @@ import { createAzureStaticSites } from "./azure/staticsites";
 import { createGoogleStaticSites } from "./google/staticsites";
 import { createFrontendCicd, emptyDeliveryTargets } from "./cicd";
 import { createProviders } from "../../providers/providers";
+import { validateApiAllowedOrigin } from "./apiroute";
 import {
   createFrontendAwsCertAlarms,
   createFrontendCertJobAlert,
@@ -37,6 +38,9 @@ export class FrontendStack extends TerraformStack {
     new LocalBackend(this, {
       path: path.join(process.cwd(), "state", currentEnv(), "frontend.tfstate"),
     });
+
+    // ── API origin (ALLOWED_ORIGIN) against the built sites' public names, before any resource
+    validateApiAllowedOrigin();
 
     // ── Providers (declared only in src/providers/providers.ts) ────────────────
     const providers = createProviders(this);

@@ -4,6 +4,12 @@ import { gcpRunConfigs } from "../../src/config/backend/google/cloudrun";
 import { FEATURE_SETS, synthCase } from "../../scripts/dev/synthmatrix";
 import { azureAppGwConfigs } from "../../src/config/shared/azure/applicationgateways";
 import { replicationMonitoringConfig } from "../../src/config/backend/replicationmonitoring";
+import * as commonSettings from "../../src/config/commonsettings";
+import {
+  apiContainerSettingProblems,
+  isExactHttpOrigin,
+  validateApiContainerSettings,
+} from "../../src/stacks/backend/clouds/apicontainer";
 
 const resourcesOf = (synth: any, type: string): Record<string, any> =>
   synth.resource?.[type] ?? {};
@@ -21,6 +27,10 @@ interface ApiFlags {
   journalPrune?: { enabled?: boolean };
   /** originVerify.token (ORIGIN_VERIFY_TOKEN); unset whatever the environment has */
   originVerifyToken?: string;
+  /** session.secret (SESSION_SECRET); unset whatever the environment has */
+  sessionSecret?: string;
+  /** session.allowedOrigin (ALLOWED_ORIGIN); unset whatever the environment has */
+  allowedOrigin?: string;
 }
 
 const stageFlag = (on: boolean) => (): boolean => on;
@@ -31,7 +41,15 @@ const synthWith = (
   overrides: Record<string, unknown> = FEATURE_SETS.allOn,
 ) => {
   const original = { ...apiContainerConfig };
-  const { azureSecretReady, readinessProbe, journalPrune, originVerifyToken, ...rest } = flags;
+  const {
+    azureSecretReady,
+    readinessProbe,
+    journalPrune,
+    originVerifyToken,
+    sessionSecret,
+    allowedOrigin,
+    ...rest
+  } = flags;
   // The tests start from a cluster before the first API deployment (the
   // flags of DEPLOY_ENV may differ) unless they set the values
   Object.assign(
@@ -45,6 +63,11 @@ const synthWith = (
         enabled: stageFlag(journalPrune?.enabled ?? false),
       },
       originVerify: { ...apiContainerConfig.originVerify, token: originVerifyToken },
+      session: {
+        ...apiContainerConfig.session,
+        secret: sessionSecret,
+        allowedOrigin,
+      },
     },
     rest,
   );
@@ -598,5 +621,221 @@ describe("API container (src/config/shared/apicontainer.ts)", () => {
         .template.container[0];
       expect(envOf(aca.env)).toMatchObject({ CLOUD_ID: "azure", PEER_NODES: "" });
     });
+  });
+});
+
+describe("API session settings (FEAT-09 §11): SESSION_SECRET and ALLOWED_ORIGIN", () => {
+  const TOKEN = "t0ken-value";
+  const SECRET = "s".repeat(64);
+  const ORIGIN = "https://feweb.example.com";
+  let synth: any;
+  beforeAll(() => {
+    synth = synthWith({
+      azureSecretReady: true,
+      journalPrune: { enabled: true },
+      originVerifyToken: TOKEN,
+      sessionSecret: SECRET,
+      allowedOrigin: ORIGIN,
+    });
+  });
+
+  test("AWS: a secret with the value, read by the API task; ALLOWED_ORIGIN in its environment", () => {
+    expect(
+      resourcesOf(synth, "aws_secretsmanager_secret_version")["aws-secret-version-session-secret"]
+        .secret_string,
+    ).toBe(SECRET);
+    expect(resourcesOf(synth, "aws_secretsmanager_secret")["aws-secret-session-secret"]).toBeDefined();
+    const container = ecsContainer(synth, "api-service");
+    expect(container.secrets).toContainEqual({
+      name: "SESSION_SECRET",
+      valueFrom: "${aws_secretsmanager_secret.aws-secret-session-secret.arn}",
+    });
+    expect(envOf(container.environment).ALLOWED_ORIGIN).toBe(ORIGIN);
+    const policy = Object.values(resourcesOf(synth, "aws_iam_role_policy")).find((p) =>
+      p.policy.includes("secretsmanager:GetSecretValue"),
+    );
+    expect(JSON.parse(policy.policy).Statement[0].Resource).toEqual([
+      "${aws_secretsmanager_secret.aws-secret-db-api-password.arn}",
+      "${aws_secretsmanager_secret.aws-secret-origin-verify-token.arn}",
+      "${aws_secretsmanager_secret.aws-secret-session-secret.arn}",
+    ]);
+  });
+
+  test("Google Cloud: a secret with the value; the service reads it, the jobs do not", () => {
+    expect(
+      resourcesOf(synth, "google_secret_manager_secret_version")[
+        "google-secret-version-session-secret"
+      ].secret_data,
+    ).toBe(SECRET);
+    const service = resourcesOf(synth, "google_cloud_run_v2_service")["run-web-service-with-lb"];
+    const container = service.template.containers[0];
+    const sessionEnv = container.env.find((e: any) => e.name === "SESSION_SECRET");
+    expect(sessionEnv.value_source.secret_key_ref.secret).toBe(
+      "${google_secret_manager_secret.google-secret-session-secret.secret_id}",
+    );
+    expect(envOf(container.env).ALLOWED_ORIGIN).toBe(ORIGIN);
+    expect(service.depends_on).toContain(
+      "google_secret_manager_secret_iam_member.run-api-session-access-web-service-with-lb",
+    );
+    // The token keeps its own access binding and address
+    expect(service.depends_on).toContain(
+      "google_secret_manager_secret_iam_member.run-api-token-access-web-service-with-lb",
+    );
+    expect(
+      resourcesOf(synth, "google_secret_manager_secret_iam_member")[
+        "run-api-session-access-web-service-with-lb"
+      ].role,
+    ).toBe("roles/secretmanager.secretAccessor");
+    for (const job of Object.values(resourcesOf(synth, "google_cloud_run_v2_job"))) {
+      const env = job.template.template.containers[0].env;
+      expect(env.map((e: any) => e.name)).not.toContain("SESSION_SECRET");
+      expect(env.map((e: any) => e.name)).not.toContain("ALLOWED_ORIGIN");
+    }
+  });
+
+  test("Azure: a secret of the Container App with the value; the jobs get neither", () => {
+    const app = resourcesOf(synth, "azurerm_container_app")["aca-app-backend-api-service"];
+    expect(app.secret).toContainEqual({ name: "session-secret", value: SECRET });
+    expect(app.template.container[0].env).toContainEqual({
+      name: "SESSION_SECRET",
+      secret_name: "session-secret",
+    });
+    expect(envOf(app.template.container[0].env).ALLOWED_ORIGIN).toBe(ORIGIN);
+    for (const job of Object.values(resourcesOf(synth, "azurerm_container_app_job"))) {
+      expect(job.secret.map((x: any) => x.name)).not.toContain("session-secret");
+      const names = job.template.container.flatMap((c: any) => c.env.map((e: any) => e.name));
+      expect(names).not.toContain("SESSION_SECRET");
+      expect(names).not.toContain("ALLOWED_ORIGIN");
+    }
+  });
+
+  test("unset: no session secret, no ALLOWED_ORIGIN (the token alone is unchanged)", () => {
+    const token = synthWith({ originVerifyToken: TOKEN });
+    const text = JSON.stringify(token);
+    expect(text).not.toContain("session-secret");
+    expect(text).not.toContain("SESSION_SECRET");
+    expect(text).not.toContain("ALLOWED_ORIGIN");
+    expect(text).toContain("origin-verify-token");
+    expect(
+      Object.keys(resourcesOf(token, "google_secret_manager_secret_iam_member")).sort(),
+    ).toEqual(["run-api-secret-access-web-service-with-lb", "run-api-token-access-web-service-with-lb"]);
+  });
+
+  test("ALLOWED_ORIGIN alone: a plain variable, no secret", () => {
+    const origin = synthWith({ allowedOrigin: ORIGIN });
+    const text = JSON.stringify(origin);
+    expect(text).not.toContain("session-secret");
+    expect(text).not.toContain("SESSION_SECRET");
+    expect(envOf(ecsContainer(origin, "api-service").environment).ALLOWED_ORIGIN).toBe(ORIGIN);
+    const app = resourcesOf(origin, "azurerm_container_app")["aca-app-backend-api-service"];
+    expect(envOf(app.template.container[0].env).ALLOWED_ORIGIN).toBe(ORIGIN);
+  });
+
+  test("a short SESSION_SECRET stops the synthesis without printing the value", () => {
+    expect(() => synthWith({ sessionSecret: "short-value-x" })).toThrow(/shorter than 32 bytes/);
+    try {
+      synthWith({ sessionSecret: "short-value-x" });
+    } catch (e) {
+      expect(String(e)).not.toContain("short-value-x");
+    }
+  });
+
+  test("an invalid ALLOWED_ORIGIN stops the synthesis", () => {
+    expect(() => synthWith({ allowedOrigin: "https://feweb.example.com/" })).toThrow(
+      /not an exact http\(s\) origin/,
+    );
+  });
+});
+
+describe("API settings validation (src/stacks/backend/clouds/apicontainer.ts)", () => {
+  const LONG = "x".repeat(32);
+  const GOOD = { originVerifyToken: "t", sessionSecret: LONG, allowedOrigin: "https://feweb.example.com" };
+
+  test("a complete set has no problems in any environment", () => {
+    for (const env of ["dev", "stg", "prod"] as const) {
+      expect(apiContainerSettingProblems(env, GOOD)).toEqual({ errors: [], warnings: [] });
+    }
+  });
+
+  test("missing values: warnings in dev, errors in stg and prod", () => {
+    const none = {};
+    const dev = apiContainerSettingProblems("dev", none);
+    expect(dev.errors).toEqual([]);
+    expect(dev.warnings).toHaveLength(3);
+    expect(dev.warnings.join("\n")).toMatch(/SESSION_SECRET is not set: the API does not start without it/);
+    expect(dev.warnings.join("\n")).toMatch(/ORIGIN_VERIFY_TOKEN is not set/);
+    expect(dev.warnings.join("\n")).toMatch(/ALLOWED_ORIGIN is not set/);
+    for (const env of ["stg", "prod"] as const) {
+      const r = apiContainerSettingProblems(env, none);
+      expect(r.warnings).toEqual([]);
+      expect(r.errors).toHaveLength(3);
+      expect(r.errors.join("\n")).toMatch(/SESSION_SECRET is not set: the API does not start without it/);
+    }
+  });
+
+  test("SESSION_SECRET shorter than 32 bytes: an error in every environment, value not printed", () => {
+    const short = "a".repeat(31);
+    for (const env of ["dev", "stg", "prod"] as const) {
+      const r = apiContainerSettingProblems(env, { ...GOOD, sessionSecret: short });
+      expect(r.errors).toHaveLength(1);
+      expect(r.errors[0]).toMatch(/shorter than 32 bytes/);
+      expect(r.errors.join("\n")).not.toContain(short);
+    }
+    // 32 bytes counts bytes, not characters
+    expect(
+      apiContainerSettingProblems("prod", { ...GOOD, sessionSecret: "é".repeat(16) }).errors,
+    ).toEqual([]);
+    expect(
+      apiContainerSettingProblems("prod", { ...GOOD, sessionSecret: "é".repeat(15) }).errors,
+    ).toHaveLength(1);
+  });
+
+  test("ORIGIN_VERIFY_TOKEN missing: a warning in dev, an error in stg and prod", () => {
+    const { originVerifyToken: _t, ...rest } = GOOD;
+    expect(apiContainerSettingProblems("dev", rest).warnings).toHaveLength(1);
+    expect(apiContainerSettingProblems("stg", rest).errors).toHaveLength(1);
+    expect(apiContainerSettingProblems("prod", rest).errors).toHaveLength(1);
+  });
+
+  test("ALLOWED_ORIGIN must be exactly an http(s) origin", () => {
+    const bad = [
+      "feweb.example.com",
+      "https://feweb.example.com/",
+      "https://feweb.example.com/path",
+      "ftp://feweb.example.com",
+      "https://feweb.example.com:443/",
+      "not a url",
+    ];
+    for (const value of bad) {
+      expect(apiContainerSettingProblems("prod", { ...GOOD, allowedOrigin: value }).errors).toHaveLength(1);
+    }
+    expect(apiContainerSettingProblems("prod", { ...GOOD, allowedOrigin: "http://localhost:8080" }).errors).toEqual([]);
+    expect(isExactHttpOrigin("https://feweb.example.com")).toBe(true);
+    expect(isExactHttpOrigin("https://feweb.example.com/")).toBe(false);
+  });
+
+  test("validateApiContainerSettings: errors stop the stack in stg, dev warns", () => {
+    const saved = { ...apiContainerConfig.session };
+    const savedOrigin = apiContainerConfig.originVerify;
+    const savedEnv = process.env.DEPLOY_ENV;
+    // A cloud with a database (the dev defaults have none): the check runs
+    const savedSettings = { ...commonSettings };
+    Object.assign(commonSettings, FEATURE_SETS.allOn);
+    try {
+      Object.assign(apiContainerConfig.session, { secret: undefined, allowedOrigin: "https://x.example.com" });
+      apiContainerConfig.originVerify = { ...savedOrigin, token: "t" };
+      process.env.DEPLOY_ENV = "stg";
+      expect(() => validateApiContainerSettings()).toThrow(/SESSION_SECRET is not set/);
+      process.env.DEPLOY_ENV = "dev";
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      expect(() => validateApiContainerSettings()).not.toThrow();
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/SESSION_SECRET is not set/));
+      warn.mockRestore();
+    } finally {
+      Object.assign(apiContainerConfig.session, saved);
+      apiContainerConfig.originVerify = savedOrigin;
+      process.env.DEPLOY_ENV = savedEnv;
+      Object.assign(commonSettings, savedSettings);
+    }
   });
 });

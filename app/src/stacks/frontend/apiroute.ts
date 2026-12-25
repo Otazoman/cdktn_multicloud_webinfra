@@ -5,7 +5,8 @@
 // ---------------------------------------------------------------------------
 
 import { apiContainerConfig } from "../../config/shared/apicontainer";
-import { frontendSiteConfigs } from "../../config/frontend/sites";
+import { frontendSiteConfigs, FrontendSiteSettings } from "../../config/frontend/sites";
+import { isFeatureEnabled } from "../../config/features";
 import { PUBLIC_DOMAIN as AWS_PUBLIC_DOMAIN } from "../../config/shared/aws/common";
 import { PUBLIC_DOMAIN as GOOGLE_PUBLIC_DOMAIN } from "../../config/shared/google/common";
 import { PUBLIC_DOMAIN as AZURE_PUBLIC_DOMAIN } from "../../config/shared/azure/common";
@@ -54,4 +55,43 @@ export function apiRoutesOf(cloud: ApiRouteCloud): Record<string, ApiRoute> {
     routes[staticSite] = { hostName, headers };
   }
   return routes;
+}
+
+/**
+ * Problems of ALLOWED_ORIGIN with the built sites that have the API route and a
+ * public name: the API accepts the Origin of the site's public name only.
+ */
+export function apiOriginSiteProblems(
+  sites: readonly FrontendSiteSettings[],
+  allowedOrigin: string,
+): string[] {
+  return sites
+    .filter((s) => s.build && s.api?.enabled && s.publicName !== undefined)
+    .filter((s) => allowedOrigin !== `https://${s.publicName}`)
+    .map(
+      (s) =>
+        `ALLOWED_ORIGIN "${allowedOrigin}" (.env.<env>; src/config/shared/apicontainer.ts) does not match ` +
+        `the public name of frontend site "${s.name}" (src/config/frontend/sites.ts): ` +
+        `"https://${s.publicName}". The API would reject the site's POST requests.`,
+    );
+}
+
+/**
+ * Checks ALLOWED_ORIGIN against the built frontend sites at synthesis (the
+ * frontend stack reads the frontend config; the backend stack does not).
+ * Only when some cloud builds the API with a database. An unset ALLOWED_ORIGIN
+ * is reported by the backend stack (src/stacks/backend/clouds/apicontainer.ts).
+ */
+export function validateApiAllowedOrigin(): void {
+  const { allowedOrigin } = apiContainerConfig.session;
+  const someDatabase = (["aws", "google", "azure"] as const).some((c) =>
+    isFeatureEnabled(c, "dbs"),
+  );
+  if (allowedOrigin === undefined || !someDatabase) {
+    return;
+  }
+  const errors = apiOriginSiteProblems(frontendSiteConfigs, allowedOrigin);
+  if (errors.length > 0) {
+    throw new Error(`API origin check:\n- ${errors.join("\n- ")}`);
+  }
 }

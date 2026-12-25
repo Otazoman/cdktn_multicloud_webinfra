@@ -11,9 +11,11 @@ import { awsCicdConfigs } from "../../../../config/backend/aws/cicd";
 import { replicationMonitoringConfig } from "../../../../config/backend/replicationmonitoring";
 import { buildStage } from "../../../../loaders/buildstage";
 import {
+  allowedOriginEnvironment,
   API_READINESS_PATH,
   apiContainerSettings,
   apiLocalDbHost,
+  apiSecretValues,
   JOURNAL_PRUNE_COMMAND,
   journalPruneEnvironment,
   REPLICATION_CHECK_COMMAND,
@@ -303,13 +305,14 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
               name,
               valueFrom: secret.arn,
             }));
-            // API-23: the X-Origin-Verify value, when ORIGIN_VERIFY_TOKEN is set
-            const { originVerify } = apiContainerConfig;
-            const tokenSecret = originVerify.token
-              ? ctx.dbSecrets?.get(originVerify.secretKey)
-              : undefined;
-            if (tokenSecret) {
-              apiSecrets.push({ name: originVerify.variable, valueFrom: tokenSecret.arn });
+            // API-23 / FEAT-09 §11: the values set in the environment (ORIGIN_VERIFY_TOKEN, SESSION_SECRET)
+            const valueSecretArns: string[] = [];
+            for (const value of apiSecretValues()) {
+              const valueSecret = ctx.dbSecrets?.get(value.key);
+              if (valueSecret) {
+                apiSecrets.push({ name: value.variable, valueFrom: valueSecret.arn });
+                valueSecretArns.push(valueSecret.arn);
+              }
             }
             apiSecretPolicy = new IamRolePolicy(
               scope,
@@ -324,7 +327,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
                     {
                       Effect: "Allow",
                       Action: ["secretsmanager:GetSecretValue"],
-                      Resource: [secret.arn, ...(tokenSecret ? [tokenSecret.arn] : [])],
+                      Resource: [secret.arn, ...valueSecretArns],
                     },
                   ],
                 }),
@@ -354,7 +357,11 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
               containerPort: config.port,
               hostPort: config.port,
               environment: api
-                ? [...(config.environment ?? []), ...api.environment]
+                ? [
+                    ...(config.environment ?? []),
+                    ...api.environment,
+                    ...allowedOriginEnvironment(),
+                  ]
                 : config.environment,
               secrets: apiSecrets,
             },

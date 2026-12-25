@@ -15,10 +15,12 @@ import { azureCertRenewalConfig } from "../../../../config/shared/azure/certrene
 import { subnets as azureSubnetConfigs } from "../../../../config/backend/azure/vnet/subnets";
 import { isFeatureEnabled } from "../../../../config/features";
 import {
+  allowedOriginEnvironment,
   API_LIVENESS_PATH,
   API_READINESS_PATH,
   apiContainerSettings,
   apiLocalDbHost,
+  apiSecretValues,
   JOURNAL_PRUNE_COMMAND,
   journalPruneEnvironment,
   REPLICATION_CHECK_COMMAND,
@@ -158,16 +160,14 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             secretEnv = api.passwordVariables.map((name) => ({ name, secretName }));
             secretRoles = reader.roleAssignments;
           }
-          // API-23: the X-Origin-Verify value, as a secret of the app (the
-          // Key Vault is private); the jobs serve no HTTP and do not get it
-          const { originVerify } = apiContainerConfig;
+          // API-23 / FEAT-09 §11: the values set in the environment, as secrets of the
+          // app (the Key Vault is private); the jobs serve no HTTP and do not get them
+          const valueSettings = api ? apiSecretValues() : [];
           const tokenSecrets =
-            api && originVerify.token
-              ? [{ name: originVerify.secretKey, value: originVerify.token }]
+            valueSettings.length > 0
+              ? valueSettings.map((s) => ({ name: s.key, value: s.value }))
               : undefined;
-          const tokenEnv = tokenSecrets
-            ? [{ name: originVerify.variable, secretName: originVerify.secretKey }]
-            : [];
+          const tokenEnv = valueSettings.map((s) => ({ name: s.variable, secretName: s.key }));
           const probes = api && apiContainerConfig.readinessProbe(buildStage());
 
           const aca = createAzureContainerAppResources(
@@ -184,7 +184,9 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
                 }
                 return subnet.cidr;
               }),
-              env: api ? [...(config.env ?? []), ...api.environment] : config.env,
+              env: api
+                ? [...(config.env ?? []), ...api.environment, ...allowedOriginEnvironment()]
+                : config.env,
               keyVaultSecrets,
               valueSecrets: tokenSecrets,
               secretEnv:

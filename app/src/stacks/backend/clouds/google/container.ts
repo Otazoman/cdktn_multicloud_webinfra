@@ -10,10 +10,12 @@ import { apiContainerConfig } from "../../../../config/shared/apicontainer";
 import { replicationMonitoringConfig } from "../../../../config/backend/replicationmonitoring";
 import { buildStage } from "../../../../loaders/buildstage";
 import {
+  allowedOriginEnvironment,
   API_LIVENESS_PATH,
   API_READINESS_PATH,
   apiContainerSettings,
   apiLocalDbHost,
+  apiSecretValues,
   JOURNAL_PRUNE_COMMAND,
   journalPruneEnvironment,
   REPLICATION_CHECK_COMMAND,
@@ -138,9 +140,9 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
             : undefined;
           let apiSecretAccess: SecretManagerSecretIamMember | undefined;
           let secretEnvironment: { name: string; secret: string }[] | undefined;
-          // API-23: the X-Origin-Verify value (the service only; the jobs serve no HTTP)
-          let tokenAccess: SecretManagerSecretIamMember | undefined;
-          let tokenEnvironment: { name: string; secret: string }[] = [];
+          // API-23 / FEAT-09 §11: the values set in the environment (the service only; the jobs serve no HTTP)
+          const valueAccess: SecretManagerSecretIamMember[] = [];
+          const valueEnvironment: { name: string; secret: string }[] = [];
           if (api) {
             const secret = ctx.dbSecrets?.get(apiContainerConfig.passwordSecretKey);
             if (!secret) {
@@ -168,22 +170,23 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
               name,
               secret: secret.secretId,
             }));
-            const { originVerify } = apiContainerConfig;
-            const tokenSecret = originVerify.token
-              ? ctx.dbSecrets?.get(originVerify.secretKey)
-              : undefined;
-            if (tokenSecret) {
-              tokenAccess = new SecretManagerSecretIamMember(
-                scope,
-                `run-api-token-access-${idPart(config.name)}`,
-                {
-                  provider: googleProvider,
-                  secretId: tokenSecret.id,
-                  role: "roles/secretmanager.secretAccessor",
-                  member: `serviceAccount:${project.number}-compute@developer.gserviceaccount.com`,
-                },
-              );
-              tokenEnvironment = [{ name: originVerify.variable, secret: tokenSecret.secretId }];
+            for (const value of apiSecretValues()) {
+              const valueSecret = ctx.dbSecrets?.get(value.key);
+              if (valueSecret) {
+                valueAccess.push(
+                  new SecretManagerSecretIamMember(
+                    scope,
+                    `run-api-${value.accessId}-access-${idPart(config.name)}`,
+                    {
+                      provider: googleProvider,
+                      secretId: valueSecret.id,
+                      role: "roles/secretmanager.secretAccessor",
+                      member: `serviceAccount:${project.number}-compute@developer.gserviceaccount.com`,
+                    },
+                  ),
+                );
+                valueEnvironment.push({ name: value.variable, secret: valueSecret.secretId });
+              }
             }
           }
           const probes = api && apiContainerConfig.readinessProbe(buildStage());
@@ -195,8 +198,8 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
               port: config.port,
               cpu: config.cpu,
               memory: config.memory,
-              environment: api?.environment,
-              secretEnvironment: secretEnvironment && [...secretEnvironment, ...tokenEnvironment],
+              environment: api && [...api.environment, ...allowedOriginEnvironment()],
+              secretEnvironment: secretEnvironment && [...secretEnvironment, ...valueEnvironment],
               startupProbePath: probes ? API_READINESS_PATH : undefined,
               livenessProbePath: probes ? API_LIVENESS_PATH : undefined,
             },
@@ -214,8 +217,8 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
           if (apiSecretAccess) {
             addTerraformDependency(res.service, apiSecretAccess);
           }
-          if (tokenAccess) {
-            addTerraformDependency(res.service, tokenAccess);
+          for (const access of valueAccess) {
+            addTerraformDependency(res.service, access);
           }
 
           cloudRunServices[config.name] = res.service;
