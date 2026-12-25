@@ -92,16 +92,15 @@ describe("with ORIGIN_VERIFY_TOKEN", () => {
     const setting = gw.backend_http_settings.find((s: any) => s.host_name === `api.${AZURE_DOMAIN}`);
     expect(setting.protocol).toBe("Https");
     expect(gw.probe.find((p: any) => p.name === setting.probe_name).path).toBe("/healthz");
-    expect(gw.rewrite_rule_set).toEqual([
+    // The response headers of the sets: frontendsecurityheaders.test.ts
+    expect(gw.rewrite_rule_set.map((s: any) => s.name).sort()).toEqual(["api-headers-feweb", "static-headers-feweb"]);
+    const apiSet = gw.rewrite_rule_set.find((s: any) => s.name === "api-headers-feweb");
+    expect(apiSet.rewrite_rule).toEqual([
       {
-        name: "api-headers-feweb",
-        rewrite_rule: [
-          {
-            name: "api-headers-feweb-headers",
-            rule_sequence: 100,
-            request_header_configuration: [{ header_name: "X-Origin-Verify", header_value: TOKEN }],
-          },
-        ],
+        name: "api-headers-feweb-headers",
+        rule_sequence: 100,
+        request_header_configuration: [{ header_name: "X-Origin-Verify", header_value: TOKEN }],
+        response_header_configuration: expect.any(Array),
       },
     ]);
     // Only the HTTPS listener routes by path; the HTTP listener redirects
@@ -133,8 +132,10 @@ test("without ORIGIN_VERIFY_TOKEN: the routes without the header", () => {
     `Host: api.${GOOGLE_DOMAIN}`,
   ]);
   const gw = one(synth, "azurerm_application_gateway");
-  expect(gw.rewrite_rule_set).toBeUndefined();
-  expect(gw.url_path_map[0].path_rule[0].rewrite_rule_set_name).toBeUndefined();
+  // The sets exist for the security response headers only (frontendsecurityheaders.test.ts)
+  for (const set of gw.rewrite_rule_set) {
+    expect(set.rewrite_rule[0].request_header_configuration).toBeUndefined();
+  }
   expect(JSON.stringify(synth)).not.toContain("X-Origin-Verify");
 });
 

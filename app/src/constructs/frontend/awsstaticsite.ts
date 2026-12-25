@@ -1,5 +1,6 @@
 import { CloudfrontDistribution } from "@cdktn/provider-aws/lib/cloudfront-distribution";
 import { CloudfrontOriginAccessControl } from "@cdktn/provider-aws/lib/cloudfront-origin-access-control";
+import { CloudfrontResponseHeadersPolicy } from "@cdktn/provider-aws/lib/cloudfront-response-headers-policy";
 import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
 import { S3Bucket } from "@cdktn/provider-aws/lib/s3-bucket";
 import { S3BucketOwnershipControls } from "@cdktn/provider-aws/lib/s3-bucket-ownership-controls";
@@ -17,6 +18,14 @@ export const CACHING_DISABLED_POLICY_ID = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
  * headers, cookies and query strings go to the API; Host is the origin's name
  */
 export const ALL_VIEWER_EXCEPT_HOST_POLICY_ID = "b689b0a8-53d0-40ab-baf2-68738e2966ac";
+
+/** Response headers of one CloudFront policy (src/stacks/frontend/securityheaders.ts) */
+export interface AwsResponseHeadersPolicySettings {
+  /** Name of the policy (unique per AWS account) */
+  name: string;
+  headers: { name: string; value: string }[];
+}
+
 export const DEFAULT_PRICE_CLASS = "PriceClass_200";
 export const DEFAULT_ROOT_OBJECT = "index.html";
 
@@ -42,11 +51,83 @@ export interface AwsStaticSiteParams {
   /** 403 and 404 answers are served as /index.html with status 200 */
   spaFallback?: boolean;
   /**
-   * API route: `paths` go to the custom origin `hostName` (HTTPS), uncached,
-   * with `headers` added (origin custom headers)
+   * Security response headers of the static files (default cache behavior);
+   * unset: no policy
    */
-  api?: { hostName: string; paths: string[]; headers: { name: string; value: string }[] };
+  securityHeaders?: AwsResponseHeadersPolicySettings;
+  /**
+   * API route: `paths` go to the custom origin `hostName` (HTTPS), uncached,
+   * with `headers` added (origin custom headers). `responseHeaders`: the
+   * response headers policy of these paths; unset: no policy
+   */
+  api?: {
+    hostName: string;
+    paths: string[];
+    headers: { name: string; value: string }[];
+    responseHeaders?: AwsResponseHeadersPolicySettings;
+  };
   tags?: Record<string, string>;
+}
+
+/**
+ * Response headers policy (CloudFront) of a set of headers. CloudFront takes
+ * the security headers in securityHeadersConfig (it refuses them as custom
+ * headers); the others (Permissions-Policy, Cache-Control) go to
+ * customHeadersConfig. Every header overrides the origin's value.
+ */
+function createAwsResponseHeadersPolicy(
+  scope: Construct,
+  provider: AwsProvider,
+  id: string,
+  settings: AwsResponseHeadersPolicySettings,
+) {
+  const valueOf = (name: string) => settings.headers.find((h) => h.name === name)?.value;
+  const securityNames = [
+    "Content-Security-Policy",
+    "Strict-Transport-Security",
+    "X-Content-Type-Options",
+    "Referrer-Policy",
+    "X-Frame-Options",
+  ];
+  const hsts = valueOf("Strict-Transport-Security");
+  const hstsMaxAge = hsts === undefined ? undefined : /max-age=(\d+)/.exec(hsts)?.[1];
+  if (hsts !== undefined && hstsMaxAge === undefined) {
+    throw new Error(`AWS response headers policy "${settings.name}": Strict-Transport-Security needs max-age.`);
+  }
+  const csp = valueOf("Content-Security-Policy");
+  const referrer = valueOf("Referrer-Policy");
+  const frameOptions = valueOf("X-Frame-Options");
+  const customHeaders = settings.headers.filter((h) => !securityNames.includes(h.name));
+  return new CloudfrontResponseHeadersPolicy(scope, `${id}-response-headers`, {
+    provider,
+    name: settings.name,
+    comment: `Security response headers (${settings.name})`,
+    securityHeadersConfig: {
+      contentSecurityPolicy:
+        csp === undefined ? undefined : { contentSecurityPolicy: csp, override: true },
+      strictTransportSecurity:
+        hstsMaxAge === undefined
+          ? undefined
+          : {
+              accessControlMaxAgeSec: Number(hstsMaxAge),
+              includeSubdomains: /includeSubDomains/i.test(hsts!) || undefined,
+              preload: /preload/i.test(hsts!) || undefined,
+              override: true,
+            },
+      contentTypeOptions:
+        valueOf("X-Content-Type-Options") === undefined ? undefined : { override: true },
+      referrerPolicy:
+        referrer === undefined ? undefined : { referrerPolicy: referrer, override: true },
+      frameOptions:
+        frameOptions === undefined ? undefined : { frameOption: frameOptions, override: true },
+    },
+    customHeadersConfig:
+      customHeaders.length > 0
+        ? {
+            items: customHeaders.map((h) => ({ header: h.name, value: h.value, override: true })),
+          }
+        : undefined,
+  });
 }
 
 /** Private S3 bucket served through CloudFront with an origin access control. */
@@ -109,6 +190,12 @@ export function createAwsStaticSite(
   const originId = `${prefix}-s3-origin`;
   const apiOriginId = `${prefix}-api-origin`;
   const useCertificate = Boolean(params.certificateArn);
+  const securityPolicy = params.securityHeaders
+    ? createAwsResponseHeadersPolicy(scope, provider, `${prefix}-security`, params.securityHeaders)
+    : undefined;
+  const apiPolicy = params.api?.responseHeaders
+    ? createAwsResponseHeadersPolicy(scope, provider, `${prefix}-api`, params.api.responseHeaders)
+    : undefined;
   const distribution = new CloudfrontDistribution(scope, `${prefix}-distribution`, {
     provider,
     enabled: true,
@@ -151,6 +238,7 @@ export function createAwsStaticSite(
       compress: true,
       cachePolicyId: CACHING_DISABLED_POLICY_ID,
       originRequestPolicyId: ALL_VIEWER_EXCEPT_HOST_POLICY_ID,
+      responseHeadersPolicyId: apiPolicy?.id,
     })),
     defaultCacheBehavior: {
       targetOriginId: originId,
@@ -159,6 +247,7 @@ export function createAwsStaticSite(
       cachedMethods: ["GET", "HEAD"],
       compress: true,
       cachePolicyId: CACHING_OPTIMIZED_POLICY_ID,
+      responseHeadersPolicyId: securityPolicy?.id,
     },
     restrictions: {
       geoRestriction: { restrictionType: "none" },

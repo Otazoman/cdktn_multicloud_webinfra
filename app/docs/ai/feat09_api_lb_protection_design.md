@@ -209,6 +209,22 @@ provider の型定義（`@cdktn/provider-google` 22.1.0、`compute-region-url-ma
 
 ## 10. フロントエンドの防御
 
+**実装済み（2026-12-25、構築で未確認）**: 3 クラウドの入口に、§10.1 の 6 つのヘッダーと、§10.2 の `/api/*` の `Cache-Control: no-store` を付けた。ヘッダーの値の設定は `src/config/frontend/securityheaders.ts`（`enabled: false` で付けない）、表の組み立ては `src/stacks/frontend/securityheaders.ts`。組み込み先は、AWS `src/constructs/frontend/awsstaticsite.ts`（応答ヘッダーのポリシーを静的ファイル用と `/api/*` 用の 2 つ）、Google `src/constructs/frontend/googlestaticsite.ts`（`customResponseHeaders`）、Azure `src/constructs/loadbalancer/azureappgw.ts`（書き換えルールセットの応答ヘッダー、リスナーの既定の経路への付け方）と `src/stacks/frontend/azure/staticsites.ts`。各 `src/stacks/frontend/<cloud>/staticsites.ts` が呼ぶ。テストは `__tests__/frontend/frontendsecurityheaders.test.ts`。
+
+決めたこと:
+- Google は URL マップではなく、サイトのバックエンドバケット（静的ファイル）と API のバックエンドサービスの `customResponseHeaders` に付けた。URL マップは複数のサイトで共有されるため使わない。HSTS は証明書のあるサイトごとに付くので、サイトごとの値が要る。リダイレクトの URL マップと HTTP プロキシーは変えない。
+- HSTS は証明書のあるサイトだけ（HTTPS の応答）。Azure で HTTP だけのリスナーには付けない。
+- Azure: 静的ファイルの書き換えルールセット `static-headers-<サイト>` は、リスナーの既定の経路に付ける（パスのルールがなければルーティングルール、あれば URL パスマップの既定）。リダイレクトのリスナーには付けない。`/api` のルールのセット `api-headers-<サイト>` は、`ORIGIN_VERIFY_TOKEN` がなくても作る（応答ヘッダーが入るため）。API のゲートウェイ（バックエンドのスタック）は変えていない。
+- AWS の応答ヘッダーのポリシーの名前は、ディストリビューション名から作る（`<ディストリビューション名>-security-headers`、`-api-headers`）。
+- `enabled: false` のときは、出力が変更前と同じになる（後述の合成の比較で確認）。
+
+構築でしか分からないこと（未確認。構築のときに確認する）:
+- Azure の Basic SKU が、ヘッダーの書き換えを受け付けるか（§7.1 と同じ未決。受け付けなければ、CSP を `index.html` の `<meta>` にする案など、§10.1 の代わりの形を検討する）。
+- CloudFront が、応答ヘッダーのポリシーのカスタムヘッダーに `Cache-Control` を受け付けるか（synth は通るが、AWS の受け付けは未確認）。
+- 入口が自分で返す応答（403 や 404、SPA のフォールバック、WAF の 403）にもヘッダーが付くか。
+- 画面が CSP で動くか（インラインのスクリプトとスタイル、第三者のソース、React の `style` 属性）。
+- HSTS が証明書のあるサイトだけに付くこと（ブラウザーの開発者ツールで確認）。
+
 10.1 ヘッダー（全サイトの HTML と静的ファイル）:
 
 | ヘッダー | 値 | 注意 |

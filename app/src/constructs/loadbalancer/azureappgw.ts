@@ -41,6 +41,12 @@ export interface AzureAppGwListenerConfig {
   hostNames?: string[];
   /** Path rules of this listener only (default: the gateway's pathRules) */
   pathRules?: AzureAppGwPathRule[];
+  /**
+   * Rewrite rule set of the listener's default route (the requests that no
+   * path rule takes): the routing rule without path rules, the URL path map's
+   * default with them. Not for a redirect listener.
+   */
+  rewriteRuleSetName?: string;
 }
 
 /**
@@ -79,10 +85,12 @@ export interface AzureAppGwPathRule {
   rewriteRuleSetName?: string;
 }
 
-/** Rewrite rule set that sets request headers (fixed values) */
+/** Rewrite rule set that sets request headers and/or response headers (fixed values) */
 export interface AzureAppGwRewriteRuleSet {
   name: string;
   requestHeaders: { name: string; value: string }[];
+  /** Response headers set on the answers (responseHeaderConfiguration); default: none */
+  responseHeaders?: { name: string; value: string }[];
 }
 
 /**
@@ -421,10 +429,19 @@ export function createAzureAppGwResources(
         {
           name: `${set.name}-headers`,
           ruleSequence: 100,
-          requestHeaderConfiguration: set.requestHeaders.map((h) => ({
-            headerName: h.name,
-            headerValue: h.value,
-          })),
+          requestHeaderConfiguration:
+            set.requestHeaders.length > 0
+              ? set.requestHeaders.map((h) => ({
+                  headerName: h.name,
+                  headerValue: h.value,
+                }))
+              : undefined,
+          responseHeaderConfiguration: set.responseHeaders?.length
+            ? set.responseHeaders.map((h) => ({
+                headerName: h.name,
+                headerValue: h.value,
+              }))
+            : undefined,
         },
       ],
     })),
@@ -443,6 +460,8 @@ export function createAzureAppGwResources(
 
         urlPathMapName:
           !isRedirect && hasPathRules ? names.urlPathMap(l) : undefined,
+        rewriteRuleSetName:
+          !isRedirect && !hasPathRules ? l.rewriteRuleSetName : undefined,
         backendAddressPoolName:
           !isRedirect && !hasPathRules
             ? names.pool(l.defaultBackendName!)
@@ -464,6 +483,7 @@ export function createAzureAppGwResources(
             defaultBackendHttpSettingsName: names.setting(
               l.defaultBackendName!,
             ),
+            defaultRewriteRuleSetName: l.rewriteRuleSetName,
             pathRule: pathRulesOf(l).map((rule) => ({
               name: rule.name,
               paths: rule.paths,

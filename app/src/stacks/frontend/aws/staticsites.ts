@@ -20,6 +20,7 @@ import { createAwsStaticSite } from "../../../constructs/frontend/awsstaticsite"
 import { FrontendDeliveryTargets } from "../../../constructs/frontend/deliverytypes";
 import { enabledBuiltSites } from "../enabledsites";
 import { API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
+import { apiResponseHeaders, staticResponseHeaders } from "../securityheaders";
 import { Providers } from "../../../providers/providers";
 import { defaultResourceName, idPart, resourceName } from "../../../utils/naming";
 
@@ -187,6 +188,11 @@ export function createAwsStaticSites(
       site.key ?? site.name,
     );
 
+    // Security response headers (src/stacks/frontend/securityheaders.ts); HSTS with the certificate
+    const securityHeaders = staticResponseHeaders({ certificate: cert.enabled });
+    const apiHeaders = apiResponseHeaders({ certificate: cert.enabled });
+    const apiRoute = apiRoutes[site.name];
+
     const staticSite = createAwsStaticSite(scope, providers.aws, {
       id,
       ...bucketNames,
@@ -199,7 +205,18 @@ export function createAwsStaticSites(
       priceClass: cloudfront?.priceClass,
       defaultRootObject: cloudfront?.defaultRootObject,
       spaFallback: cloudfront?.spaFallback,
-      api: apiRoutes[site.name] && { ...apiRoutes[site.name], paths: API_ROUTE_PATHS },
+      securityHeaders:
+        securityHeaders.length > 0
+          ? { name: `${distributionName}-security-headers`, headers: securityHeaders }
+          : undefined,
+      api: apiRoute && {
+        ...apiRoute,
+        paths: API_ROUTE_PATHS,
+        responseHeaders:
+          apiHeaders.length > 0
+            ? { name: `${distributionName}-api-headers`, headers: apiHeaders }
+            : undefined,
+      },
       tags: site.tags,
     });
 

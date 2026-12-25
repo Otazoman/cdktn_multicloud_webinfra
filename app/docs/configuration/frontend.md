@@ -55,6 +55,26 @@ What is created for each cloud:
 - AWS: `cloudfront.spaFallback: true` cannot be combined with the API route. The CloudFront error responses would replace the API's 403 and 404 answers, so the synthesis stops.
 - Azure (Basic SKU): a gateway has at most 5 backend pools. Each site with the API route takes two, so the synthesis stops when the limit would be exceeded. Whether the Basic SKU accepts the path rule and the header rewrite is not confirmed yet; check it on a real deployment.
 
+### Security response headers (`securityheaders.ts`)
+
+`src/config/frontend/securityheaders.ts` sets the same response headers on every frontend entry (CloudFront, the Google global load balancer and the Azure Application Gateway): on the static files of every static site and on `/api/*` (`Cache-Control` on `/api/*` only). There is no per-site override. `enabled: false` turns them off, and the entries then answer as before.
+
+| Header | Value | Static files | `/api/*` |
+|---|---|---|---|
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'` | Yes | Yes |
+| `Strict-Transport-Security` | `max-age=31536000` | Only a site with a certificate | Only a site with a certificate |
+| `X-Content-Type-Options` | `nosniff` | Yes | Yes |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Yes | Yes |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | Yes | Yes |
+| `X-Frame-Options` | `DENY` | Yes | Yes |
+| `Cache-Control` | `no-store` | No | Yes |
+
+- **Content-Security-Policy**: the pages may load scripts and styles only from their own origin, and only from files. Inline `<script>` and `<style>` elements, scripts or fonts from third parties (CDNs, analytics) and `eval` are blocked. The policy also stops other sites from framing the site, and forms from posting to another origin. Styles that JavaScript sets through the DOM (React `style` props) are expected to work. Check the screens after a change: a blocked resource shows only in the browser console.
+- To change the policy, edit `contentSecurityPolicy` in the config file and deploy the frontend (`CDKTN_STACKS=base,frontend cdktn deploy base frontend`). After the deployment, check with `curl -sI https://<site>/` and `curl -s -o /dev/null -D - https://<site>/api/readyz` that the headers of the table are there, and check the screens in a browser.
+- **HSTS**: sent only over HTTPS, and only by a site with a certificate (on Azure, the certificate of the gateway). A browser remembers it for one year for the site's host name. The value has no `includeSubDomains` and no `preload`, so only the host name itself is covered, and it is not in the browsers' preload lists. A browser that has received the header keeps using HTTPS for the site until it expires, even after the header is removed. Before adding `includeSubDomains`, check that every host name under the domain serves HTTPS.
+- **`/api/*`**: the API's answers get `Cache-Control: no-store`, so browsers and proxies do not keep them. The app's JSON answers carry only `content-type`.
+- **Where they are set**: AWS: one response headers policy per CloudFront distribution for the static files (default behavior), and its own policy for `/api/*`. CSP, HSTS, `nosniff`, the referrer and the frame options go to the policy's security settings; `Permissions-Policy` and `Cache-Control` go to its custom headers. Google: `customResponseHeaders` of the site's backend bucket and of the API backend service. The URL map is shared by several sites and is not changed. Azure: the rewrite rule set `static-headers-<site>` on the listener's default route, and `api-headers-<site>` on the `/api` path rule (it also sets `X-Origin-Verify` when `ORIGIN_VERIFY_TOKEN` is set). Redirect listeners (HTTP to HTTPS) get none.
+
 ### CI/CD of the site (`cicd.ts`, the flag `frontendCicd`)
 
 `src/config/frontend/cicd.ts` (`frontendCicdConfig`) describes how each cloud builds the site and uploads it. `src/stacks/frontend/cicd.ts` creates it, called from `frontendstack.ts`. Each cloud builds the site with its own service, from the frontend repository on a push to the environment's branch, and uploads it to the site of that cloud. No VPC is used, and no key is stored.
