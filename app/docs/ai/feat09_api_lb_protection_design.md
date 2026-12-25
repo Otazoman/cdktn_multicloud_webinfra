@@ -299,6 +299,8 @@ provider の型定義（`@cdktn/provider-google` 22.1.0、`compute-region-url-ma
 
 ## 13. 実構築の確認（コマンドの例。値は書かない）
 
+**実際の手順は `feat10_three_stack_test.md` の §3 を使う。** 下の例はログイン（feat08）の前に書いたもの。今は `Origin` ヘッダーとセッションがないと、正しい値でも 200 にならない（`Origin` なしの POST は 403、ログインなしは 401）。
+
 `$TOKEN` は環境変数で渡し、表示しない（`read -s` などで入れる）。`<domain>` はクラウドの公開名。
 
 ```
