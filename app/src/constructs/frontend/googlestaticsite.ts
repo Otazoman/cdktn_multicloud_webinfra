@@ -35,6 +35,8 @@ export interface GoogleStaticSiteBucketParams {
   mainPageSuffix: string;
   notFoundPage?: string;
   labels?: Record<string, string>;
+  /** Security response headers of the bucket's answers (customResponseHeaders); unset: none */
+  responseHeaders?: { name: string; value: string }[];
 }
 
 /**
@@ -70,6 +72,7 @@ export function createGoogleStaticSiteBucket(
     name: params.backendBucketName,
     bucketName: bucket.name,
     enableCdn: params.enableCdn,
+    customResponseHeaders: customResponseHeadersOf(params.responseHeaders),
   });
 
   // The service agent exists only after a backend bucket is created: bind after it
@@ -94,6 +97,15 @@ export interface GoogleApiBackendParams {
   hostName: string;
   /** Headers added to the forwarded requests */
   headers: { name: string; value: string }[];
+  /** Headers added to the API's answers (customResponseHeaders); unset: none */
+  responseHeaders?: { name: string; value: string }[];
+}
+
+/** "Name: value" strings of customResponseHeaders; undefined when there are none */
+function customResponseHeadersOf(
+  headers: { name: string; value: string }[] | undefined,
+): string[] | undefined {
+  return headers && headers.length > 0 ? headers.map((h) => `${h.name}: ${h.value}`) : undefined;
 }
 
 /**
@@ -130,6 +142,7 @@ export function createGoogleApiBackend(
       `Host: ${params.hostName}`,
       ...params.headers.map((h) => `${h.name}: ${h.value}`),
     ],
+    customResponseHeaders: customResponseHeadersOf(params.responseHeaders),
   });
 }
 

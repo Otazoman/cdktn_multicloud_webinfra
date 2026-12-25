@@ -42,6 +42,7 @@ import { frontendSiteConfigs } from "../../../config/frontend/sites";
 import { FrontendDeliveryTargets } from "../../../constructs/frontend/deliverytypes";
 import { enabledBuiltSites } from "../enabledsites";
 import { API_PROBE_PATH, API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
+import { apiResponseHeaders, staticResponseHeaders } from "../securityheaders";
 import { createAzureCertRenewalJob } from "../../../constructs/container/azurecertjob";
 import {
   createAzureCertEnvironment,
@@ -728,8 +729,17 @@ export function createAzureStaticSites(
     const backends: AzureAppGwBackendConfig[] = [];
     const rewriteRuleSets: AzureAppGwRewriteRuleSet[] = [];
     plan.sites.forEach((p, i) => {
+      // Security response headers (src/stacks/frontend/securityheaders.ts): one
+      // rewrite rule set per site, on the listener's default route. HSTS with
+      // the gateway's certificate only.
+      const staticHeaders = staticResponseHeaders({ certificate: certificate.enabled });
+      const staticRewrite = staticHeaders.length > 0 ? `static-headers-${p.id}` : undefined;
+      if (staticRewrite) {
+        rewriteRuleSets.push({ name: staticRewrite, requestHeaders: [], responseHeaders: staticHeaders });
+      }
       // API route (src/config/frontend/sites.ts api): /api/* to the API of
-      // Azure, with the headers added by a rewrite rule set
+      // Azure, with the request headers (ORIGIN_VERIFY_TOKEN) and the API's
+      // response headers added by a rewrite rule set
       const route = apiRoutes[p.site.name];
       let pathRules: AzureAppGwPathRule[] | undefined;
       if (route) {
@@ -744,9 +754,15 @@ export function createAzureStaticSites(
           pickHostNameFromBackendAddress: false,
           probe: { path: API_PROBE_PATH, ...PROBE },
         });
-        const rewrite = route.headers.length > 0 ? `api-headers-${p.id}` : undefined;
+        const apiHeaders = apiResponseHeaders({ certificate: certificate.enabled });
+        const rewrite =
+          route.headers.length > 0 || apiHeaders.length > 0 ? `api-headers-${p.id}` : undefined;
         if (rewrite) {
-          rewriteRuleSets.push({ name: rewrite, requestHeaders: route.headers });
+          rewriteRuleSets.push({
+            name: rewrite,
+            requestHeaders: route.headers,
+            responseHeaders: apiHeaders,
+          });
         }
         pathRules = [
           { name: `api-${p.id}`, paths: API_ROUTE_PATHS, backendName: apiBackend, rewriteRuleSetName: rewrite },
@@ -773,6 +789,7 @@ export function createAzureStaticSites(
             sslCertificateName: sslName,
             defaultBackendName: p.id,
             pathRules,
+            rewriteRuleSetName: staticRewrite,
             hostNames: [
               p.hostName,
               ...(plan.publicName ? [plan.publicName.name] : []),
@@ -808,6 +825,7 @@ export function createAzureStaticSites(
           // A single site takes every request; several sites are told apart by Host
           hostNames: multi ? [p.hostName] : undefined,
           pathRules,
+          rewriteRuleSetName: staticRewrite,
         });
       }
     });

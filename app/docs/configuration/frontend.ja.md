@@ -55,6 +55,26 @@ api: { enabled: true },
 - AWS：`cloudfront.spaFallback: true` は API ルートと一緒に使えません。CloudFront のエラー応答が API の 403 と 404 の応答を置き換えてしまうため、synth はエラーで止まります。
 - Azure（Basic SKU）：ゲートウェイのバックエンドプールは最大 5 個です。API ルートを持つサイトは 2 個使うので、上限を超えると synth はエラーで止まります。Basic SKU がパスのルールとヘッダーの書き換えを受け付けるかは、まだ確認していません。実際のデプロイで確認してください。
 
+### セキュリティヘッダー（`securityheaders.ts`）
+
+`src/config/frontend/securityheaders.ts` は、フロントエンドの入口（CloudFront、Google のグローバルロードバランサー、Azure の Application Gateway）ごとに同じ応答ヘッダーを付けます。付ける先は、すべての静的サイトの静的ファイルと、`/api/*` です（`Cache-Control` は `/api/*` だけ）。サイトごとに変える仕組みはありません。`enabled: false` にすると付けなくなり、入口は以前と同じ応答を返します。
+
+| ヘッダー | 値 | 静的ファイル | `/api/*` |
+|---|---|---|---|
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'` | あり | あり |
+| `Strict-Transport-Security` | `max-age=31536000` | 証明書のあるサイトだけ | 証明書のあるサイトだけ |
+| `X-Content-Type-Options` | `nosniff` | あり | あり |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | あり | あり |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | あり | あり |
+| `X-Frame-Options` | `DENY` | あり | あり |
+| `Cache-Control` | `no-store` | なし | あり |
+
+- **Content-Security-Policy**: ページが読み込めるスクリプトとスタイルは、同じオリジンのファイルだけです。HTML の中の `<script>` と `<style>`、第三者のスクリプトやフォント（CDN、解析ツール）、`eval` は止まります。他のサイトによるフレームへの埋め込みや、他のオリジンへのフォームの送信も止まります。JavaScript が DOM に設定するスタイル（React の `style` プロパティ）は通る見込みです。変更の後は画面を確認してください。止まったリソースは、ブラウザーのコンソールにだけ表示されます。
+- ポリシーを変えるには、設定の `contentSecurityPolicy` を編集して、フロントエンドを deploy します（`CDKTN_STACKS=base,frontend cdktn deploy base frontend`）。deploy の後、`curl -sI https://<サイト>/` と `curl -s -o /dev/null -D - https://<サイト>/api/readyz` で上の表のヘッダーが付いていることを確かめ、ブラウザーでも画面を確認してください。
+- **HSTS**: HTTPS の応答だけに付き、証明書のあるサイトだけが付けます（Azure ではゲートウェイの証明書）。ブラウザーは、サイトのホスト名について 1 年間（31536000 秒）覚えます。`includeSubDomains` と `preload` は付けていません。そのため対象はホスト名だけで、ブラウザーの事前読み込みリストにも載りません。一度受け取ったブラウザーは、ヘッダーを外しても期限まで HTTPS だけで接続します。`includeSubDomains` を付ける前に、ドメイン配下のすべてのホスト名が HTTPS で応答することを確認してください。
+- **`/api/*`**: API の応答に `Cache-Control: no-store` を付け、ブラウザーやプロキシーに保存させません。アプリの JSON の応答には `content-type` だけが付いています。
+- **設定の場所**: AWS は、静的ファイル用（既定の動作）の応答ヘッダーのポリシーを CloudFront のディストリビューションごとに 1 つ作り、`/api/*` には専用のポリシーを付けます。CSP・HSTS・`nosniff`・Referrer・フレームのオプションはポリシーのセキュリティの設定に、`Permissions-Policy` と `Cache-Control` はカスタムヘッダーに入ります。Google は、サイトのバックエンドバケットと API のバックエンドサービスの `customResponseHeaders` に入ります。URL マップは複数のサイトで共有されるため変えていません。Azure は、リスナーの既定の経路に書き換えルールセット `static-headers-<サイト>`、`/api` のパスルールに `api-headers-<サイト>` を付けます（`ORIGIN_VERIFY_TOKEN` があれば、`api-headers-<サイト>` は `X-Origin-Verify` も付けます）。リダイレクト（HTTP から HTTPS）のリスナーには付けません。
+
 ### サイトの CI/CD（`cicd.ts`、機能 `frontendCicd`）
 
 `src/config/frontend/cicd.ts`（`frontendCicdConfig`）に、各クラウドがサイトをビルドしてアップロードする方法を書きます。`src/stacks/frontend/cicd.ts` が作り、`frontendstack.ts` から呼ばれます。各クラウドは、そのクラウドのサービスでフロントエンドのリポジトリをビルドし、環境のブランチへの push で、そのクラウドのサイトへアップロードします。VPC は使わず、鍵は保存しません。

@@ -33,6 +33,7 @@ import { isCloudEnabled, isFeatureEnabled } from "../../../config/features";
 import { FrontendDeliveryTargets } from "../../../constructs/frontend/deliverytypes";
 import { enabledBuiltSites } from "../enabledsites";
 import { API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
+import { apiResponseHeaders, staticResponseHeaders } from "../securityheaders";
 import { createGoogleCertificateMap, createGoogleGlobalCertificate } from "../../../constructs/certificates/googlemanagedssl";
 import {
   createGoogleStaticLb,
@@ -301,7 +302,8 @@ export function createGoogleStaticSites(
 
   // The API route of each site (src/config/frontend/sites.ts api)
   const apiRoutes = apiRoutesOf("google");
-  const apiOf = (p: PlannedSite): GoogleStaticLbSite["api"] => {
+  // certificate: the site's load balancer has a certificate (HSTS)
+  const apiOf = (p: PlannedSite, certificate: boolean): GoogleStaticLbSite["api"] => {
     const route = apiRoutes[p.site.name];
     if (!route) return undefined;
     const key = p.site.key ?? p.site.name;
@@ -311,12 +313,13 @@ export function createGoogleStaticSites(
       backendServiceName: defaultResourceName("google", "frontend-api-backend", key),
       hostName: route.hostName,
       headers: route.headers,
+      responseHeaders: apiResponseHeaders({ certificate }),
     });
     return { backendService, paths: API_ROUTE_PATHS };
   };
 
-  /** Bucket and backend bucket of a site */
-  const createSiteBucket = (p: PlannedSite) => {
+  /** Bucket and backend bucket of a site (certificate: see apiOf) */
+  const createSiteBucket = (p: PlannedSite, certificate: boolean) => {
     const key = p.site.key ?? p.site.name;
     return createGoogleStaticSiteBucket(scope, provider, {
       id: p.id,
@@ -329,6 +332,7 @@ export function createGoogleStaticSites(
       mainPageSuffix: p.site.website?.mainPageSuffix ?? "index.html",
       notFoundPage: p.site.website?.notFoundPage ?? (p.site.spaFallback ? "index.html" : undefined),
       labels: p.site.labels,
+      responseHeaders: staticResponseHeaders({ certificate }),
     });
   };
 
@@ -381,7 +385,7 @@ export function createGoogleStaticSites(
           `(certificateConfig.enabled: true).`,
       );
     }
-    const bucket = createSiteBucket(p);
+    const bucket = createSiteBucket(p, certificate.enabled);
     const key = site.key ?? site.name;
     const lb = createLoadBalancer(scope, provider, {
       id: `site-${p.id}`,
@@ -391,7 +395,12 @@ export function createGoogleStaticSites(
       zoneOfHost: (host) => zoneOfDomain(publicZoneOf(site.name, host, CONFIG_FILE)),
       publicName: publicName ? { ...publicName, provider: providers.aws } : undefined,
       sites: [
-        { key: slugOf(key), hostName: p.hostName, backendBucket: bucket.backendBucket, api: apiOf(p) },
+        {
+          key: slugOf(key),
+          hostName: p.hostName,
+          backendBucket: bucket.backendBucket,
+          api: apiOf(p, certificate.enabled),
+        },
       ],
       hostRules: false,
     });
@@ -426,7 +435,7 @@ export function createGoogleStaticSites(
           `which is supported only on a dedicated load balancer (entry: { type: "dedicated" } in ${CONFIG_FILE}).`,
       );
     }
-    const buckets = sites.map((p) => createSiteBucket(p));
+    const buckets = sites.map((p) => createSiteBucket(p, certificate.enabled));
     const lbKey = lbSettings.key ?? lbSettings.name;
     const lb = createLoadBalancer(scope, provider, {
       id: `lb-${idPart(lbKey)}`,
@@ -439,7 +448,7 @@ export function createGoogleStaticSites(
         key: slugOf(p.site.key ?? p.site.name),
         hostName: p.hostName,
         backendBucket: buckets[i].backendBucket,
-        api: apiOf(p),
+        api: apiOf(p, certificate.enabled),
       })),
       hostRules: true,
       labels: lbSettings.labels,
