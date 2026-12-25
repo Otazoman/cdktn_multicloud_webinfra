@@ -9,6 +9,7 @@
 // zone, and the weighted records come last (they need the clouds' endpoints).
 // ---------------------------------------------------------------------------
 
+import { Route53HealthCheck } from "@cdktn/provider-aws/lib/route53-health-check";
 import { Route53Record } from "@cdktn/provider-aws/lib/route53-record";
 import { Route53Zone } from "@cdktn/provider-aws/lib/route53-zone";
 import { Construct } from "constructs";
@@ -258,14 +259,16 @@ export function publicNamesByCloud(
 /**
  * Health check and weighted A (or alias) record per cloud of a public name.
  * Each record has its own set identifier (the cloud), weight and health check.
+ * Returns the health checks by cloud (monitoring of the API through the entry).
  */
 export function createFrontendPublicRecords(
   scope: Construct,
   providers: Providers,
   zone: FrontendPublicZone,
   endpoints: FrontendCloudEndpoint[],
-): void {
+): Partial<Record<FrontendCloud, Route53HealthCheck>> {
   const { spec } = zone;
+  const healthChecks: Partial<Record<FrontendCloud, Route53HealthCheck>> = {};
   // A cloud without an endpoint is disabled (src/config/commonsettings.ts): it is
   // not in the weighted set. The built static sites were checked at synthesis.
   const served = spec.clouds.filter(({ cloud }) =>
@@ -289,6 +292,7 @@ export function createFrontendPublicRecords(
       requestInterval: spec.requestInterval,
       failureThreshold: spec.failureThreshold,
     });
+    healthChecks[cloud] = healthCheck;
     const id = `frontend-public-${idPart(spec.name)}-${cloud}`;
     const common = {
       provider: providers.aws,
@@ -318,4 +322,5 @@ export function createFrontendPublicRecords(
       });
     }
   }
+  return healthChecks;
 }

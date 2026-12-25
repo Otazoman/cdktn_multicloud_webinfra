@@ -15,6 +15,14 @@ const apiHealthCheckPath = "/";
 export interface AwsAlbSettings
   extends Omit<AlbConfig, "securityGroupIds" | "subnetIds"> {
   build: boolean;
+  /**
+   * FEAT-09 §2: the primary listener answers 403 without the X-Origin-Verify
+   * header (ORIGIN_VERIFY_TOKEN, src/config/shared/apicontainer.ts originVerify),
+   * so only the frontend entries reach the API. Needs the token; unset or
+   * false: no check. The ALB uptime check of /readyz cannot send the header,
+   * so it is skipped (src/stacks/backend/clouds/aws/monitoring.ts).
+   */
+  verifyOrigin?: boolean;
   securityGroupNames: string[];
   subnetNames: string[];
   dnsConfig?: { subdomain: string; fqdn?: string };
@@ -36,6 +44,7 @@ export const albConfigs: AwsAlbSettings[] = [
   {
     name: "managed-https-alb",
     build: true,
+    verifyOrigin: true,
     internal: false,
     securityGroupNames: ["alb-sg"],
     subnetNames: ["my-aws-vpc-public-subnet1a", "my-aws-vpc-public-subnet1c"],
@@ -102,9 +111,11 @@ export const albConfigs: AwsAlbSettings[] = [
   },
 
   // 2. Pattern: Plain HTTP (Public IP access for Blue/Green)
+  // The X-Origin-Verify value travels in clear text over HTTP: not for production.
   {
     name: "plain-http-alb",
     build: false,
+    verifyOrigin: true,
     internal: false,
     securityGroupNames: ["alb-sg"],
     subnetNames: ["my-aws-vpc-public-subnet1a", "my-aws-vpc-public-subnet1c"],

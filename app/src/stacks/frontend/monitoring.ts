@@ -9,6 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { CloudwatchMetricAlarm } from "@cdktn/provider-aws/lib/cloudwatch-metric-alarm";
+import { Route53HealthCheck } from "@cdktn/provider-aws/lib/route53-health-check";
 import { MonitoringAlertPolicy } from "@cdktn/provider-google/lib/monitoring-alert-policy";
 import { MonitoringNotificationChannel } from "@cdktn/provider-google/lib/monitoring-notification-channel";
 import { MonitoringUptimeCheckConfig } from "@cdktn/provider-google/lib/monitoring-uptime-check-config";
@@ -20,7 +21,10 @@ import { isFeatureEnabled } from "../../config/features";
 import { azureFrontendHasLetsEncrypt } from "./azure/staticsites";
 import { frontendAzureNetworkConfig } from "../../config/frontend/azure/network";
 import { frontendNotifications } from "../../config/frontend/notification";
+import { frontendSiteConfigs } from "../../config/frontend/sites";
+import { apiContainerConfig } from "../../config/shared/apicontainer";
 import { PROJECT_NAME } from "../../config/shared/google/common";
+import { buildStage } from "../../loaders/buildstage";
 import { Providers } from "../../providers/providers";
 import { idPart, resourceName } from "../../utils/naming";
 
@@ -70,6 +74,70 @@ export function createFrontendAwsCertAlarms(
       alarmActions: [topic.arn],
       okActions: [topic.arn],
     });
+  }
+}
+
+/** The API health check of a site through its public name (AWS): the cloud's health check */
+export interface FrontendApiHealthCheck {
+  site: string;
+  healthCheck: Route53HealthCheck;
+}
+
+/**
+ * Alarm on the AWS API's health check through the public name (/api/readyz,
+ * FEAT-09 §4), per site with the API route. The AWS API requires the origin
+ * header, so the ALB's own uptime check cannot watch it. Created only with
+ * ORIGIN_VERIFY_TOKEN from build stage 3 (the API answers /readyz from stage 3).
+ */
+export function createFrontendApiHealthAlarms(
+  scope: Construct,
+  providers: Providers,
+  checks: FrontendApiHealthCheck[],
+): void {
+  const { apiHealth } = frontendNotifications.aws;
+  if (checks.length === 0 || !apiHealth.enabled) return;
+  if (apiContainerConfig.originVerify.token === undefined || buildStage() < 3) return;
+  const usEast1 = providers.awsUsEast1();
+  const topics = createAwsSnsTopics(scope, usEast1, [
+    {
+      key: "frontend-api-health",
+      name: apiHealth.topicName,
+      emails: frontendNotifications.emails,
+    },
+  ]);
+  const topic = topics["frontend-api-health"];
+  for (const check of checks) {
+    new CloudwatchMetricAlarm(scope, `frontend-api-health-${idPart(check.site)}`, {
+      provider: usEast1,
+      alarmName: `${PROJECT_NAME}-frontend-api-health-${idPart(check.site)}`,
+      alarmDescription: `The API of frontend site ${check.site} is not healthy through its public name (/api/readyz, AWS)`,
+      namespace: "AWS/Route53",
+      metricName: "HealthCheckStatus",
+      dimensions: { HealthCheckId: check.healthCheck.id },
+      statistic: "Minimum",
+      period: 60,
+      evaluationPeriods: 1,
+      comparisonOperator: "LessThanThreshold",
+      threshold: 1,
+      alarmActions: [topic.arn],
+      okActions: [topic.arn],
+    });
+  }
+}
+
+/**
+ * A site whose API is served by AWS but which has no public name: its AWS API
+ * is not watched through the entry (no health check of /api/readyz).
+ */
+export function warnAwsApiWithoutPublicName(): void {
+  if (!isFeatureEnabled("aws", "frontend")) return;
+  for (const site of frontendSiteConfigs.filter(
+    (s) => s.build && s.api?.enabled && s.clouds.aws && !s.publicName,
+  )) {
+    console.warn(
+      `⚠️  Warning: frontend site "${site.name}" (src/config/frontend/sites.ts) serves the AWS API but has no ` +
+        "publicName: the AWS API is not watched through the entry. Set publicName to watch it.",
+    );
   }
 }
 

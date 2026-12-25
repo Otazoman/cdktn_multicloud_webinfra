@@ -52,8 +52,15 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
     );
     const awsAlbs: AwsAlbResourcesWithDns[] = albConfigs
       .filter((config) => config.build)
-      .map((config) => {
+      .map(({ verifyOrigin, ...config }) => {
         let certificateArn: string | undefined;
+        // FEAT-09 §2: the header every request must carry (src/config/shared/aws/albs.ts verifyOrigin).
+        // verifyOrigin itself is not passed to the construct.
+        const originToken = apiContainerConfig.originVerify.token;
+        const requiredHeader =
+          verifyOrigin && originToken !== undefined
+            ? { name: apiContainerConfig.originVerify.header, value: originToken }
+            : undefined;
 
         if (
           config.certificateConfig &&
@@ -139,6 +146,7 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
               ...config.listenerConfig,
               certificateArn,
             },
+            requiredHeader,
             securityGroupIds: config.securityGroupNames.map((name) =>
               getSecurityGroupId(name),
             ),
@@ -575,6 +583,8 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
           c.listenerConfig.protocol === "HTTPS",
           awsAlbs[i].alb.dnsName,
           c.dnsConfig?.fqdn,
+          // The uptime check cannot send the header (FEAT-09 §4)
+          Boolean(c.verifyOrigin && apiContainerConfig.originVerify.token !== undefined),
         ),
       );
 

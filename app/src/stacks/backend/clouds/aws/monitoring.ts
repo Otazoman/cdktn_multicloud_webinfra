@@ -172,11 +172,23 @@ export function createAwsMonitoring(ctx: AwsBuildContext): void {
  * Uptime checks (awsAlertingConfig.uptimeCheck): a Route 53 health check of
  * /readyz per built ALB, from build stage 3. Their metrics exist only in
  * us-east-1, so the alarms and their SNS topics are created there.
+ * An ALB that requires the X-Origin-Verify header (FEAT-09 §4) gets none: the
+ * health check cannot send it. The frontend's check through the entry covers it.
  */
 function createAwsUptimeChecks(ctx: AwsBuildContext): void {
   const uptime = awsAlertingConfig.uptimeCheck;
-  const targets = apiHealthTargets(ctx.scope, "aws");
-  if (!uptime.enabled || buildStage() < 3 || targets.length === 0) {
+  if (!uptime.enabled || buildStage() < 3) {
+    return;
+  }
+  const allTargets = apiHealthTargets(ctx.scope, "aws");
+  const targets = allTargets.filter((target) => !target.requiresHeader);
+  if (allTargets.some((target) => target.requiresHeader) && !isFeatureEnabled("aws", "frontend")) {
+    console.warn(
+      "⚠️  Warning: the AWS API is behind the origin check (verifyOrigin in src/config/shared/aws/albs.ts) " +
+        "and the AWS frontend is off: nothing watches the AWS API from the internet. The ALB alarms remain.",
+    );
+  }
+  if (targets.length === 0) {
     return;
   }
   const provider = ctx.awsUsEast1Provider();

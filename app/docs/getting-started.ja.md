@@ -81,7 +81,7 @@ cdktn get    # .gen/ を生成する（Azure DevOps の provider、cdktf.json）
 | `ALERT_EMAILS` | すべてのクラウドのアラート（`features.alerting`）を受け取るアドレス（カンマ区切り）。Git に入れない。AWS は最初に各アドレスへ確認のメールを送る |
 | `FRONTEND_ALERT_EMAILS` | 任意。フロントエンドのアラート（証明書の期限、更新ジョブ）を受け取るアドレス（カンマ区切り）。空のときは `ALERT_EMAILS` を使う。Git に入れない（`src/config/frontend/notification.ts`） |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Azure の VM から Key Vault に DB のシークレットを入れるユーザーのオブジェクト ID（カンマ区切り）。`az ad signed-in-user show --query id -o tsv` で確認できる。ないと `az keyvault secret set` が `ForbiddenByRbac` で失敗する。秘密の値ではないが、テナントごとの値なので Git に入れない |
-| `ORIGIN_VERIFY_TOKEN` | 任意。フロントエンドが API に送る `X-Origin-Verify` ヘッダーの値（`openssl rand -hex 32` で作る）。空のときは API がヘッダーを確認しない。Git に入れない。[operations.ja.md](operations.ja.md) の「シークレット」を参照 |
+| `ORIGIN_VERIFY_TOKEN` | 任意。フロントエンドが API に送る `X-Origin-Verify` ヘッダーの値（`openssl rand -hex 32` で作る）。英字と数字だけの 32 〜 128 文字。空のときは API がヘッダーを確認しない。Git に入れない。[operations.ja.md](operations.ja.md) の「シークレット」を参照 |
 | `SESSION_SECRET` | 書籍管理アプリの API のログインのセッションに署名する鍵（32 バイト以上。`openssl rand -hex 32` で作る）。dbs のあるクラウドで必要。すべてのクラウドで同じ値。Git に入れない。[operations.ja.md](operations.ja.md) の「セッションの秘密鍵と許可するオリジン」を参照 |
 | `ALLOWED_ORIGIN` | 任意。API が POST リクエストで受け付けるフロントエンドのオリジン（例: `https://feweb.example.com`）。空のときは既定値 `https://<サイトの公開名>`（`src/config/shared/frontendname.ts`）。Git に入れない |
 

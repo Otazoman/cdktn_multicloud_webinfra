@@ -150,7 +150,7 @@ deployed the same way at every stage.
 | 5 | `npm run build-stage -- 2`, then `cdktn deploy base backend frontend`. A cluster without the private DNS (`hostZones` off): `npm run build-stage -- 2 --azure-db-ip <ip>` (below) | cdktn container |
 | 6 | Set up the databases (application repository, getting-started): a cluster with `scripts/cluster-setup.sh <cloud>` on one VM, clouds alone with `scripts/node-setup.sh <cloud>` on each cloud's VM. Without the private DNS, put the line the deploy printed (output `cluster-setup-hosts`) before the command | VM |
 | 7 | Deploy the API: right after the infrastructure is built there is no new commit to merge and the registries are empty, so run each cloud's pipeline once (application repository: getting-started, "Deploy"). Pipelines: `api-service-cicd` (`src/config/backend/aws/cicd.ts`), `github-push-trigger` (`src/config/backend/google/cicd.ts`), `multicloud-api-deploy` (`src/config/shared/azure/cicd.ts`). The build results are emailed (Azure DevOps to the person who ran it; AWS and Google Cloud to `ALERT_EMAILS`, "Alerting" below) | Cloud Shell, Azure DevOps |
-| 8 | `npm run build-stage -- 3`, then `cdktn deploy base backend frontend`: the load balancers and platforms use `/readyz` and `/healthz`, and the journal pruning jobs are created. Every deploy prints the API's health check URL behind each load balancer (output `api-health-urls`; `cdktn output` prints it again) | cdktn container |
+| 8 | `npm run build-stage -- 3`, then `cdktn deploy base backend frontend`: the load balancers and platforms use `/readyz` and `/healthz`, and the journal pruning jobs are created. Every deploy prints the API's health check URL behind each load balancer (output `api-health-urls`; `cdktn output` prints it again). On AWS with the origin check (`verifyOrigin`), the URL answers 403 without the `X-Origin-Verify` header: call it with `curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" <url>` | cdktn container |
 
 Later releases of the API need no `cdktn deploy`: merging into the
 environment's branch is enough. The stage stays 3.
@@ -372,7 +372,8 @@ repository, `src/config/shared/notifications.ts`); every cloud's notification ta
 | `<load balancer>-5xx` | `HTTPCode_ELB_5XX_Count` and `HTTPCode_Target_5XX_Count` of the ALB | `request_count` of the regional load balancer with response code class 500 | `ResponseStatus` of the Application Gateway, `HttpStatusGroup` 5xx | 10 or more 5xx responses within 5 minutes (from the load balancer, e.g. no healthy API, or from the API) |
 | `<load balancer>-latency` | p95 of the ALB's `TargetResponseTime` | p95 of the regional load balancer's `total_latencies` | Average of the Application Gateway's `ApplicationGatewayTotalTime` (the metric has no percentiles) | The response time is above 1 second over 5 minutes |
 | `<gateway>-unhealthy-hosts` | — (the uptime check covers it) | — (the uptime check covers it) | `UnhealthyHostCount` of the Application Gateway | The gateway has an unhealthy backend (API replica) over 5 minutes |
-| `<load balancer>-uptime` (from build stage 3) | Route 53 health check of `/readyz` (every 30 s, unhealthy after 3 failures), alarm in us-east-1 | Uptime check of `/readyz` (every 60 s, from Google's checker regions) | Application Insights standard test of `/readyz` (every 5 minutes, from 3 locations) | AWS: the health check is unhealthy. Google: more than 1 region fails for 2 minutes. Azure: 2 or more locations fail. Notices the API is down even without traffic |
+| `<load balancer>-uptime` (from build stage 3) | Route 53 health check of `/readyz` (every 30 s, unhealthy after 3 failures), alarm in us-east-1; none for an ALB with the origin check (`verifyOrigin`, see below) | Uptime check of `/readyz` (every 60 s, from Google's checker regions) | Application Insights standard test of `/readyz` (every 5 minutes, from 3 locations) | AWS: the health check is unhealthy. Google: more than 1 region fails for 2 minutes. Azure: 2 or more locations fail. Notices the API is down even without traffic |
+| `<site>-api-health` (AWS frontend; from build stage 3 with `ORIGIN_VERIFY_TOKEN`) | Route 53 health check of `/api/readyz` through the site's public name (the AWS record), alarm in us-east-1 | — | — | The AWS API does not answer through the entry. Covers an AWS ALB that requires the header, which its own uptime check cannot send |
 | Build results (with the `cicd` feature) | EventBridge rule on the CodeBuild project's state changes (`SUCCEEDED`, `FAILED`, `STOPPED`) to the SNS topic (`buildNotifications`) | Log-match alert policies on the Cloud Build logs: `cloud-build-succeeded` (`DONE`), `cloud-build-failed` (lines starting with `ERROR`); at most one email per 5 minutes each | — (Azure DevOps emails the person who ran the pipeline) | A CI/CD build ends |
 
 `api-errors` is created from build stage 3 only (the placeholder image of stages 1 and 2 logs `failed` for scanner requests).
@@ -394,6 +395,8 @@ IP; the certificate is not checked). They are created only from build stage
 not replace them: it changes the number of replicas with the load, but does
 not report replicas that fail to start or an API that is down without
 traffic.
+
+On AWS, an ALB with the origin check (`verifyOrigin` in `src/config/shared/aws/albs.ts`) gets no uptime check: its health check cannot send the header, and the ALB answers 403 without it. The `<site>-api-health` alarm of the frontend (above) checks `/api/readyz` through the public name instead. It needs `publicName` on the site; without it, the synthesis warns that the AWS API is not watched through the entry.
 
 When an alert fires, look at the API's logs: AWS CloudWatch Logs
 `/aws/ecs/api-service`, Google Cloud Logging (Cloud Run service
@@ -614,8 +617,16 @@ unzip -q awscliv2.zip && sudo ./aws/install --update
 `X-Origin-Verify` header. The frontend entries (CloudFront, the Google global
 load balancer and the Azure Application Gateway) add this header when they
 forward `/api/*` to the API of the same cloud. The API answers 403 to requests
-without it, except `GET /`, `/healthz` and `/readyz`. When the variable is
-unset, cdktn creates nothing and the API does not check the header.
+without it, except `GET /`, `/healthz` and `/readyz`. On AWS the load balancer
+checks it first (`verifyOrigin` in `src/config/shared/aws/albs.ts`): the ALB
+answers 403 to every request without it, on every path, including `/healthz` and
+`/readyz`, so there is no path to the API on AWS that skips the check. When the
+variable is unset, cdktn creates nothing and neither the load balancer nor the
+API checks the header.
+
+The value must be 32 to 128 letters and digits (the ALB matches header values
+case-insensitively and treats `*` and `?` as wildcards). The synthesis stops with
+an error otherwise, in every environment; the error does not print the value.
 
 Generate the value once and keep it in `.env.<env>` (not in Git):
 
@@ -629,7 +640,7 @@ value and keeps it up to date; you do not set it from the work VM.
 
 | Cloud | Where the value is kept |
 |---|---|
-| AWS | Secrets Manager secret `<PROJECT_NAME>-aws-secret-origin-verify-token` |
+| AWS | Secrets Manager secret `<PROJECT_NAME>-aws-secret-origin-verify-token`, and the condition of the ALB's listener rule (readable by anyone who may view the rules) |
 | Google Cloud | Secret Manager secret `<PROJECT_NAME>-google-secret-origin-verify-token` |
 | Azure | Secret `origin-verify-token` of the API Container App. The Key Vault is reachable only through its private endpoint, so the value is not stored there |
 
@@ -642,7 +653,7 @@ To rotate the value:
 
 1. Change `ORIGIN_VERIFY_TOKEN` in `.env.<env>`.
 2. Deploy the backend stack. Then deploy the frontend stack, whose entries send
-   the header.
+   the header. On AWS the load balancer takes the new value with the backend stack.
 3. Make the API read the new value:
    - AWS: run the CI/CD pipeline. It registers the task definition from the
      latest revision, which cdktn has updated.
@@ -654,13 +665,19 @@ To rotate the value:
      az containerapp revision restart --name <app> --resource-group <rg> --revision <active-revision>
      ```
 
-Requests can get 403 for a short time during the change. This is accepted.
+Requests through the entries can get 403 for a short time during the change: on
+AWS from the backend deploy (the ALB changes at once) until the frontend deploy has
+propagated and the API runs with the new value (step 3), elsewhere while the entries
+and the API still differ. This is accepted. Doing the three steps without a pause
+keeps the window short.
 
 Operators who call the API directly send the header with the value from
-`.env.<env>`. Health checks need no header:
+`.env.<env>`. On AWS the health endpoints need it too (the ALB answers 403
+without it); on Google Cloud and Azure they need none:
 
 ```bash
 curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<cloud domain>/graphql ...
+curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<AWS domain>/readyz
 ```
 
 ### Session secret and allowed origin (`SESSION_SECRET`, `ALLOWED_ORIGIN`)

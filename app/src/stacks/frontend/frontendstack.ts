@@ -9,10 +9,13 @@ import { createFrontendCicd, emptyDeliveryTargets } from "./cicd";
 import { createProviders } from "../../providers/providers";
 import { validateApiAllowedOrigin } from "./apiroute";
 import {
+  createFrontendApiHealthAlarms,
   createFrontendAwsCertAlarms,
   createFrontendCertJobAlert,
   createFrontendGoogleSslMonitoring,
   createFrontendLogWorkspace,
+  FrontendApiHealthCheck,
+  warnAwsApiWithoutPublicName,
 } from "./monitoring";
 import {
   createFrontendPublicRecords,
@@ -69,7 +72,13 @@ export class FrontendStack extends TerraformStack {
 
     // ── Weighted records of the public names (after the clouds' endpoints)
     const endpoints = frontendCloudEndpoints({ aws, google, azure });
-    publicZones.forEach((zone) => createFrontendPublicRecords(this, providers, zone, endpoints));
+    const apiHealthChecks: FrontendApiHealthCheck[] = [];
+    publicZones.forEach((zone) => {
+      const healthChecks = createFrontendPublicRecords(this, providers, zone, endpoints);
+      if (healthChecks.aws && zone.spec.site.api?.enabled) {
+        apiHealthChecks.push({ site: zone.spec.site.name, healthCheck: healthChecks.aws });
+      }
+    });
 
     // ── Certificate expiry and renewal monitoring (src/config/frontend/notification.ts)
     createFrontendAwsCertAlarms(
@@ -83,5 +92,7 @@ export class FrontendStack extends TerraformStack {
       google.filter((e) => e.certificate).map((e) => ({ key: e.site, hostName: e.hostName })),
     );
     createFrontendCertJobAlert(this, providers, azureLogs);
+    createFrontendApiHealthAlarms(this, providers, apiHealthChecks);
+    warnAwsApiWithoutPublicName();
   }
 }

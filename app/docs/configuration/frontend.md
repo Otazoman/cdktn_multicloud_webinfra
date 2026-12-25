@@ -48,7 +48,7 @@ What is created for each cloud:
 
 **Header**: when `ORIGIN_VERIFY_TOKEN` is set in `.env.<env>`, the entries add `X-Origin-Verify: <value>` to the forwarded requests. The API, with the same value, rejects requests without it. When the variable is unset, no header is added and the API does not check it. See "Origin verify token" in [../operations.md](../operations.md).
 
-**Health check**: a site with `api` checks `/api/readyz` by default, so a cloud whose API is down also leaves the weighted records of the public name. Other sites check `/`. `healthCheck.path` overrides either default.
+**Health check**: a site with `api` checks `/api/readyz` by default, so a cloud whose API is down also leaves the weighted records of the public name. Other sites check `/`. `healthCheck.path` overrides either default. On AWS, with `ORIGIN_VERIFY_TOKEN` set and from build stage 3, an alarm in us-east-1 (`frontendNotifications.aws.apiHealth` in `src/config/frontend/notification.ts`) watches this check and notifies the frontend recipients. It stands in for the ALB's own uptime check, which cannot send the header. A site with `api` and no `publicName` gets a warning: its AWS API is then not watched through the entry.
 
 **Limits**:
 

@@ -183,6 +183,13 @@ export function apiLocalDbHost(
 /** SESSION_SECRET must be at least this many bytes */
 const SESSION_SECRET_MIN_BYTES = 32;
 
+/**
+ * ORIGIN_VERIFY_TOKEN: letters and digits only, 32 to 128 characters. The ALB
+ * matches header values case-insensitively and treats * and ? as wildcards
+ * (FEAT-09 §3); the limit is the ALB's header value length.
+ */
+const ORIGIN_VERIFY_TOKEN_PATTERN = /^[A-Za-z0-9]{32,128}$/;
+
 /** The settings the API container checks at synthesis (values only; no secret is printed) */
 export interface ApiContainerSettingValues {
   originVerifyToken?: string;
@@ -219,6 +226,11 @@ export function apiContainerSettingProblems(
     missing.push(
       "ORIGIN_VERIFY_TOKEN is not set: the frontend sends no X-Origin-Verify header and the API " +
         "does not check it (.env.<env>)",
+    );
+  } else if (!ORIGIN_VERIFY_TOKEN_PATTERN.test(values.originVerifyToken)) {
+    errors.push(
+      "ORIGIN_VERIFY_TOKEN must be 32 to 128 letters and digits (.env.<env>; create it with: " +
+        "openssl rand -hex 32). The value is not shown.",
     );
   }
 

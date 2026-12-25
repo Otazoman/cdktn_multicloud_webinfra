@@ -149,6 +149,7 @@ git show <commit>^:app/src/config/backend/aws/aurorards/postgresparameters.ts > 
 | `build` | 作る | `boolean` | **必須** | HTTPS のパターンと HTTP だけのパターンを 2 つの項目として残し、`build` で切り替える |
 | `name`、`key` | ALB の名前、Terraform のアドレスのキー | 文字列 | **必須**、key = `name` | |
 | `internal` | 内部向けの ALB | `boolean` | **必須** | |
+| `verifyOrigin` | 主のリスナーは `X-Origin-Verify` ヘッダー（`ORIGIN_VERIFY_TOKEN`）がない要求に 403 を返し、ECS の Blue/Green が切り替える優先度 1 のルールは、すべてのパスではなくそのヘッダーに一致する。主のリスナーの `listenerRules` にもヘッダーの条件が入る | `boolean` | なし（確認しない） | トークンが要る。トークンがなければ何もしない。両方のエントリで `true`。`plain-http-alb`（HTTP）は値を平文で送るため、本番では使わない。このような ALB には `/readyz` の死活監視を作らない（`uptimeCheck`） |
 | `securityGroupNames`、`subnetNames` | セキュリティグループとサブネット | 名前 | **必須** | |
 | `dnsConfig.subdomain`、`dnsConfig.fqdn` | 公開ゾーンとレコード名 | 文字列 | — | `PUBLIC_DOMAIN` から作る。`features.dns` が有効でゾーンがあるとき、A（エイリアス）レコードを作る |
 | `certificateConfig.enabled` | 証明書を使う | `boolean` | — | |
@@ -228,7 +229,7 @@ git show <commit>^:app/src/config/backend/aws/aurorards/postgresparameters.ts > 
 | `notificationTargets[]` | SNS のトピック | `{ key, name?, emails[], tags? }` | `ALERT_EMAILS` を使う `ops` | `name` の既定は `<PROJECT_NAME>-aws-alerts-<key>`。受信者はそれぞれ、サブスクリプションの確認メールで承認する必要がある |
 | `metricFilters[]` | ログのメトリクスフィルター | `{ name, key?, logGroupName, pattern, metricName, metricNamespace, value?, defaultValue? }` | `[]` | `logGroupName` は `cloudwatchlogs.ts` にあること。`value` の既定は `"1"` |
 | `alarms[]` | メトリクスのアラーム | `{ alarmName, key?, namespace, metricName, dimensions, statistic \| extendedStatistic, comparisonOperator, threshold, period, evaluationPeriods, notify?, notifyOnOk?, loadBalancer?, dbs?, enabled? }` | API のエラー、削除ジョブと確認ジョブの失敗、Aurora のトランザクションログ（`TransactionLogsDiskUsage` が 1 GiB 超。`dbs`）、各 ALB の 5xx と応答の時間（`TargetResponseTime` の p95 が 1 秒超）（[operations.ja.md](../operations.ja.md) の「アラート」） | `loadBalancer`：`albs.ts` の ALB の名前。その ALB が作られているときだけ、`LoadBalancer` のディメンションを付けて作る。`dbs`：`dbs` 機能が有効なときだけ作る。`extendedStatistic`：`statistic` の代わりに `p95` などのパーセンタイル。`enabled: false`：作らない |
-| `uptimeCheck` | 作られている ALB ごとに `/readyz` の Route 53 のヘルスチェック、アラームは us-east-1（構築の段階 3 から） | `{ enabled, requestInterval, failureThreshold, notify[] }` | `true`、`30`、`3`、`ops` | `requestInterval`：30 秒か 10 秒。ヘルスチェックの指標がある us-east-1 に、アラームと SNS のトピック（`notify` の通知先。サブスクリプションの確認も別に必要）を作る |
+| `uptimeCheck` | 作られている ALB ごとに `/readyz` の Route 53 のヘルスチェック、アラームは us-east-1（構築の段階 3 から） | `{ enabled, requestInterval, failureThreshold, notify[] }` | `true`、`30`、`3`、`ops` | `requestInterval`：30 秒か 10 秒。ヘルスチェックの指標がある us-east-1 に、アラームと SNS のトピック（`notify` の通知先。サブスクリプションの確認も別に必要）を作る。`verifyOrigin` の ALB（トークンあり）にはヘルスチェックを作らない（ヘッダーを送れないため。[operations.ja.md](../operations.ja.md) の「アラート」を参照） |
 | `buildNotifications` | CI/CD のビルドの結果のメール（作られている CodeBuild のプロジェクトの EventBridge のルールから SNS へ） | `{ states[], notify[] }` または `undefined` | `SUCCEEDED`・`FAILED`・`STOPPED` を `ops` へ | `cicd` が有効なときに作る。EventBridge が送信できるトピックのポリシーを付ける（既定の許可も残すので、CloudWatch のアラームの通知も続く） |
 
 ### ログのアーカイブ（機能 `logArchive`、`awsLogArchiveConfig`）

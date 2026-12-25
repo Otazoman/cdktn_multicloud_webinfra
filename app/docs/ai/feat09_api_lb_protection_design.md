@@ -55,7 +55,15 @@
 
 ## 5. AWS（ALB）
 
-現状（確認済み）:
+**実装済み（2026-12-25、構築で未確認）**: 実装したファイル:
+- `src/constructs/loadbalancer/awsalb.ts`: `requiredHeader`。主のリスナーの既定の動作は 403（`application/json`、`{"status":"forbidden"}`）、優先度 1 のルールの条件はヘッダー。主のリスナーの `listenerRules` にもヘッダーの条件を足す。
+- `src/config/shared/aws/albs.ts`: `verifyOrigin`（両方のエントリで `true`。`plain-http-alb` は平文のため本番では使わない）。
+- `src/stacks/backend/clouds/aws/container.ts`: `requiredHeader` を渡す（トークンがあるときだけ）。`src/stacks/backend/clouds/healthurls.ts`: 出力 `api-health-urls` の説明に 403 の注記。
+- `src/stacks/backend/clouds/apicontainer.ts`: トークンの形式（英数字 32〜128 文字、どの環境でもエラー）。
+- 死活監視: `src/stacks/backend/clouds/aws/monitoring.ts`（ヘッダーを要求する ALB は作らない。AWS のフロントエンドがなければ警告）、`src/stacks/frontend/monitoring.ts`（`createFrontendApiHealthAlarms`、`warnAwsApiWithoutPublicName`）、`src/stacks/frontend/publicname.ts`（ヘルスチェックを返す）、`src/stacks/frontend/frontendstack.ts`、`src/config/frontend/notification.ts`（`aws.apiHealth`）。
+- テスト: `__tests__/backend/originverify.test.ts`、`__tests__/frontend/frontendapihealth.test.ts`、`__tests__/backend/apicontainer.test.ts`（トークンの検査）。
+
+現状（確認済み。実装前の記述）:
 - 本番のリスナーの既定の動作は `forward`（`src/config/shared/aws/albs.ts`）。`listenerRules` は空。
 - `src/constructs/loadbalancer/awsalb.ts:221` が、`forward` のリスナーごとに優先度 1 の「`/*` に一致する」ルールを作る（ECS の Blue/Green 用。`lifecycle.ignore_changes = action` は 230 行）。
 - API の ECS は `BLUE_GREEN`（`src/config/backend/aws/ecs.ts:70`）。`productionListenerRule` にこのルールの ARN を渡す（`src/stacks/backend/clouds/aws/container.ts:218`）。
