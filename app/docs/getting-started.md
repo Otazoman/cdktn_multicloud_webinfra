@@ -104,6 +104,8 @@ Set these values in the same `.env.<env>` file as the credentials (section 2;
 | `FRONTEND_ALERT_EMAILS` | Optional. Addresses that receive the frontend alerts (certificate expiry, renewal job), comma-separated. If empty, `ALERT_EMAILS` is used. Kept out of Git (`src/config/frontend/notification.ts`) |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Object IDs (comma-separated) of the users who set the database secrets in the Azure Key Vault from the Azure VM: `az ad signed-in-user show --query id -o tsv`. Without it, `az keyvault secret set` fails with `ForbiddenByRbac`. Not secret, but tenant-specific and kept out of Git |
 | `ORIGIN_VERIFY_TOKEN` | Optional. Value of the `X-Origin-Verify` header that the frontend sends to the API (`openssl rand -hex 32`). Empty: the API does not check the header. Kept out of Git. See [operations.md](operations.md), "Secrets" |
+| `SESSION_SECRET` | Key that signs the login sessions of the books app's API (at least 32 bytes, `openssl rand -hex 32`). Required on a cloud with a database; the same value in every cloud. Kept out of Git. See [operations.md](operations.md), "Session secret and allowed origin" |
+| `ALLOWED_ORIGIN` | Optional. Origin of the frontend site (for example `https://feweb.example.com`) that the API accepts for POST requests. Empty: the default `https://<the site's public name>` (`src/config/shared/frontendname.ts`). Kept out of Git |
 
 Docker Compose reads `.env.<env>`: wrap values that contain `$` in **single**
 quotes (otherwise `$...` is expanded as a variable and the value is cut off,

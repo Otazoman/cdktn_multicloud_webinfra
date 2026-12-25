@@ -13,7 +13,7 @@
 // the parent zone (state/<env>/parent-dns.json, see src/config/base/parentdns.ts).
 // ---------------------------------------------------------------------------
 
-import { byEnv } from "../environment";
+import { frontendPublicName } from "../shared/frontendname";
 
 /** Relative weight of a cloud in the public name (equal weights by default) */
 export const FRONTEND_DEFAULT_WEIGHT = 1;
@@ -94,10 +94,7 @@ export const frontendSiteConfigs: FrontendSiteSettings[] = [
     // created depends on clouds.<cloud> and features.frontend (src/config/commonsettings.ts).
     build: true,
     name: "feweb",
-    publicName: byEnv({
-      default: undefined,
-      dev: "feweb.tohonokai.com",
-    }),
+    publicName: frontendPublicName,
     zone: { createZone: true, delegateFromParent: true },
     // /api/* to each cloud's API (api.<PUBLIC_DOMAIN>), health check /api/readyz
     api: { enabled: true },

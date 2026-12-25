@@ -203,6 +203,7 @@ CI/CD への影響:
 - 値は `.env.<env>` から cdktn が入れる（ダミーでない）。
 - 値がなければ、synth は dev では警告、stg・prod ではエラーにする（§8）。
 - 現在のコードには SESSION_SECRET はない（確認済み: 検索で見つからない）。feat08 の実装で入る。
+- **実装済み（2026-12-25）**: `src/config/shared/apicontainer.ts`（`session`）、`src/config/shared/frontendname.ts`（フロントエンドの公開名。1 か所）、`src/stacks/backend/clouds/apicontainer.ts`（共通の一覧と検査）、3 クラウドの secret・コンテナ。`ALLOWED_ORIGIN` は既定で `https://<公開名>`、`.env.<env>` で上書きできる。検査: SESSION_SECRET が 32 バイト未満はエラー（値は表示しない）、未設定は dev で警告・stg/prod でエラー。フロントエンドの検査は `src/stacks/frontend/apiroute.ts`。
 
 ## 12. 変更するファイル・テスト・文書・作業の順番
 

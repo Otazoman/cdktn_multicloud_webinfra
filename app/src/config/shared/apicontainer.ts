@@ -11,6 +11,7 @@
 import type { BuildStage } from "../buildstage";
 import type { CloudId } from "../commonsettings";
 import { byEnv } from "../environment";
+import { frontendPublicName } from "./frontendname";
 
 // The settings that follow the first deployment are functions of the build
 // stage (src/config/buildstage.ts), called with buildStage() at the use site
@@ -87,6 +88,33 @@ export const apiContainerConfig = {
     variable: "ORIGIN_VERIFY_TOKEN",
     /** Header the frontend entries add (src/config/frontend/sites.ts api) */
     header: "X-Origin-Verify",
+  },
+  /**
+   * API-23 / FEAT-09 §11 (app/docs/ai/feat08_book_app_design.md): settings of the
+   * books app's sessions and of the origin check on POST requests. The API
+   * does not start without SESSION_SECRET on a cloud with a database.
+   * SESSION_SECRET (.env.<env>, at least 32 bytes, the same value in every
+   * cloud) is passed like the origin verify token: a secret whose value cdktn
+   * sets (`secretKey`), or an Azure Container App secret. ALLOWED_ORIGIN
+   * (.env.<env>) is a plain environment variable of the API container: the
+   * origin (scheme and host, e.g. https://feweb.example.com) that the API
+   * accepts in the Origin header of POST requests. Unset: the API does not
+   * check the origin and logs a warning. The scheduled jobs get neither.
+   */
+  session: {
+    /** SESSION_SECRET: the key that signs the sessions (`openssl rand -hex 32`) */
+    secret: process.env.SESSION_SECRET?.trim() || undefined,
+    secretKey: "session-secret",
+    variable: "SESSION_SECRET",
+    /**
+     * ALLOWED_ORIGIN: the exact origin of the frontend site (no path, no
+     * trailing slash). Read from the environment; unset: https://<the public
+     * name of the site> (src/config/shared/frontendname.ts).
+     */
+    allowedOrigin:
+      process.env.ALLOWED_ORIGIN?.trim() ||
+      (frontendPublicName ? `https://${frontendPublicName}` : undefined),
+    allowedOriginVariable: "ALLOWED_ORIGIN",
   },
   /**
    * Azure: reference the Key Vault secret from the Container App. A Container

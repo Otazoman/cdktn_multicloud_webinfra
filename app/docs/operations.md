@@ -663,6 +663,45 @@ Operators who call the API directly send the header with the value from
 curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<cloud domain>/graphql ...
 ```
 
+### Session secret and allowed origin (`SESSION_SECRET`, `ALLOWED_ORIGIN`)
+
+`SESSION_SECRET` (in `.env.<env>`) is the key that signs the books app's login
+sessions. The API does not start without it on a cloud whose `features.dbs` is
+on. It must be at least 32 bytes and the same value in every cloud. Generate it once:
+
+```bash
+openssl rand -hex 32
+```
+
+`ALLOWED_ORIGIN` (in `.env.<env>`) is the origin of the frontend site, scheme and
+host only, for example `https://feweb.example.com` (no path, no trailing slash).
+The API accepts the `Origin` header of POST requests only from this origin.
+When it is unset, the default `https://<the public name of the site>` is used.
+Without a public name either, the API does not check the origin and logs a
+warning. The public name is defined in one place:
+`src/config/shared/frontendname.ts`. To change the name, change that
+file only; the site's public name and the allowed origin then follow it. An
+`ALLOWED_ORIGIN` in `.env.<env>` overrides the origin.
+
+The synthesis checks the values: `SESSION_SECRET` shorter than 32 bytes is an
+error in every environment; a missing value is a warning in dev and an error in
+stg and prod. A built site whose public name does not match `ALLOWED_ORIGIN` stops
+the frontend synthesis.
+
+| Variable | Given to the API as | Clouds |
+|---|---|---|
+| `SESSION_SECRET` | Secret of the cloud (AWS Secrets Manager `<PROJECT_NAME>-aws-secret-session-secret`, Google Secret Manager `<PROJECT_NAME>-google-secret-session-secret`, Azure Container App secret `session-secret`) | The API service; the scheduled jobs do not get it (AWS jobs run the API task definition, which has it) |
+| `ALLOWED_ORIGIN` | Plain environment variable | The API service (the jobs do not get it, except on AWS) |
+
+As with `ORIGIN_VERIFY_TOKEN`, the value stays in the Terraform state.
+
+Changing `SESSION_SECRET` signs everyone out: the sessions made with the old
+value stop working. If every login gets 403, check `ALLOWED_ORIGIN` against the
+address the browser shows for the frontend site.
+
+Order: set `SESSION_SECRET` (and `ALLOWED_ORIGIN`) in `.env.<env>` and deploy the
+backend stack before the books app's API image that uses them is deployed.
+
 ## Known issues
 
 ### Google Cloud — Cloud Run: subnet cannot be deleted (wait 1-2 hours, then destroy again)

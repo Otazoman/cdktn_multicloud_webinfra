@@ -2,6 +2,7 @@ import { LocalBackend, TerraformStack } from "cdktn";
 import { Construct } from "constructs";
 import * as path from "path";
 import { createCloudResources } from "./clouds/registry";
+import { validateApiContainerSettings } from "./clouds/apicontainer";
 import { CloudContext } from "./clouds/types";
 import { hostZones, useVpn } from "../../config/commonsettings";
 import { currentEnv } from "../../config/environment";
@@ -39,6 +40,10 @@ export class BackendStack extends TerraformStack {
 
     // ── Providers (declared only in src/providers/providers.ts) ────────────────
     const providers = createProviders(this);
+
+    // ── API container settings (SESSION_SECRET, ALLOWED_ORIGIN, ORIGIN_VERIFY_TOKEN): checked
+    // before any resource is created (src/stacks/backend/clouds/apicontainer.ts)
+    validateApiContainerSettings();
 
     // ── Per-cloud orchestrators ─────────────────────────────────────────────
     // Each orchestrator creates resources in the following order internally:

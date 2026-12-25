@@ -352,7 +352,7 @@ CREATE TABLE IF NOT EXISTS app.users (
 | `scripts/user-set.sh` | 新規 | §4.2 |
 | `Dockerfile`、`package-lock.json` | 変更 | 脆弱性の検査と依存の更新（§7.1） |
 | `__tests__/` | 新規・変更 | 認証、試行の制限、冪等キー、書籍の規則 |
-| `docs/books-api.md`、`docs/books-api.ja.md` | 新規 | 書籍の API の規則（フィールド、貸出の決め方、ログイン、エラー、例） |
+| `docs/books-app.md`、`docs/books-app.ja.md` | 新規 | 書籍の API の規則（フィールド、貸出の決め方、ログイン、エラー、例） |
 | `docs/models.md`（.ja） | 変更 | `users` が `models/` の外にある理由 |
 | `docs/architecture.md`（.ja） | 変更 | 認証、セッション、actor |
 | `docs/operations.md`（.ja） | 変更 | 利用者の追加・無効化、`SESSION_SECRET` の変更、試行の制限 |
@@ -370,13 +370,13 @@ CREATE TABLE IF NOT EXISTS app.users (
 | `docs/getting-started.md`（.ja） | 新規 | ローカルの起動（API は compose）、テスト |
 | `docs/operations.md`（.ja） | 新規 | 配信、監視、利用者の追加（管理者の手順へのリンク） |
 | `docs/screens.md`（.ja） | 新規 | §6 の表 |
-| 書籍の API | リンクだけ | `docs/books-api.md` を参照し、重複させない |
+| 書籍の API | リンクだけ | `docs/books-app.md` を参照し、重複させない |
 | `package.json`、`package-lock.json` | 変更 | 依存（承認後） |
 | `vite.config.ts`、`tsconfig*.json`、`index.html`（ルート）、`src/*.tsx` | 新規・変更 | 既存の `src/` の構成を変える（§10） |
 | `scripts/build.mjs`、`test/build.test.mjs` | 削除（承認後） | Vite に置き換え |
 | `buildspec.yml`、`cloudbuild.yaml`、`azure-pipelines.yml` | 変更（承認後） | `npm audit` の段階（CI/CD の変更は承認が要る） |
 
-フロントエンドの文書は、API の規則を書かずに `docs/books-api.md` へリンクする。
+フロントエンドの文書は、API の規則を書かずに `docs/books-app.md` へリンクする。
 
 ## 9. 作業の順番（PR）
 
