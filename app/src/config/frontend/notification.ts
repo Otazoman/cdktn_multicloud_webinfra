@@ -23,6 +23,16 @@ export const frontendNotifications = {
     topicName: `${PROJECT_NAME}-frontend-cert-alerts`,
     /** Alarm when the certificate has at most this many days left */
     expiryThresholdDays: 30,
+    /**
+     * Alarm when the API of a site with the API route is unhealthy through its
+     * entry (the AWS health check of the public name, /api/readyz). Needed when
+     * the AWS API requires the origin header (FEAT-09 §4); only with
+     * ORIGIN_VERIFY_TOKEN and build stage 3. Topic in us-east-1 (metric there).
+     */
+    apiHealth: {
+      enabled: true,
+      topicName: `${PROJECT_NAME}-frontend-api-health-alerts`,
+    },
   },
 
   google: {

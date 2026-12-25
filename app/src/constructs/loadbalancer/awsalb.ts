@@ -91,8 +91,23 @@ export interface AlbConfig {
   additionalListeners?: AlbListenerConfig[]; // Optional additional listeners (e.g., HTTP redirect)
   targetGroups: AlbTargetGroupConfig[];
   listenerRules: AlbRuleConfig[];
+  /**
+   * Header that every request to the primary listener must carry (FEAT-09 §2).
+   * Without it the primary listener answers 403 itself: its default action is
+   * a fixed response, and the priority-1 rule of the forward action matches
+   * the header instead of every path. config.listenerRules of the primary
+   * listener get the header condition too. Unset: no check.
+   */
+  requiredHeader?: { name: string; value: string };
   tags?: { [key: string]: string };
 }
+
+/** Answer of the primary listener to a request without the required header (the API's own 403 body) */
+const FORBIDDEN_RESPONSE: NonNullable<AlbActionConfig["fixedResponse"]> = {
+  contentType: "application/json",
+  messageBody: '{"status":"forbidden"}',
+  statusCode: "403",
+};
 
 /**
  * Helper to build ALB Action blocks for both Listeners and Rules
@@ -154,6 +169,13 @@ export function createAwsAlbResources(
 
   // 3. Create primary Listener
   const primaryListenerName = config.listenerConfig.name ?? "primary";
+  const requiredHeader = config.requiredHeader;
+  if (requiredHeader && config.listenerConfig.defaultAction.type !== "forward") {
+    throw new Error(
+      `ALB "${config.name}": requiredHeader needs the forward default action of the primary listener ` +
+        `(src/config/shared/aws/albs.ts), not "${config.listenerConfig.defaultAction.type}".`,
+    );
+  }
   const listener = new LbListener(scope, `listener-${config.key ?? config.name}`, {
     provider,
     loadBalancerArn: alb.arn,
@@ -164,9 +186,9 @@ export function createAwsAlbResources(
         ? config.listenerConfig.sslPolicy || "ELBSecurityPolicy-2016-08"
         : undefined,
     certificateArn: config.listenerConfig.certificateArn,
-    defaultAction: [
-      buildAction(config.listenerConfig.defaultAction, targetGroups),
-    ],
+    defaultAction: requiredHeader
+      ? [{ type: "fixed-response", fixedResponse: FORBIDDEN_RESPONSE }]
+      : [buildAction(config.listenerConfig.defaultAction, targetGroups)],
   });
 
   // 3b. Create additional Listeners (e.g., HTTP redirect listener, test listener for Blue/Green)
@@ -207,11 +229,13 @@ export function createAwsAlbResources(
   // ECS Native Blue/Green advancedConfiguration.productionListenerRule / testListenerRule
   // requires a Listener Rule ARN (not a Listener ARN). We create a priority-1 rule that
   // matches all traffic ("/*") so it can be referenced by ECS during Blue/Green deployments.
+  // With requiredHeader, the primary listener's rule matches the header instead.
   const namedListenerRules: Record<string, LbListenerRule> = {};
   Object.entries(listeners).forEach(([name, lsnr]) => {
     const actionConfig = listenerActionConfigs[name];
     // Only create rules for forward actions (redirect/fixed-response listeners don't need it)
     if (actionConfig?.type === "forward") {
+      const headerCheck = requiredHeader && name === primaryListenerName;
       const rule = new LbListenerRule(
         scope,
         `default-rule-${config.key ?? config.name}-${name}`,
@@ -220,7 +244,16 @@ export function createAwsAlbResources(
           listenerArn: lsnr.arn,
           priority: 1,
           action: [buildAction(actionConfig, targetGroups)],
-          condition: [{ pathPattern: { values: ["/*"] } }],
+          condition: headerCheck
+            ? [
+                {
+                  httpHeader: {
+                    httpHeaderName: requiredHeader.name,
+                    values: [requiredHeader.value],
+                  },
+                },
+              ]
+            : [{ pathPattern: { values: ["/*"] } }],
         },
       );
       // ECS Blue/Green moves the traffic by rewriting this rule's action
@@ -248,6 +281,12 @@ export function createAwsAlbResources(
         conditions.push({
           httpHeader: { httpHeaderName: h.name, values: h.values },
         });
+      });
+    }
+    // The primary listener's rules must check the header too (requiredHeader)
+    if (requiredHeader) {
+      conditions.push({
+        httpHeader: { httpHeaderName: requiredHeader.name, values: [requiredHeader.value] },
       });
     }
 

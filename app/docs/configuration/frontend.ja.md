@@ -48,7 +48,7 @@ api: { enabled: true },
 
 **ヘッダー**：`.env.<env>` に `ORIGIN_VERIFY_TOKEN` を設定すると、転送する要求に `X-Origin-Verify: <値>` が付きます。同じ値を持つ API は、このヘッダーがない要求を拒否します。変数を設定しないとヘッダーは付かず、API も確認しません。詳しくは [../operations.ja.md](../operations.ja.md) の「オリジン検証トークン」を参照してください。
 
-**ヘルスチェック**：`api` を持つサイトは、既定で `/api/readyz` を確認します。API が止まったクラウドは、公開の名前の重み付けレコードからも外れます。ほかのサイトは `/` を確認します。`healthCheck.path` を書くと、どちらの既定値も上書きされます。
+**ヘルスチェック**：`api` を持つサイトは、既定で `/api/readyz` を確認します。API が止まったクラウドは、公開の名前の重み付けレコードからも外れます。ほかのサイトは `/` を確認します。`healthCheck.path` を書くと、どちらの既定値も上書きされます。AWS では、`ORIGIN_VERIFY_TOKEN` があり構築の段階 3 以降のとき、このヘルスチェックを us-east-1 のアラーム（`src/config/frontend/notification.ts` の `frontendNotifications.aws.apiHealth`）が監視し、フロントエンドの通知先に知らせます。AWS の ALB の死活監視はヘッダーを送れないための代わりです。`api` を持つサイトに `publicName` がないと、AWS の API が入口経由で監視されないという警告が出ます。
 
 **制限**：
 

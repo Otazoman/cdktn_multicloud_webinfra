@@ -241,7 +241,7 @@ describe("API container (src/config/shared/apicontainer.ts)", () => {
   });
 
   describe("originVerify (API-23): ORIGIN_VERIFY_TOKEN set", () => {
-    const TOKEN = "t0ken-value";
+    const TOKEN = "0123456789abcdef".repeat(2); // a valid ORIGIN_VERIFY_TOKEN
     let synth: any;
     beforeAll(() => {
       synth = synthWith({ azureSecretReady: true, journalPrune: { enabled: true }, originVerifyToken: TOKEN });
@@ -625,7 +625,7 @@ describe("API container (src/config/shared/apicontainer.ts)", () => {
 });
 
 describe("API session settings (FEAT-09 §11): SESSION_SECRET and ALLOWED_ORIGIN", () => {
-  const TOKEN = "t0ken-value";
+  const TOKEN = "0123456789abcdef".repeat(2); // a valid ORIGIN_VERIFY_TOKEN (32 letters and digits)
   const SECRET = "s".repeat(64);
   const ORIGIN = "https://feweb.example.com";
   let synth: any;
@@ -749,7 +749,9 @@ describe("API session settings (FEAT-09 §11): SESSION_SECRET and ALLOWED_ORIGIN
 
 describe("API settings validation (src/stacks/backend/clouds/apicontainer.ts)", () => {
   const LONG = "x".repeat(32);
-  const GOOD = { originVerifyToken: "t", sessionSecret: LONG, allowedOrigin: "https://feweb.example.com" };
+  // A valid ORIGIN_VERIFY_TOKEN: 32 letters and digits (FEAT-09 §3)
+  const TOKEN32 = "0123456789abcdef".repeat(2);
+  const GOOD = { originVerifyToken: TOKEN32, sessionSecret: LONG, allowedOrigin: "https://feweb.example.com" };
 
   test("a complete set has no problems in any environment", () => {
     for (const env of ["dev", "stg", "prod"] as const) {
@@ -797,6 +799,29 @@ describe("API settings validation (src/stacks/backend/clouds/apicontainer.ts)", 
     expect(apiContainerSettingProblems("prod", rest).errors).toHaveLength(1);
   });
 
+  test("ORIGIN_VERIFY_TOKEN: 32 to 128 letters and digits, an error in every environment, value not printed", () => {
+    const bad = [
+      "a".repeat(31),
+      "a".repeat(129),
+      "a".repeat(31) + "-",
+      "a".repeat(31) + "*",
+      "a".repeat(31) + "?",
+      "a".repeat(31) + "é",
+      "a".repeat(31) + " ",
+    ];
+    for (const env of ["dev", "stg", "prod"] as const) {
+      for (const token of bad) {
+        const r = apiContainerSettingProblems(env, { ...GOOD, originVerifyToken: token });
+        expect(r.errors).toHaveLength(1);
+        expect(r.errors[0]).toMatch(/ORIGIN_VERIFY_TOKEN must be 32 to 128 letters and digits/);
+        expect(r.errors.join("\n")).not.toContain(token);
+      }
+    }
+    for (const token of ["a".repeat(32), "A".repeat(128), "0123456789abcdefABCDEF0123456789", "a1".repeat(64)]) {
+      expect(apiContainerSettingProblems("prod", { ...GOOD, originVerifyToken: token }).errors).toEqual([]);
+    }
+  });
+
   test("ALLOWED_ORIGIN must be exactly an http(s) origin", () => {
     const bad = [
       "feweb.example.com",
@@ -823,7 +848,7 @@ describe("API settings validation (src/stacks/backend/clouds/apicontainer.ts)", 
     Object.assign(commonSettings, FEATURE_SETS.allOn);
     try {
       Object.assign(apiContainerConfig.session, { secret: undefined, allowedOrigin: "https://x.example.com" });
-      apiContainerConfig.originVerify = { ...savedOrigin, token: "t" };
+      apiContainerConfig.originVerify = { ...savedOrigin, token: "0123456789abcdef".repeat(2) };
       process.env.DEPLOY_ENV = "stg";
       expect(() => validateApiContainerSettings()).toThrow(/SESSION_SECRET is not set/);
       process.env.DEPLOY_ENV = "dev";

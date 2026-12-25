@@ -110,7 +110,7 @@ CI/CD が API のイメージに切り替えます。ただ、API のデプロ�
 | 5 | `npm run build-stage -- 2` の後、`cdktn deploy base backend frontend`。プライベート DNS の無いクラスタ（`hostZones` が無効）は `npm run build-stage -- 2 --azure-db-ip <IP>`（下記） | cdktn のコンテナ |
 | 6 | データベースのセットアップ（アプリのリポジトリの getting-started）：クラスタはどれか1台の VM で `scripts/cluster-setup.sh <cloud>`、クラウド単体は各クラウドの VM で `scripts/node-setup.sh <cloud>`。プライベート DNS が無いときは、deploy が表示した 1 行（出力 `cluster-setup-hosts`）をコマンドの前に付ける | VM |
 | 7 | API のデプロイ：インフラを構築した直後はマージする新しいコミットがなく、レジストリも空なので、各クラウドのパイプラインを 1 回実行する（アプリのリポジトリの getting-started の「デプロイ」）。パイプライン：`api-service-cicd`（`src/config/backend/aws/cicd.ts`）、`github-push-trigger`（`src/config/backend/google/cicd.ts`）、`multicloud-api-deploy`（`src/config/shared/azure/cicd.ts`）。ビルドの結果はメールで届く（Azure DevOps は実行した人に、AWS と Google Cloud は `ALERT_EMAILS` に。下の「アラート」） | Cloud Shell、Azure DevOps |
-| 8 | `npm run build-stage -- 3` の後、`cdktn deploy base backend frontend`：ロードバランサーとコンテナ基盤が `/readyz`・`/healthz` を使い、変更履歴の削除ジョブが作られる。deploy のたびに、各ロードバランサーの API のヘルスチェック用の URL が表示される（出力 `api-health-urls`。`cdktn output` でも表示できる） | cdktn のコンテナ |
+| 8 | `npm run build-stage -- 3` の後、`cdktn deploy base backend frontend`：ロードバランサーとコンテナ基盤が `/readyz`・`/healthz` を使い、変更履歴の削除ジョブが作られる。deploy のたびに、各ロードバランサーの API のヘルスチェック用の URL が表示される（出力 `api-health-urls`。`cdktn output` でも表示できる）。AWS でオリジン検証を有効にしている（`verifyOrigin`）場合、この URL はヘッダーがないと 403 を返すので、`curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" <URL>` で確認する | cdktn のコンテナ |
 
 構築の後の API のリリースでは `cdktn deploy` は不要です（環境のブランチへのマージだけ）。段階は 3 のままです。
 
@@ -260,7 +260,8 @@ az containerapp job start -n <ジョブ名> -g <リソースグループ>
 | `<ロードバランサー>-5xx` | ALB の `HTTPCode_ELB_5XX_Count` と `HTTPCode_Target_5XX_Count` | リージョンのロードバランサーの `request_count`（レスポンスコードのクラス 500） | Application Gateway の `ResponseStatus`（`HttpStatusGroup` が 5xx） | 5 分以内に 5xx が 10 回以上（ロードバランサーが返したもの〔正常な API がないなど〕、または API が返したもの） |
 | `<ロードバランサー>-latency` | ALB の `TargetResponseTime` の p95 | リージョンのロードバランサーの `total_latencies` の p95 | Application Gateway の `ApplicationGatewayTotalTime` の平均（この指標には p95 がない） | 応答の時間が 5 分間 1 秒を超えた |
 | `<Application Gateway>-unhealthy-hosts` | —（死活監視で代わりにする） | —（死活監視で代わりにする） | Application Gateway の `UnhealthyHostCount` | 正常でないバックエンド（API のレプリカ）が 5 分間あった |
-| `<ロードバランサー>-uptime`（構築の段階 3 から） | Route 53 のヘルスチェックで `/readyz`（30 秒ごと、3 回続けて失敗で異常）、アラームは us-east-1 | 稼働時間チェックで `/readyz`（60 秒ごと、Google のチェックの各リージョンから） | Application Insights の標準テストで `/readyz`（5 分ごと、3 地点から） | AWS: ヘルスチェックが異常。Google: 2 分間、2 つ以上のリージョンで失敗。Azure: 2 地点以上で失敗。アクセスがなくても API が止まったことに気づける |
+| `<ロードバランサー>-uptime`（構築の段階 3 から） | Route 53 のヘルスチェックで `/readyz`（30 秒ごと、3 回続けて失敗で異常）、アラームは us-east-1。オリジン検証を有効にした ALB には作らない（`verifyOrigin`、下記） | 稼働時間チェックで `/readyz`（60 秒ごと、Google のチェックの各リージョンから） | Application Insights の標準テストで `/readyz`（5 分ごと、3 地点から） | AWS: ヘルスチェックが異常。Google: 2 分間、2 つ以上のリージョンで失敗。Azure: 2 地点以上で失敗。アクセスがなくても API が止まったことに気づける |
+| `<サイト>-api-health`（AWS のフロントエンド。構築の段階 3 から、`ORIGIN_VERIFY_TOKEN` があるとき） | サイトの公開の名前（AWS のレコード）を通した `/api/readyz` の Route 53 のヘルスチェック、アラームは us-east-1 | — | — | 入口を通した AWS の API が応答しない。ヘッダーを要求する ALB には死活監視を作れないため、その代わりになる |
 | ビルドの結果（`cicd` が有効なとき） | CodeBuild のプロジェクトの状態の変化（`SUCCEEDED`・`FAILED`・`STOPPED`）を EventBridge のルールで SNS のトピックへ（`buildNotifications`） | Cloud Build のログに一致するログ一致のアラートのポリシー：`cloud-build-succeeded`（`DONE`）、`cloud-build-failed`（`ERROR` で始まる行）。それぞれ最短 5 分に 1 通 | —（Azure DevOps がパイプラインを実行した人にメールする） | CI/CD のビルドが終わったとき |
 
 `api-errors` は構築の段階 3 から作られます（段階 1・2 の仮のイメージは、スキャナーのリクエストに対して `failed` をログに出すため）。
@@ -278,6 +279,8 @@ AWS では、ジョブは API と同じロググループに出力します。`a
 確認しない）の `/readyz` を、インターネットから呼びます。作るのは構築の段階 3 からです。それまでは仮のイメージが
 `/readyz` に応答しないためです。オートスケールは代わりになりません。負荷に合わせて台数を変えるだけで、起動してすぐ
 落ちるレプリカや、アクセスがない間に止まった API は知らせません。
+
+AWS では、オリジン検証を有効にした ALB（`src/config/shared/aws/albs.ts` の `verifyOrigin`）には死活監視を作りません。ヘルスチェックはヘッダーを送れず、ALB はヘッダーがないと 403 を返すためです。代わりに、フロントエンドの `<サイト>-api-health` のアラート（上記）が、公開の名前を通して `/api/readyz` を確認します。サイトに `publicName` が必要です。ないときは、synth が、AWS の API が入口経由で監視されていないと警告します。
 
 通知が来たら、API のログを確認します：AWS は CloudWatch Logs の `/aws/ecs/api-service`、Google Cloud は Cloud Logging
 （Cloud Run のサービス `web-service-with-lb`、またはジョブ `<PROJECT_NAME>-google-journal-prune`）、Azure は Log Analytics の
@@ -417,7 +420,9 @@ unzip -q awscliv2.zip && sudo ./aws/install --update
 
 ### オリジン検証トークン（`ORIGIN_VERIFY_TOKEN`）
 
-`ORIGIN_VERIFY_TOKEN`（任意。`.env.<環境名>` に書く）は、`X-Origin-Verify` ヘッダーの値です。フロントエンドの入口（CloudFront、Google のグローバル LB、Azure の Application Gateway）は、`/api/*` を同じクラウドの API に転送するとき、このヘッダーを付けます。API は、ヘッダーのないリクエストに 403 を返します。ただし `GET /`、`/healthz`、`/readyz` は除きます。変数が未設定のときは、cdktn は何も作らず、API もヘッダーを確認しません。
+`ORIGIN_VERIFY_TOKEN`（任意。`.env.<環境名>` に書く）は、`X-Origin-Verify` ヘッダーの値です。フロントエンドの入口（CloudFront、Google のグローバル LB、Azure の Application Gateway）は、`/api/*` を同じクラウドの API に転送するとき、このヘッダーを付けます。API は、ヘッダーのないリクエストに 403 を返します。ただし `GET /`、`/healthz`、`/readyz` は除きます。AWS では、ロードバランサー（ALB）が先に確認します（`src/config/shared/aws/albs.ts` の `verifyOrigin`）。ヘッダーのないリクエストには、`/healthz` と `/readyz` を含むすべてのパスで ALB が 403 を返すので、AWS では確認を通らずに API に届く経路がありません。変数が未設定のときは、cdktn は何も作らず、ロードバランサーも API もヘッダーを確認しません。
+
+値は 32 文字以上 128 文字以下の英字と数字だけにします（ALB はヘッダーの値を大文字小文字を区別せず比べ、`*` と `?` をワイルドカードとして扱うため）。これ以外の値は、環境に関係なく synth がエラーで止まります。エラーには値を表示しません。
 
 値は一度だけ作り、`.env.<環境名>` に保存します（Git には入れない）:
 
@@ -429,7 +434,7 @@ openssl rand -hex 32
 
 | クラウド | 値の保存先 |
 |---|---|
-| AWS | Secrets Manager のシークレット `<PROJECT_NAME>-aws-secret-origin-verify-token` |
+| AWS | Secrets Manager のシークレット `<PROJECT_NAME>-aws-secret-origin-verify-token` と、ALB のリスナールールの条件（ルールを閲覧できる人は値を読める） |
 | Google Cloud | Secret Manager のシークレット `<PROJECT_NAME>-google-secret-origin-verify-token` |
 | Azure | API の Container App のシークレット `origin-verify-token`。Key Vault はプライベートエンドポイントからしか接続できないため、Key Vault には保存しない |
 
@@ -438,7 +443,7 @@ API のコンテナは、値を環境変数 `ORIGIN_VERIFY_TOKEN` で受け取�
 値を変えるとき（ローテーション）:
 
 1. `.env.<環境名>` の `ORIGIN_VERIFY_TOKEN` を変えます。
-2. backend スタックを deploy します。その後、フロントエンドのスタックを deploy します。入口がヘッダーを送るためです。
+2. backend スタックを deploy します。その後、フロントエンドのスタックを deploy します。入口がヘッダーを送るためです。AWS では、ロードバランサーは backend スタックの deploy で新しい値を使います。
 3. API が新しい値を読むようにします:
    - AWS: CI/CD のパイプラインを実行します。パイプラインは、cdktn が更新した最新のリビジョンからタスク定義を登録します。
    - Google Cloud: deploy で、新しい値を持つ Cloud Run のリビジョンが作られます。
@@ -448,12 +453,13 @@ API のコンテナは、値を環境変数 `ORIGIN_VERIFY_TOKEN` で受け取�
      az containerapp revision restart --name <app> --resource-group <rg> --revision <有効なリビジョン>
      ```
 
-変更の間、短い時間リクエストが 403 になることがあります。これは許容しています。
+変更の間、入口を通るリクエストが短い時間 403 になることがあります。AWS では、backend の deploy（ALB はすぐに切り替わる）から、フロントエンドの deploy が反映され、API が新しい値で動く（手順 3）までです。ほかのクラウドでは、入口と API の値が食い違っている間です。これは許容しています。3 つの手順を続けて行うと、この時間が短くなります。
 
-API を直接呼ぶ運用担当者は、`.env.<環境名>` の値を使ってヘッダーを付けます。ヘルスチェックはヘッダーが不要です:
+API を直接呼ぶ運用担当者は、`.env.<環境名>` の値を使ってヘッダーを付けます。AWS では、ヘルスチェックのエンドポイントにもヘッダーが要ります（ヘッダーがないと ALB が 403 を返す）。Google Cloud と Azure では不要です:
 
 ```bash
 curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<クラウドのドメイン>/graphql ...
+curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<AWS のドメイン>/readyz
 ```
 
 ### セッションの秘密鍵と許可するオリジン（`SESSION_SECRET`・`ALLOWED_ORIGIN`）
