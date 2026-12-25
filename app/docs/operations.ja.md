@@ -420,7 +420,12 @@ unzip -q awscliv2.zip && sudo ./aws/install --update
 
 ### オリジン検証トークン（`ORIGIN_VERIFY_TOKEN`）
 
-`ORIGIN_VERIFY_TOKEN`（任意。`.env.<環境名>` に書く）は、`X-Origin-Verify` ヘッダーの値です。フロントエンドの入口（CloudFront、Google のグローバル LB、Azure の Application Gateway）は、`/api/*` を同じクラウドの API に転送するとき、このヘッダーを付けます。API は、ヘッダーのないリクエストに 403 を返します。ただし `GET /`、`/healthz`、`/readyz` は除きます。AWS では、ロードバランサー（ALB）が先に確認します（`src/config/shared/aws/albs.ts` の `verifyOrigin`）。ヘッダーのないリクエストには、`/healthz` と `/readyz` を含むすべてのパスで ALB が 403 を返すので、AWS では確認を通らずに API に届く経路がありません。変数が未設定のときは、cdktn は何も作らず、ロードバランサーも API もヘッダーを確認しません。
+`ORIGIN_VERIFY_TOKEN`（任意。`.env.<環境名>` に書く）は、`X-Origin-Verify` ヘッダーの値です。フロントエンドの入口（CloudFront、Google のグローバル LB、Azure の Application Gateway）は、`/api/*` を同じクラウドの API に転送するとき、このヘッダーを付けます。API は、ヘッダーのないリクエストに 403 を返します。ただし `GET /`、`/healthz`、`/readyz` は除きます。変数が未設定のときは、cdktn は何も作らず、ロードバランサーも API もヘッダーを確認しません。
+
+API の前に、ロードバランサーが先に確認します。
+
+- **AWS**（`src/config/shared/aws/albs.ts` の `verifyOrigin`）：ヘッダーのないリクエストには、`/healthz` と `/readyz` を含むすべてのパスで ALB が 403 を返します。確認を通らずに API に届く経路はありません。
+- **Google Cloud**（`src/config/shared/google/cloudloadbalancing.ts` の `verifyOrigin`）：リージョンのロードバランサーの URL マップが、ヘッダーのないリクエストに 403 を返します。ただし `src/config/shared/apicontainer.ts` の `exemptPaths` のパス（`/`、`/healthz`、`/readyz`、`/api`、`/api/`、`/api/healthz`、`/api/readyz`）は除きます。API がヘッダーなしで応答するパスと同じです。そのため `/readyz` の稼働時間チェックにヘッダーは要りません。ロードバランサーはメソッドを見ませんが、API が確認します。
 
 値は 32 文字以上 128 文字以下の英字と数字だけにします（ALB はヘッダーの値を大文字小文字を区別せず比べ、`*` と `?` をワイルドカードとして扱うため）。これ以外の値は、環境に関係なく synth がエラーで止まります。エラーには値を表示しません。
 
@@ -435,7 +440,7 @@ openssl rand -hex 32
 | クラウド | 値の保存先 |
 |---|---|
 | AWS | Secrets Manager のシークレット `<PROJECT_NAME>-aws-secret-origin-verify-token` と、ALB のリスナールールの条件（ルールを閲覧できる人は値を読める） |
-| Google Cloud | Secret Manager のシークレット `<PROJECT_NAME>-google-secret-origin-verify-token` |
+| Google Cloud | Secret Manager のシークレット `<PROJECT_NAME>-google-secret-origin-verify-token` と、リージョンのロードバランサーの URL マップの条件（LB を閲覧できる人は値を読める） |
 | Azure | API の Container App のシークレット `origin-verify-token`。Key Vault はプライベートエンドポイントからしか接続できないため、Key Vault には保存しない |
 
 API のコンテナは、値を環境変数 `ORIGIN_VERIFY_TOKEN` で受け取ります。Google Cloud と Azure の定期実行のジョブは受け取りません（AWS のジョブは API のタスク定義で動くので、値を持ちます）。DB の管理者のパスワードと同じく、値は Terraform の state に残ります。
@@ -443,7 +448,7 @@ API のコンテナは、値を環境変数 `ORIGIN_VERIFY_TOKEN` で受け取�
 値を変えるとき（ローテーション）:
 
 1. `.env.<環境名>` の `ORIGIN_VERIFY_TOKEN` を変えます。
-2. backend スタックを deploy します。その後、フロントエンドのスタックを deploy します。入口がヘッダーを送るためです。AWS では、ロードバランサーは backend スタックの deploy で新しい値を使います。
+2. backend スタックを deploy します。その後、フロントエンドのスタックを deploy します。入口がヘッダーを送るためです。AWS と Google Cloud では、ロードバランサーは backend スタックの deploy で新しい値を使います。
 3. API が新しい値を読むようにします:
    - AWS: CI/CD のパイプラインを実行します。パイプラインは、cdktn が更新した最新のリビジョンからタスク定義を登録します。
    - Google Cloud: deploy で、新しい値を持つ Cloud Run のリビジョンが作られます。
@@ -453,9 +458,9 @@ API のコンテナは、値を環境変数 `ORIGIN_VERIFY_TOKEN` で受け取�
      az containerapp revision restart --name <app> --resource-group <rg> --revision <有効なリビジョン>
      ```
 
-変更の間、入口を通るリクエストが短い時間 403 になることがあります。AWS では、backend の deploy（ALB はすぐに切り替わる）から、フロントエンドの deploy が反映され、API が新しい値で動く（手順 3）までです。ほかのクラウドでは、入口と API の値が食い違っている間です。これは許容しています。3 つの手順を続けて行うと、この時間が短くなります。
+変更の間、入口を通るリクエストが短い時間 403 になることがあります。AWS と Google Cloud では、backend の deploy（この時点でロードバランサーが新しい値に切り替わる）から、フロントエンドの deploy が反映され、API が新しい値で動く（手順 3）までです。Azure では、入口と API の値が食い違っている間です。これは許容しています。3 つの手順を続けて行うと、この時間が短くなります。
 
-API を直接呼ぶ運用担当者は、`.env.<環境名>` の値を使ってヘッダーを付けます。AWS では、ヘルスチェックのエンドポイントにもヘッダーが要ります（ヘッダーがないと ALB が 403 を返す）。Google Cloud と Azure では不要です:
+API を直接呼ぶ運用担当者は、`.env.<環境名>` の値を使ってヘッダーを付けます。AWS では、ヘルスチェックのパスにもヘッダーが要ります。Google Cloud と Azure では、上の例外のパスだけ不要です:
 
 ```bash
 curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<クラウドのドメイン>/graphql ...

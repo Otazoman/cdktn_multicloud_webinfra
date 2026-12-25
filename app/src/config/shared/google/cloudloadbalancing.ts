@@ -14,6 +14,10 @@ export const gcpLbConfigs = [
       forwardingRule: "run-regional-http-lb-http-fw",
     },
     build: false,
+    // FEAT-09 §2: the URL map answers 403 without the X-Origin-Verify header
+    // (ORIGIN_VERIFY_TOKEN, src/config/shared/apicontainer.ts originVerify).
+    // The value travels in clear text over HTTP: not for production.
+    verifyOrigin: true,
     project: PROJECT_NAME,
     loadBalancerType: "REGIONAL",
     region: LOCATION,
@@ -58,6 +62,10 @@ export const gcpLbConfigs = [
       forwardingRule: "run-regional-https-lb-https-fw",
     },
     build: true,
+    // FEAT-09 §2: the URL map answers 403 without the X-Origin-Verify header
+    // (ORIGIN_VERIFY_TOKEN, src/config/shared/apicontainer.ts originVerify).
+    // Needs the token; without it the setting does nothing.
+    verifyOrigin: true,
     project: PROJECT_NAME,
     loadBalancerType: "REGIONAL",
     region: LOCATION,

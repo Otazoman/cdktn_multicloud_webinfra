@@ -99,7 +99,19 @@ CI/CD への影響:
 
 ## 6. Google（地域の外部 Application Load Balancer）
 
-現状（確認済み）:
+**実装済み（2026-12-25、構築で未確認）**: 実装したファイル:
+- `src/constructs/loadbalancer/googlelb.ts`: `requiredHeader`（`name`、`value`、`exemptPaths`）。地域の LB だけ。URL マップに `hostRule`（`hosts: ["*"]`、`pathMatcher: "origin-verify"`）と、`pathMatcher` `origin-verify`（上の 3 つの優先度の `routeRules`）を足す。`defaultService` と名前、構築の ID は変えない。GLOBAL は例外を投げる。`hostRules`・`pathMatchers` との併用も例外を投げる。
+- `src/config/shared/google/cloudloadbalancing.ts`: `verifyOrigin: true`（両方の項目。HTTP の項目は平文のため本番では使わない）。
+- `src/config/shared/apicontainer.ts`: `originVerify.exemptPaths`（7 パス）。
+- `src/stacks/backend/clouds/google/container.ts`: トークンがあり `verifyOrigin` のとき `requiredHeader` を渡す。`verifyOrigin` は構築に渡さない。
+- テスト: `__tests__/backend/googleoriginverify.test.ts`。uptime check（`/readyz`）は例外のパスなので作られたまま。
+- 文書: `docs/configuration/google.md`（`verifyOrigin`）、`docs/operations.md`（オリジン検証の節）、この設計（§6）。
+
+provider の型定義（`@cdktn/provider-google` 22.1.0、`compute-region-url-map`、read-only で確認）: この構成はすべて書ける。`hostRule`・`pathMatcher`・`pathMatcher.defaultService`・`routeRules[].priority`・`service`・`matchRules[].prefixMatch` と `fullPathMatch`・`headerMatches[].headerName` と `exactMatch`・`routeAction.weightedBackendServices[].backendService` と `weight`・`routeAction.faultInjectionPolicy.abort` の `httpStatus` と `percentage`。`routeRules[].service` と `routeAction` は同じ規則で 1 つだけ使う（この実装は、優先度 3 だけ `routeAction` を使う）。
+
+**訂正**: 前の設計の「地域 URL マップは `hostRules` も使えるが、この設計では不要」は誤り。`pathMatcher` は `hostRule` からしか使われないため、`hosts: ["*"]` の `hostRule` が 1 つ要る。
+
+現状（確認済み。実装前の記述）:
 - API の LB は地域の LB（`src/config/shared/google/cloudloadbalancing.ts` の `run-regional-https-lb`）。URL マップは `defaultService` だけ（`src/constructs/loadbalancer/googlelb.ts:397`）。`pathMatchers` は全域 LB にしか作らない（`googlelb.ts:208-216`）。
 - Cloud Run は `useLb: true` で、入口は内部 LB のみ（`src/config/backend/google/cloudrun.ts:25`、`googlecloudrun.ts:64-66`）。直接の URL からは入れない（確認済み）。
 
@@ -122,9 +134,13 @@ CI/CD への影響:
 
 注意:
 - `pathMatcher` は `defaultService`（または `defaultRouteAction`）が要る。優先度 3 が全部に一致するので既定には届かない。
-- 地域 URL マップは `hostRules` も使えるが、この設計では不要。
+- 地域 URL マップの `pathMatcher` は `hostRule` から使う。この設計では `hosts: ["*"]` の `hostRule` を 1 つ入れる（上の訂正）。
 - 例外の外（GET 以外）は層 2 が 403 にする。
-- fault injection が 403 の応答を返すか、LB のログでどう見えるかは実構築で確認（要確認）。
+- 実構築でだけ確かめられること（コードと型定義からは分からない。構築の後に確認する）:
+  - 地域の外部 ALB で、優先度 3 の `faultInjectionPolicy.abort`（`httpStatus: 403`、`percentage: 100`）が本当に 403 を返すか（公式の説明では abort は転送せずに指定のステータスを返す。実際の応答は未確認）。
+  - LB のログで、この 403 がどう見えるか（ログの項目は未確認）。アプリの 403 と区別できるか。
+  - `headerMatches` の `exactMatch` が大文字小文字を区別するか（公式の説明で確認できず）。アプリは完全一致（大文字小文字を区別する）で確認するため、LB の判定が甘くても迂回にはならない。
+  - 例外のパス（`/readyz`）が、ヘッダーなしで 200 を返すこと（uptime check の確認）。
 - Cloud Armor の拒否ルールは使わない（費用。feat05 §16.1 の月約 12 ドル〜）。fault injection が使えなければ、Google は層 2 だけにする。
 
 ## 7. Azure（Application Gateway WAF_v2）
