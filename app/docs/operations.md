@@ -617,12 +617,22 @@ unzip -q awscliv2.zip && sudo ./aws/install --update
 `X-Origin-Verify` header. The frontend entries (CloudFront, the Google global
 load balancer and the Azure Application Gateway) add this header when they
 forward `/api/*` to the API of the same cloud. The API answers 403 to requests
-without it, except `GET /`, `/healthz` and `/readyz`. On AWS the load balancer
-checks it first (`verifyOrigin` in `src/config/shared/aws/albs.ts`): the ALB
-answers 403 to every request without it, on every path, including `/healthz` and
-`/readyz`, so there is no path to the API on AWS that skips the check. When the
-variable is unset, cdktn creates nothing and neither the load balancer nor the
-API checks the header.
+without it, except `GET /`, `/healthz` and `/readyz`. When the variable is
+unset, cdktn creates nothing and neither the load balancer nor the API checks the
+header.
+
+The load balancer checks the header before the API does:
+
+- **AWS** (`verifyOrigin` in `src/config/shared/aws/albs.ts`): the ALB answers 403
+  to every request without it, on every path, including `/healthz` and `/readyz`.
+  No path to the API skips the check.
+- **Google Cloud** (`verifyOrigin` in
+  `src/config/shared/google/cloudloadbalancing.ts`): the regional load balancer's
+  URL map answers 403 to requests without it, except on the paths of `exemptPaths`
+  in `src/config/shared/apicontainer.ts` (`/`, `/healthz`, `/readyz`, `/api`,
+  `/api/`, `/api/healthz`, `/api/readyz`), which the API also answers without the
+  header. So the uptime check of `/readyz` needs no header. The load balancer does
+  not check the method; the API does.
 
 The value must be 32 to 128 letters and digits (the ALB matches header values
 case-insensitively and treats `*` and `?` as wildcards). The synthesis stops with
@@ -641,7 +651,7 @@ value and keeps it up to date; you do not set it from the work VM.
 | Cloud | Where the value is kept |
 |---|---|
 | AWS | Secrets Manager secret `<PROJECT_NAME>-aws-secret-origin-verify-token`, and the condition of the ALB's listener rule (readable by anyone who may view the rules) |
-| Google Cloud | Secret Manager secret `<PROJECT_NAME>-google-secret-origin-verify-token` |
+| Google Cloud | Secret Manager secret `<PROJECT_NAME>-google-secret-origin-verify-token`, and the condition of the regional load balancer's URL map (readable by anyone who may view the load balancer) |
 | Azure | Secret `origin-verify-token` of the API Container App. The Key Vault is reachable only through its private endpoint, so the value is not stored there |
 
 The API container gets the value as the environment variable
@@ -653,7 +663,7 @@ To rotate the value:
 
 1. Change `ORIGIN_VERIFY_TOKEN` in `.env.<env>`.
 2. Deploy the backend stack. Then deploy the frontend stack, whose entries send
-   the header. On AWS the load balancer takes the new value with the backend stack.
+   the header. On AWS and Google Cloud the load balancer takes the new value with the backend stack.
 3. Make the API read the new value:
    - AWS: run the CI/CD pipeline. It registers the task definition from the
      latest revision, which cdktn has updated.
@@ -666,14 +676,14 @@ To rotate the value:
      ```
 
 Requests through the entries can get 403 for a short time during the change: on
-AWS from the backend deploy (the ALB changes at once) until the frontend deploy has
-propagated and the API runs with the new value (step 3), elsewhere while the entries
-and the API still differ. This is accepted. Doing the three steps without a pause
-keeps the window short.
+AWS and Google Cloud from the backend deploy (the load balancer switches to the new
+value then) until the frontend deploy has propagated and the API runs with the new
+value (step 3), on Azure while the entries and the API still differ. This is
+accepted. Doing the three steps without a pause keeps the window short.
 
 Operators who call the API directly send the header with the value from
-`.env.<env>`. On AWS the health endpoints need it too (the ALB answers 403
-without it); on Google Cloud and Azure they need none:
+`.env.<env>`. On AWS the health check paths need it too; on Google Cloud and Azure
+only the exempt paths above do not:
 
 ```bash
 curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<cloud domain>/graphql ...

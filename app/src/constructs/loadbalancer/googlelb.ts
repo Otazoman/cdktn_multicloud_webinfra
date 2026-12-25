@@ -10,7 +10,10 @@ import { ComputeRegionHealthCheck } from "@cdktn/provider-google/lib/compute-reg
 import { ComputeRegionNetworkEndpointGroup } from "@cdktn/provider-google/lib/compute-region-network-endpoint-group";
 import { ComputeRegionTargetHttpProxy } from "@cdktn/provider-google/lib/compute-region-target-http-proxy";
 import { ComputeRegionTargetHttpsProxy } from "@cdktn/provider-google/lib/compute-region-target-https-proxy";
-import { ComputeRegionUrlMap } from "@cdktn/provider-google/lib/compute-region-url-map";
+import {
+  ComputeRegionUrlMap,
+  ComputeRegionUrlMapPathMatcher,
+} from "@cdktn/provider-google/lib/compute-region-url-map";
 import { ComputeTargetHttpProxy } from "@cdktn/provider-google/lib/compute-target-http-proxy";
 import { ComputeTargetHttpsProxy } from "@cdktn/provider-google/lib/compute-target-https-proxy";
 import { ComputeUrlMap } from "@cdktn/provider-google/lib/compute-url-map";
@@ -74,6 +77,13 @@ export interface GcpLbConfig {
   defaultBackendName: string;
   hostRules?: GcpHostRule[];
   pathMatchers?: GcpPathMatcher[];
+  /**
+   * Header every request must carry (FEAT-09 §2). REGIONAL only. Without it,
+   * the URL map answers 403 itself, except the exemptPaths (GET requests the
+   * API answers without the header). Cannot be combined with hostRules or
+   * pathMatchers. Unset: no check.
+   */
+  requiredHeader?: { name: string; value: string; exemptPaths: string[] };
   reserveStaticIp: boolean;
   protocol: "HTTP" | "HTTPS";
   port: number;
@@ -98,6 +108,12 @@ export function createGoogleLbResources(
   proxySubnet?: any,
 ) {
   if (config.loadBalancerType === "GLOBAL") {
+    if (config.requiredHeader) {
+      throw new Error(
+        `Google LB "${config.name}": verifyOrigin is supported on REGIONAL load balancers only ` +
+          `(src/config/shared/google/cloudloadbalancing.ts); a GLOBAL load balancer cannot require the header.`,
+      );
+    }
     return createGlobalLb(scope, provider, config);
   }
 
@@ -297,6 +313,12 @@ function createRegionalLb(
   if (!config.region) {
     throw new Error("Regional LB requires region");
   }
+  if (config.requiredHeader && (config.hostRules || config.pathMatchers)) {
+    throw new Error(
+      `Google LB "${config.name}": verifyOrigin builds its own hostRule and pathMatcher, so the ` +
+        `hostRules and pathMatchers of its configuration cannot be set (src/config/shared/google/cloudloadbalancing.ts).`,
+    );
+  }
 
   /* ---------- Static IP ---------- */
 
@@ -390,11 +412,19 @@ function createRegionalLb(
 
   /* ---------- UrlMap ---------- */
 
+  const defaultService = backendServices[config.defaultBackendName].id;
+  const requiredHeader = config.requiredHeader;
   const urlMap = new ComputeRegionUrlMap(scope, `urlmap-${config.key ?? config.name}`, {
     provider,
     name: config.name,
     region: config.region,
-    defaultService: backendServices[config.defaultBackendName].id,
+    defaultService,
+    ...(requiredHeader
+      ? {
+          hostRule: [{ hosts: ["*"], pathMatcher: ORIGIN_VERIFY_PATH_MATCHER }],
+          pathMatcher: [originVerifyPathMatcher(defaultService, requiredHeader)],
+        }
+      : {}),
   });
 
   /* ---------- Proxy + Forwarding ---------- */
@@ -473,6 +503,53 @@ function createRegionalLb(
     backendServices,
     urlMap,
     staticIp,
+  };
+}
+
+/** Name of the path matcher that checks the header (used by the host rule "*") */
+const ORIGIN_VERIFY_PATH_MATCHER = "origin-verify";
+
+/**
+ * The path matcher of a REGIONAL URL map that answers 403 without the header
+ * (FEAT-09 §2, §6). Route rules are evaluated by priority:
+ * 1. the header matches: the API;
+ * 2. one of the exempt paths (fullPathMatch, query string ignored): the API;
+ * 3. everything else: fault injection aborts with 403 (routeAction, 100 %).
+ */
+function originVerifyPathMatcher(
+  defaultService: string,
+  requiredHeader: NonNullable<GcpLbConfig["requiredHeader"]>,
+): ComputeRegionUrlMapPathMatcher {
+  return {
+    name: ORIGIN_VERIFY_PATH_MATCHER,
+    defaultService,
+    routeRules: [
+      {
+        priority: 1,
+        service: defaultService,
+        matchRules: [
+          {
+            prefixMatch: "/",
+            headerMatches: [
+              { headerName: requiredHeader.name, exactMatch: requiredHeader.value },
+            ],
+          },
+        ],
+      },
+      {
+        priority: 2,
+        service: defaultService,
+        matchRules: requiredHeader.exemptPaths.map((path) => ({ fullPathMatch: path })),
+      },
+      {
+        priority: 3,
+        matchRules: [{ prefixMatch: "/" }],
+        routeAction: {
+          weightedBackendServices: [{ backendService: defaultService, weight: 100 }],
+          faultInjectionPolicy: { abort: { httpStatus: 403, percentage: 100 } },
+        },
+      },
+    ],
   };
 }
 

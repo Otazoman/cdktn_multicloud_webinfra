@@ -143,6 +143,7 @@ One peering connection with several non-overlapping reserved ranges.
 | `backends[]` | Backends | `{ name, key?, names?: { serverlessNeg?, healthCheck? }, protocol, loadBalancingScheme, timeoutSec?, cloudRunServiceName?, healthCheck?: { requestPath, port } }` | **Required** | `cloudRunServiceName` must match a built Cloud Run service |
 | `defaultBackendName` | Default backend | `backends[].name` | **Required** | |
 | `hostRules[]`, `pathMatchers[]` | Host / path routing | `{ hosts, pathMatcher }`; `{ name, defaultBackendName, pathRules: [{ paths, backendName }] }` | — | |
+| `verifyOrigin` | Regional LBs only: the URL map answers 403 without the `X-Origin-Verify` header (`ORIGIN_VERIFY_TOKEN`), except the `apiContainerConfig.originVerify.exemptPaths` (`/`, `/healthz`, `/readyz`, `/api`, `/api/`, `/api/healthz`, `/api/readyz`) | `boolean` | none (no check) | Needs the token; without it nothing is done. `true` on both entries. The HTTP entry sends the value in clear text: not for production. `GLOBAL` throws. Cannot be combined with `hostRules` or `pathMatchers` (the check builds its own) |
 | `gcpPublicZoneNames` | Public zone resource name per domain | map | `<PROJECT_NAME>-google-public-zone-<domain>` | |
 
 ## CI/CD (`cicd.ts`, `googleCicdConfigs[]`, feature `cicd`)

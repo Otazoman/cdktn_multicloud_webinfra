@@ -143,6 +143,7 @@
 | `backends[]` | バックエンド | `{ name, key?, names?: { serverlessNeg?, healthCheck? }, protocol, loadBalancingScheme, timeoutSec?, cloudRunServiceName?, healthCheck?: { requestPath, port } }` | **必須** | `cloudRunServiceName` は作成する Cloud Run のサービスと一致すること |
 | `defaultBackendName` | 既定のバックエンド | `backends[].name` | **必須** | |
 | `hostRules[]`、`pathMatchers[]` | ホスト / パスでのルーティング | `{ hosts, pathMatcher }`、`{ name, defaultBackendName, pathRules: [{ paths, backendName }] }` | — | |
+| `verifyOrigin` | リージョンの LB だけ。ヘッダー `X-Origin-Verify`（`ORIGIN_VERIFY_TOKEN`）がない要求に、URL マップが 403 を返す。ただし `apiContainerConfig.originVerify.exemptPaths`（`/`、`/healthz`、`/readyz`、`/api`、`/api/`、`/api/healthz`、`/api/readyz`）は除く | `boolean` | なし（確認しない） | トークンが要る。トークンがなければ何もしない。`cloudloadbalancing.ts` の両方の項目で `true`。HTTP の項目は値を平文で送るため、本番では使わない。`GLOBAL` はエラーになる。`hostRules`・`pathMatchers` とは一緒に使えない（この確認が独自のホストとパスのルールを作るため） |
 | `gcpPublicZoneNames` | ドメインごとの公開ゾーンのリソース名 | マップ | `<PROJECT_NAME>-google-public-zone-<ドメイン>` | |
 
 ## CI/CD（`cicd.ts`、`googleCicdConfigs[]`、機能 `cicd`）

@@ -439,9 +439,20 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
     );
     gcpLbConfigs
       .filter((config) => config.build)
-      .forEach((config) => {
+      .forEach(({ verifyOrigin, ...config }) => {
         let sslCertificateNames: string[] = [];
         const certificateManagerCertificates: string[] = [];
+        // FEAT-09 §2: the header every request must carry (src/config/shared/google/cloudloadbalancing.ts
+        // verifyOrigin). verifyOrigin itself is not passed to the construct.
+        const originToken = apiContainerConfig.originVerify.token;
+        const requiredHeader =
+          verifyOrigin && originToken !== undefined
+            ? {
+                name: apiContainerConfig.originVerify.header,
+                value: originToken,
+                exemptPaths: apiContainerConfig.originVerify.exemptPaths,
+              }
+            : undefined;
 
         if (config.managedSsl?.mode === "CERTIFICATE_MANAGER") {
           // The DNS authorization records go into the public zone (features.dns)
@@ -535,6 +546,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
             sslCertificateNames,
             certificateManagerCertificates,
             cloudRunResources: cloudRunServices,
+            requiredHeader,
           },
           googleVpcResources.vpc,
           targetProxySubnet,

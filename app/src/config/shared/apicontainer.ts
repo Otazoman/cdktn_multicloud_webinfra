@@ -88,6 +88,12 @@ export const apiContainerConfig = {
     variable: "ORIGIN_VERIFY_TOKEN",
     /** Header the frontend entries add (src/config/frontend/sites.ts api) */
     header: "X-Origin-Verify",
+    /**
+     * GET paths the API answers without the header (FEAT-09 §4). Google and
+     * later Azure load balancers use this list; AWS has no exception. The API
+     * itself still checks the method. Keep it equal to the API's own list.
+     */
+    exemptPaths: ["/", "/healthz", "/readyz", "/api", "/api/", "/api/healthz", "/api/readyz"],
   },
   /**
    * API-23 / FEAT-09 §11 (app/docs/ai/feat08_book_app_design.md): settings of the
