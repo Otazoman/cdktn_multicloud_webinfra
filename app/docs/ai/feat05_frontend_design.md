@@ -211,7 +211,7 @@ src/config/frontend/
  ├ google/staticsites.ts   … GCS のリスト（entry を持つ）
  ├ azure/appgateways.ts    … 共有する Application Gateway のリスト（entry.type = "shared" のとき）
  ├ azure/staticsites.ts    … Blob のリスト（entry を持つ）
- └ cicd.ts             … フロントエンドのパイプラインのリスト
+ └ cicd.ts             … フロントエンドの CI/CD の設定（サイト 1 つ分。§16.7）
 ```
 
 ### 9.1 共通の決まり（backend と同じ）
@@ -295,8 +295,8 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 
 - 各クラウドのパイプラインで、フロントエンドのリポジトリからビルドして配る。
 - 配る先は各クラウドのバケット。AWS は CloudFront のキャッシュの削除も行う。
-- AWS・Google は、今の設定の配列に足せる。
-- Azure は、パイプラインを 1 本しか作らない作りなので、コードの変更が要る。
+- AWS・Google は、今の設定の配列に足せる（2026-12-24 に変更。フロントエンドは専用の設定 `src/config/frontend/cicd.ts` にした。§16.7）。
+- Azure は、パイプラインを 1 本しか作らない作りだった（2026-12-24 に変更。フロントエンドは §16.7 の Azure DevOps のパイプラインを別に作る）。
 
 ## 11. 決定事項（2026-12-05）
 
@@ -325,11 +325,11 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 | Azure の VNet（2026-12-05） | フロントエンド専用で独立させる。バックエンドの VNet は使わない（§4・§8） |
 | スタック間の値の受け渡し（2026-12-05） | 直接受け渡さず、各クラウドの `PUBLIC_DOMAIN` のゾーンを名前で検索する（データソース）。スタック同士がつながらず、フロントエンドだけでも作れる（§8） |
 | 証明書の自動更新と監視（2026-12-05） | AWS（ACM）・Google はクラウドが自動更新。Azure はバックエンドの更新ジョブを使い回し、フロントエンド専用の軽量な Container Apps 環境（従量課金、VNet なし）で動かす。監視は AWS の `DaysToExpiry`（30 日を切ったらアラーム）、Google は外形監視の残り日数、Azure は更新ジョブの失敗ログ（§6・§7） |
-| フロントエンドのリポジトリ名（保留） | フロントエンドの CI/CD の形が見えてから決める（§12） |
+| フロントエンドのリポジトリ名 | `Otazoman/multipleclouds-frontend-app`（2026-12-12 に決定。§16.1） |
 | Azure の Application Gateway の配置（2026-12-06） | 同じ App Gateway 用サブネットに複数の Application Gateway を置ける（v2 系のみ。Basic と Standard_v2 は混在可、v1 は不可）。ゲートウェイごとのリソース名の衝突は synth で止める。Basic を同一サブネットに複数置けることは dev で確認する（§12） |
 | Azure の HTTP(80) リスナー（2026-12-06） | リダイレクト用のリスナーはサイトごとに 1 つ（現状維持）。理由: App Gateway のリダイレクトは転送先のリスナーが転送元の全ホスト名を持つ必要があり、サイトごとの HTTPS リスナー（ホスト名ごとの証明書）と両立しない。Basic 1 台に証明書付きで 2 サイトまで。増える場合は Gateway を追加するか、設定で Standard_v2 にする（§12） |
 | Azure の権限（2026-12-06） | Gateway の ID に Key Vault Secrets User、更新ジョブの ID に DNS Zone Contributor と Key Vault Certificates Officer、cdktn の ID に Key Vault Secrets Officer（承認済み） |
-| Azure の CI/CD（2026-12-06） | フロントエンドは GitHub Actions に決定（PR6。設計は保留中。§12） |
+| Azure の CI/CD（2026-12-06） | （2026-12-24 に変更。§16.7）Azure は Azure DevOps のパイプラインで配る。元の決定: フロントエンドは GitHub Actions（PR6。§12） |
 | バックエンドの ACM 証明書の検証名（PR5 方針、2026-12-06） | バックエンド ALB の ACM 証明書で、2 つ目以降の名前（SAN）の検証レコードが作られない既存の不具合を PR5 で直す。全名前の検証レコードを作る（バックエンドの synth も変わる）（§15.4） |
 
 ## 12. 未決・相談事項
@@ -345,8 +345,8 @@ export const azureStaticSiteConfigs: AzureStaticSiteConfig[] = [
 
 - 本番の親ゾーンへの書き込み権限（§5.4）。本番は構成が変わる可能性があるため、今は検討しない。
 - 既存ゾーンを使う形（本番のルートドメインなど）（§5.3）。本番の構成を決めるときに検討する。
-- フロントエンドのリポジトリの名前。フロントエンドの CI/CD の形が見えてから決める。
-- Blob 静的 Web サイトのエンドポイントは匿名で読める（PR4 の制限。2026-12-06）。閉じる案（App Gateway のサブネットにサービスエンドポイントを置き、ストレージのファイアウォールを既定拒否にする）は、cdktn の実行元が固定 IP でないため今は採用しない。PR6（GitHub Actions。アップロード時だけ実行環境の IP を一時許可）で実行場所が決まった後に、設定で切り替えられる形で再検討する。cdktn がデータプレーンを通る必要があるかを dev で確認する。
+- フロントエンドのリポジトリの名前: 2026-12-12 に `multipleclouds-frontend-app` と決定（§16.1）。保留から外した。
+- Blob 静的 Web サイトのエンドポイントは匿名で読める（PR4 の制限。2026-12-06）。閉じる案（App Gateway のサブネットにサービスエンドポイントを置き、ストレージのファイアウォールを既定拒否にする）は、cdktn の実行元が固定 IP でないため今は採用しない。PR6 の実行場所は 2026-12-24 に GitHub Actions から各クラウドのサービスに変わった（§16.7）。ホステッドの実行環境も固定の IP がないため、閉じる案は今も採らない。cdktn がデータプレーンを通る必要があるかを dev で確認する。
 - Basic を同一サブネットに複数置けることは dev で確認する（§11）。
 
 ## 13. 構築で確かめること
@@ -497,18 +497,18 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 
 ## 16. PR6 の配信と API への経路（API-23）の設計（2026-12-12）
 
-状態: 方針決定（2026-12-12、利用者）。§16.6 の要決定も同日に決めた。§16.5 の 1〜3 は 2026-12-12 に実装した（アプリ PR #14 の API-23a、cdktn PR #15 の API-23b、PR6a の frontend の経路。設定は `src/config/frontend/sites.ts` の `api`、経路は `src/stacks/frontend/apiroute.ts`）。4（PR6b: 配信の ID と GitHub のプロバイダー、`src/config/frontend/delivery.ts`）は 2026-12-13 に実装した。5〜6 は未着手。
+状態: 方針決定（2026-12-12、利用者）。§16.6 の要決定も同日に決めた。§16.5 の 1〜3 は 2026-12-12 に実装した（アプリ PR #14 の API-23a、cdktn PR #15 の API-23b、PR6a の frontend の経路。設定は `src/config/frontend/sites.ts` の `api`、経路は `src/stacks/frontend/apiroute.ts`）。4（PR6b: 配信の ID と GitHub のプロバイダー、`src/config/frontend/delivery.ts`）は 2026-12-13 に実装したが、2026-12-24 に PR #22 で置き換えた（GitHub Actions の部分は削除）。5（フロントエンドのリポジトリ）と 6 の単体の確認は 2026-12-24/25 に済んだ（§16.7）。3 クラウドを同時に確かめる部分は残る。§16.7 は §16.1・§16.4・§16.5・§16.6 の GitHub Actions の部分に優先する。
 この節は §10（パイプライン）、§11 の「各クラウドのパイプライン」「Azure の CI/CD」「フロントエンドのリポジトリ名」、§12 の Blob の保留の記述を置き換える。
 
 ### 16.1 決定事項
 
 | 項目 | 決定 | 理由・比べた案 |
 |---|---|---|
-| 配る仕組み | フロントエンドのリポジトリの GitHub Actions で 1 回ビルドし、3 クラウドへ配る。各クラウドへは OIDC で入る（鍵を置かない） | ビルドが 1 回で 3 クラウドに同じものが届く。静的サイトは VPC の中に入らない。比べた案: 各クラウドのパイプライン（CodeBuild・Cloud Build・Azure DevOps。バックエンドと同じ形だが 3 回ビルドし、Azure DevOps は 1 本しか作れない作りの改修が要る）。frontend に Azure DevOps は使わない |
-| 以前の決定の扱い | §11 の「各クラウドのパイプラインでビルドして配る」は「各クラウドへ配る」に、「Azure は GitHub Actions」は 3 クラウドとも GitHub Actions に置き換える | — |
+| 配る仕組み | （2026-12-24 に変更。§16.7）フロントエンドのリポジトリの GitHub Actions で 1 回ビルドし、3 クラウドへ配る。各クラウドへは OIDC で入る（鍵を置かない） | ビルドが 1 回で 3 クラウドに同じものが届く。静的サイトは VPC の中に入らない。比べた案: 各クラウドのパイプライン（CodeBuild・Cloud Build・Azure DevOps。バックエンドと同じ形だが 3 回ビルドし、Azure DevOps は 1 本しか作れない作りの改修が要る）。frontend に Azure DevOps は使わない |
+| 以前の決定の扱い | （2026-12-24 に変更。§16.7）§11 の「各クラウドのパイプラインでビルドして配る」は「各クラウドへ配る」に、「Azure は GitHub Actions」は 3 クラウドとも GitHub Actions に置き換える | — |
 | リポジトリ | `Otazoman/multipleclouds-frontend-app`（API の `multipleclouds-api-app` と対）。利用者が手で作る | — |
-| ブランチと環境 | バックエンドと同じ: `dev` → dev、`staging` → stg、`prod` → prod、`main` は記録のみ。GitHub の environment を環境ごとに作り、OIDC の信頼も environment で絞る | — |
-| GitHub 側の値 | cdktn が GitHub のプロバイダー（`@cdktn/provider-github` 19.0.0。cdktn ^0.25 に対応）で、environment と Variables を作る。値はどれも秘密ではない（ロールの ARN など）ので Secrets は使わない | 比べた案: output に `gh variable set` の一覧を出して手で実行（依存関係が増えない）。値をリポジトリにコミットする案は、ARN にアカウント ID が入るので不可。依存関係の追加は実装の PR で承認を取る |
+| ブランチと環境 | バックエンドと同じ: `dev` → dev、`staging` → stg、`prod` → prod、`main` は記録のみ。（2026-12-24 に変更。§16.7）GitHub の environment を環境ごとに作り、OIDC の信頼も environment で絞る部分は使わない（ブランチの対応は残す） | — |
+| GitHub 側の値 | （2026-12-24 に変更。§16.7）cdktn が GitHub のプロバイダー（`@cdktn/provider-github` 19.0.0。cdktn ^0.25 に対応）で、environment と Variables を作る。値はどれも秘密ではない（ロールの ARN など）ので Secrets は使わない | 比べた案: output に `gh variable set` の一覧を出して手で実行（依存関係が増えない）。値をリポジトリにコミットする案は、ARN にアカウント ID が入るので不可。依存関係の追加は実装の PR で承認を取る |
 | API への経路（API-23） | フロントエンドの入口が `/api/*` を同じクラウドの API に転送し、そのとき秘密のヘッダーを付ける。API はヘッダーのない要求を 403 にする | ブラウザで動くサイトに置いた秘密は誰でも読めるので、「フロントエンドからだけ」は保証できない。防ぐのは API の入口への直接のアクセス（スキャナーなど）。WAF（API-25）は費用のため使わない |
 | D1 ヘッダーを確かめる場所 | アプリ（API）のミドルウェア。3 クラウドで同じ | LB で断れるのは AWS の ALB だけ（Google は Cloud Armor で月約 12 ドル〜か未確認の回避策、Azure Application Gateway は WAF_v2 なしでは断れず月約 190 ドル増）。混在すると値の入れ場所と確かめ方が 3 通りになる |
 | D2 確認の対象から外すパス | `/`・`/healthz`・`/readyz`（と `/api` を付けた同じパス）。GET でデータを返さない | LB のヘルスチェックと Route 53 のヘルスチェックは任意のヘッダーを付けられない |
@@ -519,8 +519,8 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 | D7 ヘッダーと値の名前 | ヘッダーは `X-Origin-Verify`、値の環境変数は `ORIGIN_VERIFY_TOKEN`（cdktn の `.env.<env>` と API のコンテナで同じ名前） | Google のカスタムヘッダーで使えない接頭辞（`X-Google`・`X-Goog-`・`X-GFE`・`X-Amz-`）に当たらず、アプリの環境変数とも重ならない |
 | 運用者の確認 | ヘッダー付きで直接呼ぶ（`curl -H "<ヘッダー名>: $値" https://api.<cloud>test…/graphql`）。手順書の基本にする | フロントエンドがない構成でも使える |
 | 消えたファイル | 3 クラウドとも、ビルドにないファイルを配信先からも消す（AWS `aws s3 sync --delete`、Google `gcloud storage rsync --delete-unmatched-destination-objects`、Azure `azcopy sync --delete-destination=true`） | 3 クラウドで同じ動きにし、古いファイルを残さない。`az storage blob upload-batch` は消さない。`az storage blob sync` はプレビューで、中身は azcopy。ストレージの論理削除（Microsoft の推奨）は使わない（サイトは git から配り直せる） |
-| GitHub の認証 | GitHub App。利用者が App を作り、`multipleclouds-frontend-app` にだけインストールする。権限は Administration（environment の作成）と Environments（environment の Variables）の書き込み、Metadata の読み取り。cdktn には App の ID、インストールの ID、秘密鍵のファイルのパスを `.env.<env>` で渡す（鍵そのものはリポジトリの外に置く） | 期限切れの作り直しがない。比べた案: fine-grained のトークン（作るのは簡単だが期限がある）。repo 単位の Variables は使わないので、Variables の権限は要らない |
-| Blob の匿名読み取り | 開けたまま（§12 の保留を継続）。GitHub の実行環境の IP は決まっていないため、ストレージのファイアウォールで閉じる案は採らない。アップロードは RBAC（Storage Blob Data Contributor）で行う | — |
+| GitHub の認証 | （2026-12-24 に変更。§16.7）GitHub App。利用者が App を作り、`multipleclouds-frontend-app` にだけインストールする。権限は Administration（environment の作成）と Environments（environment の Variables）の書き込み、Metadata の読み取り。cdktn には App の ID、インストールの ID、秘密鍵のファイルのパスを `.env.<env>` で渡す（鍵そのものはリポジトリの外に置く） | 期限切れの作り直しがない。比べた案: fine-grained のトークン（作るのは簡単だが期限がある）。repo 単位の Variables は使わないので、Variables の権限は要らない |
+| Blob の匿名読み取り | 開けたまま（§12 の保留を継続）。GitHub の実行環境の IP は決まっていないため（2026-12-24 に変更。§16.7: Azure DevOps のホステッドエージェントも固定の IP がないため、理由は同じ）、ストレージのファイアウォールで閉じる案は採らない。アップロードは RBAC（Storage Blob Data Contributor）で行う | — |
 
 ### 16.2 利用者の要求の流れ
 
@@ -553,7 +553,7 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 - 設定: `src/config/frontend/sites.ts` のサイトに、API の経路（使うか、転送先の名前の決め方）を足す。名前は既定で `api.<そのクラウドの PUBLIC_DOMAIN>`。
 - backend: API には AWS は Secrets Manager、Google Cloud は Secret Manager、Azure は Container App のシークレット（Key Vault はプライベートエンドポイントからしか入れないため）でヘッダーの値を渡し、API の環境変数に渡す。値は cdktn が入れる（DB のパスワードの A' と違い、ダミーではない）。
 
-### 16.4 GitHub Actions の配信（cdktn が作るもの）
+### 16.4 GitHub Actions の配信（cdktn が作るもの）（2026-12-24 に廃止。§16.7）
 
 | クラウド | ID | 信頼の条件 | 権限 |
 |---|---|---|---|
@@ -578,6 +578,47 @@ PR2〜PR4 はクラウドごとに独立しているので、順番は入れ替�
 - 決めた: ヘッダーと値の名前（§16.1 D7）、消えたファイル、GitHub の認証（§16.1）。
 - 分かった（Google）: バックエンドサービスのカスタムのリクエストヘッダーは、インターネット NEG でも使える。URL マップのルールはバックエンドサービスとバケットのどちらも指せる。グローバルのインターネット NEG は LB のヘルスチェックを持てない（ヘルスチェックは Route 53 で行うので影響はない）。`/api` 単体が `/api/*` に一致するかは書かれていないので、両方をルールに書く。
 - 構築で確認（Azure）: Basic SKU で、パスのルールと、リクエストヘッダーを足す書き換えが使えるか。公式の表では書き換えは Basic でも使えると読めるが、パスのルールと Basic の書き換えの上限は書かれていない。URL の書き換えは Basic では使えない（今回は使わない）。
-- 実装で確認: GitHub のプロバイダーの App での認証（`app_auth` の ID、インストールの ID、秘密鍵の渡し方）。GitHub Actions で `azcopy` が Entra ID（`azure/login` の後）で動く設定。
+- 実装で確認: GitHub のプロバイダーの App での認証（`app_auth` の ID、インストールの ID、秘密鍵の渡し方）（2026-12-24 に不要。§16.7）。GitHub Actions で `azcopy` が Entra ID（`azure/login` の後）で動く設定（Azure DevOps では 2026-12-25 に確認済み。§16.7）。
 - 未確認: ALB のヘルスチェックはリスナーのルールを通らない（アプリで確かめるので影響はないが、記録として dev で確かめる）。
 - 構築で確認: 3 クラウドで `/api/graphql` が入口経由で動き、直接のアクセスが 403 になること。API が落ちたクラウドが重み付けから外れること。
+
+### 16.7 各クラウドの CI/CD への変更（2026-12-24）
+
+状態: 決定（2026-12-24、利用者）。cdktn PR #22（merge `40fbde8`）で実装し、PR #23（merge `e73f9e0`）で Google の権限を 1 つ足した。dev で単体テストした（下の「単体テストの結果」）。この節は §16.1・§16.4・§16.5・§16.6 の GitHub Actions の部分に優先する。
+
+**理由と要求**
+
+- 利用者の要求: バックエンドから独立していること、VPC が要らないこと、CI/CD の作成を flag で ON/OFF できること。
+- 受け入れた結果: サイトを各クラウドで 1 回ずつ、計 3 回ビルドする。
+
+**比べた結果（§16.1 の GitHub Actions 案との比較）**
+
+| 案 | 得るもの | 失うもの |
+|---|---|---|
+| 各クラウドのサービス（採用） | GitHub の environment・Variables・GitHub App・OIDC の設定が要らない。cdktn の GitHub プロバイダーと App の秘密鍵が要らない（`@cdktn/provider-github` を削除）。バックエンドの GitHub 接続を使い回せる（新しい接続は作らない）。各クラウドの中で完結する | 1 回のビルドで 3 クラウドに同じものを届ける形ではなくなる（3 回ビルドする）。各クラウドのビルド結果が同じになることは確かめていない。ビルドの定義が 3 つになる（`buildspec.yml`・`cloudbuild.yaml`・`azure-pipelines.yml`） |
+
+**クラウドごとの作り**（`src/constructs/frontend/` の `aws`・`google`・`azure` の各 construct。ビルドの定義はフロントエンドのリポジトリ）
+
+| クラウド | サービス | 実行の ID | 権限（対象） | ビルドに渡す値 | 開始 |
+|---|---|---|---|---|---|
+| AWS | CodeBuild（VPC なし。`buildspec.yml`） | サービスロール（プロジェクトごと） | ロググループへの書き込み。CodeConnections の接続の利用。サイトのバケットの一覧・取得・書き込み・削除。CloudFront の配信の無効化（`CreateInvalidation`） | 環境変数 `S3_BUCKET`、`CLOUDFRONT_DISTRIBUTION_ID` | 環境のブランチへの push（Webhook） |
+| Google | Cloud Build（`cloudbuild.yaml`。GitHub 接続は 2nd gen） | サービスアカウント（専用） | プロジェクトの `logging.logWriter`。サイトのバケットの `storage.objectAdmin` と `storage.legacyBucketReader`（バケットだけ） | 置換変数 `_GCS_BUCKET` | 環境のブランチへの push（トリガー） |
+| Azure | Azure DevOps（Microsoft のホステッドエージェント。`azure-pipelines.yml`） | ユーザー割り当てマネージド ID（サービス接続はワークロード ID 連携。秘密なし） | サイトのストレージアカウントの Storage Blob Data Contributor | パイプラインの変数 `STORAGE_ACCOUNT` | 環境のブランチへの push（パイプラインのブランチの指定） |
+
+- 設定: `src/config/frontend/cicd.ts`（リポジトリ、ブランチの対応: `dev` → dev、`staging` → stg、`prod` → prod、各クラウドの値）。
+- 作る条件: `clouds.<cloud>.features.frontendCicd`（`src/config/commonsettings.ts`。既定は `false`）が true で、そのクラウドが有効で、サイトを作る（`build: true`）とき。そのクラウドがサイトを作らないときは、警告を出してそのクラウドの CI/CD を作らない。
+- AWS の CodeBuild は、ロールの権限の反映を 30 秒待つ（バックエンドと同じ。待たないと最初の deploy で `OAuthProviderException`）。
+
+**単体テストの結果**（dev、1 クラウドずつ。フロントエンドと CI/CD だけ。バックエンドなし）
+
+- AWS と Google は 2026-12-24、Azure は 2026-12-25。
+- 3 クラウドとも: 手動のビルドでサイトが配られた。`dev` への push で自動でビルドが始まり、新しいコミットが出た（push から約 90 秒（AWS）、75 秒（Google）、45 秒（Azure））。リポジトリから消したファイルがサイトからも消えた。
+- Azure は秘密なしで動いた（ワークロード ID 連携）。`azcopy` は Azure CLI のログインで動いた。cdktn のサービスプリンシパルでサービス接続を作れた。
+- 環境はクラウドごとにテストの後で destroy した（AWS と Google は 2026-12-24、Azure は 2026-12-25）。
+
+**まだ確かめていないこと**
+
+- 証明書、公開の名前と DNS、`/api/*`。
+- 3 クラウドの CI/CD を同時に動かすこと（FEATURE-PLAN §2 の ④ で確かめる）。
+- ビルドの失敗の通知（未実装。提案のみ。FEATURE-PLAN の FE-CICD）。
+- フロントエンドのリポジトリの `staging`・`prod` ブランチ（未作成）。
