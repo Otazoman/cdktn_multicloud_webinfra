@@ -243,6 +243,22 @@ az containerapp job start -n <ジョブ名> -g <リソースグループ>
 
 フロントエンドの Application Gateway（`src/config/frontend/azure/` の `mode: "LETS_ENCRYPT"`）も同じように動きます。それぞれに更新ジョブがあり、フロントエンドの Container Apps 環境（`frontend-cert-env`）で動きます。スケジュールと更新の期間は同じです（`src/config/shared/azure/certrenewal.ts`）。詳しくは [configuration/frontend.ja.md](configuration/frontend.ja.md) を参照してください。
 
+## Azure の API の WAF
+
+API の Application Gateway（`src/config/shared/azure/applicationgateways.ts` の `plain-https-appgw` と `plain-http-appgw`）は、WAF（SKU `WAF_v2`。今は dev だけ）を使います。ルールセットは OWASP 3.2 で、モードは Prevention です。WAF のログは、Log Analytics ワークスペースのテーブル `AGWFirewallLogs` に送られます（`wafLogs`。テーブルは最初のログが届いたときに作られます）。
+
+誤検知（アプリの正しいリクエストを WAF が拒否すること）を調べるには、Log Analytics でテーブルを検索します:
+
+```kql
+AGWFirewallLogs | where TimeGenerated > ago(1h) | take 50
+```
+
+各行のルールと動作は、結果の列から読みます（テーブルの意味は Microsoft のリファレンスで確認します）。
+
+アプリの変更を Detection モードで確かめるときは、Gateway の `wafConfig` の `firewallMode` を `"Detection"` にし、backend スタックを deploy して、アプリを使います。Detection モードの WAF は、ログに記録するだけで拒否しません。確かめたら `firewallMode` を `"Prevention"` に戻し、backend スタックをもう一度 deploy します。Detection の間、Gateway は `X-Origin-Verify` ヘッダーのないリクエストを拒否しません。確認するのは API だけです。
+
+アプリのリクエストを、あるルールが拒否するときは、WAF を止めるのではなく、そのルールだけを除外します。設定にはまだ除外の項目がありません。除外を足すのはコードの変更で、承認が必要です（feat09 §7）。
+
 ## アラート
 
 `src/config/commonsettings.ts` で `clouds.<cloud>.features.alerting` を有効にすると、クラウドごとにアラートを作ります。
@@ -426,6 +442,7 @@ API の前に、ロードバランサーが先に確認します。
 
 - **AWS**（`src/config/shared/aws/albs.ts` の `verifyOrigin`）：ヘッダーのないリクエストには、`/healthz` と `/readyz` を含むすべてのパスで ALB が 403 を返します。確認を通らずに API に届く経路はありません。
 - **Google Cloud**（`src/config/shared/google/cloudloadbalancing.ts` の `verifyOrigin`）：リージョンのロードバランサーの URL マップが、ヘッダーのないリクエストに 403 を返します。ただし `src/config/shared/apicontainer.ts` の `exemptPaths` のパス（`/`、`/healthz`、`/readyz`、`/api`、`/api/`、`/api/healthz`、`/api/readyz`）は除きます。API がヘッダーなしで応答するパスと同じです。そのため `/readyz` の稼働時間チェックにヘッダーは要りません。ロードバランサーはメソッドを見ませんが、API が確認します。
+- **Azure**（`src/config/shared/azure/applicationgateways.ts` の `verifyOrigin`、SKU は `WAF_v2`）：API の Application Gateway の WAF が、ヘッダーのないリクエスト、または別の値のリクエストに 403 を返します。除くパスは Google と同じ `exemptPaths` なので、`/readyz` の可用性テストにヘッダーは要りません。ヘッダーのない HTTP のリクエストは、HTTPS へのリダイレクトではなく 403 になります（最初の deploy で確認する）。WAF は Prevention モードです。[Azure の API の WAF](#azure-の-api-の-waf) を参照してください。SKU が `Standard_v2` のときは、Gateway は何も確認せず、API だけが確認します。
 
 値は 32 文字以上 128 文字以下の英字と数字だけにします（ALB はヘッダーの値を大文字小文字を区別せず比べ、`*` と `?` をワイルドカードとして扱うため）。これ以外の値は、環境に関係なく synth がエラーで止まります。エラーには値を表示しません。
 
@@ -441,14 +458,14 @@ openssl rand -hex 32
 |---|---|
 | AWS | Secrets Manager のシークレット `<PROJECT_NAME>-aws-secret-origin-verify-token` と、ALB のリスナールールの条件（ルールを閲覧できる人は値を読める） |
 | Google Cloud | Secret Manager のシークレット `<PROJECT_NAME>-google-secret-origin-verify-token` と、リージョンのロードバランサーの URL マップの条件（LB を閲覧できる人は値を読める） |
-| Azure | API の Container App のシークレット `origin-verify-token`。Key Vault はプライベートエンドポイントからしか接続できないため、Key Vault には保存しない |
+| Azure | API の Container App のシークレット `origin-verify-token` と、API の Gateway の WAF ポリシーのカスタムルールの条件（WAF ポリシーを閲覧できる人は値を読める）。Key Vault はプライベートエンドポイントからしか接続できないため、Key Vault には保存しない |
 
 API のコンテナは、値を環境変数 `ORIGIN_VERIFY_TOKEN` で受け取ります。Google Cloud と Azure の定期実行のジョブは受け取りません（AWS のジョブは API のタスク定義で動くので、値を持ちます）。DB の管理者のパスワードと同じく、値は Terraform の state に残ります。
 
 値を変えるとき（ローテーション）:
 
 1. `.env.<環境名>` の `ORIGIN_VERIFY_TOKEN` を変えます。
-2. backend スタックを deploy します。その後、フロントエンドのスタックを deploy します。入口がヘッダーを送るためです。AWS と Google Cloud では、ロードバランサーは backend スタックの deploy で新しい値を使います。
+2. backend スタックを deploy します。その後、フロントエンドのスタックを deploy します。入口がヘッダーを送るためです。AWS、Google Cloud、Azure（WAF_v2）では、ロードバランサーは backend スタックの deploy で新しい値を使います。
 3. API が新しい値を読むようにします:
    - AWS: CI/CD のパイプラインを実行します。パイプラインは、cdktn が更新した最新のリビジョンからタスク定義を登録します。
    - Google Cloud: deploy で、新しい値を持つ Cloud Run のリビジョンが作られます。
@@ -458,9 +475,9 @@ API のコンテナは、値を環境変数 `ORIGIN_VERIFY_TOKEN` で受け取�
      az containerapp revision restart --name <app> --resource-group <rg> --revision <有効なリビジョン>
      ```
 
-変更の間、入口を通るリクエストが短い時間 403 になることがあります。AWS と Google Cloud では、backend の deploy（この時点でロードバランサーが新しい値に切り替わる）から、フロントエンドの deploy が反映され、API が新しい値で動く（手順 3）までです。Azure では、入口と API の値が食い違っている間です。これは許容しています。3 つの手順を続けて行うと、この時間が短くなります。
+変更の間、入口を通るリクエストが短い時間 403 になることがあります。AWS、Google Cloud、Azure（WAF_v2）では、backend の deploy（この時点でロードバランサーが新しい値に切り替わる）から、フロントエンドの deploy が反映され、API が新しい値で動く（手順 3）までです。Azure で `Standard_v2` のときは、入口と API の値が食い違っている間だけです。これは許容しています。3 つの手順を続けて行うと、この時間が短くなります。
 
-API を直接呼ぶ運用担当者は、`.env.<環境名>` の値を使ってヘッダーを付けます。AWS では、ヘルスチェックのパスにもヘッダーが要ります。Google Cloud と Azure では、上の例外のパスだけ不要です:
+API を直接呼ぶ運用担当者は、`.env.<環境名>` の値を使ってヘッダーを付けます。AWS では、ヘルスチェックのパスにもヘッダーが要ります。Google Cloud と Azure（WAF_v2）では、上の例外のパスだけ不要です:
 
 ```bash
 curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<クラウドのドメイン>/graphql ...

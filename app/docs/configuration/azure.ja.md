@@ -166,14 +166,16 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 | `location`、`resourceGroupName` | | | **必須** | |
 | `subnetName` | ゲートウェイのサブネット | サブネットの `name` | **必須** | `web-appgw-subnet` |
 | `useAutoscale` | オートスケール | `boolean` | **必須** | `false`: `sku.capacity` で固定。`true`: `minCapacity`〜`maxCapacity` で、`capacity` は無視される |
-| `sku` | `{ name, tier, capacity?, minCapacity?, maxCapacity? }` | `Standard_v2`、`WAF_v2` | **必須** | オートスケールの既定は `1`、`3` |
+| `sku` | `{ name, tier, capacity?, minCapacity?, maxCapacity? }` | `Standard_v2`、`WAF_v2` | **必須** | オートスケールの既定は `1`、`3`。API の Gateway は、dev では `WAF_v2`、それ以外は `Standard_v2`（`byEnv`。stg と prod は未決定）。`WAF_v2` は、Gateway がある間、東日本で容量 1 のとき `Standard_v2` より 1 時間あたり約 0.30 USD 高い。`Standard_v2` のときは API だけがヘッダーを確認する |
 | `enableHttp2`、`enableFips` | | `boolean` | — | |
 | `dnsConfig` | `{ subdomain, fqdn? }` | 文字列 | — | `PUBLIC_DOMAIN` から作る |
 | `listeners[]` | リスナー | `{ name, names?, port, protocol: "Http" \| "Https", defaultBackendName?, sslCertificateName?, redirectToListener? }` | **必須** | `redirectToListener` は別のリスナーにリダイレクトする（HTTP → HTTPS）。`Https` には `sslCertificateName` が必要 |
 | `backends[]` | バックエンドプールと設定 | `{ name, names?, port, protocol, requestTimeout, hostName?, targetFqdns?, pickHostNameFromBackendAddress? }` | **必須** | `pickHostNameFromBackendAddress` の既定は `false`。`hostName` の既定はパブリック IP |
 | `pathRules[]` | パスでのルーティング | `{ name, paths, backendName }` | — | |
-| `wafConfig` | `{ enabled, firewallMode, ruleSetType?, ruleSetVersion? }` | `Detection`、`Prevention` | `OWASP`、`3.2` | `WAF_v2` のみ |
-| `wafCustomRules[]` | WAF のカスタムルール | `{ name, priority, ruleType: "MatchRule", action: "Allow" \| "Block" \| "Log", matchConditions }` | — | |
+| `wafConfig` | `{ enabled, firewallMode, ruleSetType?, ruleSetVersion?, requestBodyCheck?, maxRequestBodySizeInKb?, requestBodyInspectLimitInKb?, fileUploadLimitInMb? }` | `Detection`、`Prevention` | `OWASP`、`3.2` | `WAF_v2` のみ。ポリシーの設定は指定したものだけを渡す。API の Gateway は、`Prevention`、`requestBodyCheck: true`、`maxRequestBodySizeInKb: 128`（API は 100 KB を受け付ける）。`Detection` のモードでは、カスタムの Block ルールはログに記録するだけなので、Gateway は何も拒否しない |
+| `wafCustomRules[]` | WAF のカスタムルール | `{ name, priority, ruleType: "MatchRule", action: "Allow" \| "Block" \| "Log", matchConditions }`。一致の条件は `selector?`、`transforms?`、`matchValues?` を取る（演算子 `Any` のときは省く） | — | `verifyOrigin` の名前と優先度 1、2 は使われている |
+| `verifyOrigin` | `X-Origin-Verify` ヘッダーのない要求を拒否する（FEAT-09 §2、§7） | `boolean` | 未指定：確認しない | `ORIGIN_VERIFY_TOKEN` と SKU `WAF_v2` が必要。そうでなければ Gateway は何も確認しない（synth が警告する）。2 つのカスタムの Block ルール、`OriginHeaderMissing`（優先度 1）と `OriginHeaderWrong`（優先度 2）が、ヘッダーがない要求か別の値の要求に 403 を返す。例外のパス（`apicontainer.ts` の `originVerify.exemptPaths`）は除く。API の両方の Gateway で `true`。[operations.ja.md](../operations.ja.md#azure-の-api-の-waf) を参照 |
+| `wafLogs` | WAF のログを Log Analytics ワークスペースに送る（テーブル `AGWFirewallLogs`） | `boolean` | 未指定：ログなし | SKU `WAF_v2` と `azureMonitorConfig.isEnabled` が必要。カテゴリ `ApplicationGatewayFirewallLog` の診断設定を 1 つ作る（専用テーブル。メトリクスとアクセスログは送らない）。API の両方の Gateway で `true` |
 | `sslCertificates[]` | リスナーの証明書 | `{ name, mode?, domains?, keyVaultCertificateName?, acmeServer?, renewalJobName?, data?, password? }` | — | `mode: "LETS_ENCRYPT"`: Let's Encrypt が発行し、更新ジョブ（下記）が Key Vault に自動で更新する。ゲートウェイは自分の ID で読む。`dnsConfig.subdomain` の公開ゾーン（`dns`）と Container Apps の環境が必要。Key Vault は `dbs` がなくても作られる。`acmeServer`: `production`（既定）か `staging`。`renewalJobName` は 32 文字まで、既定は `<PROJECT_NAME>-azure-cert-renew-<name>`（短縮）。`IMPORT` または省略: PFX ファイル `data` と `password`（`AZURE_APPGW_SSL_CERT_PASSWORD` から） |
 | `identityName` | ゲートウェイのユーザー割り当て ID（`LETS_ENCRYPT`: Key Vault に対する `Key Vault Secrets User`） | 文字列 | `<PROJECT_NAME>-azure-identity-<name>` | |
 | `tags` | タグ | マップ | — | |

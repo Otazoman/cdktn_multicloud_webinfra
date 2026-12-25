@@ -353,6 +353,34 @@ the frontend's Container Apps environment (`frontend-cert-env`), with the same
 schedule and renewal window (`src/config/shared/azure/certrenewal.ts`). See
 [configuration/frontend.md](configuration/frontend.md).
 
+## WAF of the Azure API
+
+The API's Application Gateways (`plain-https-appgw` and `plain-http-appgw` in
+`src/config/shared/azure/applicationgateways.ts`) use the WAF (sku `WAF_v2`, in dev
+only for now) with the OWASP 3.2 rule set in Prevention mode. The WAF log goes to the
+table `AGWFirewallLogs` of the Log Analytics workspace (`wafLogs`; the table is
+created with the first log).
+
+To look for false positives (requests of the app that the WAF refuses), query the
+table in Log Analytics:
+
+```kql
+AGWFirewallLogs | where TimeGenerated > ago(1h) | take 50
+```
+
+Read the rule and the action of each entry from the columns of the result (see
+Microsoft's reference of the table).
+
+To check a change of the app in Detection mode, set `firewallMode: "Detection"` in
+`wafConfig` of the gateway, deploy the backend stack, and use the app. In Detection
+mode the WAF only logs. Then set `firewallMode` back to `"Prevention"` and deploy the
+backend stack again. During Detection the gateway does not refuse requests without the
+`X-Origin-Verify` header: only the API does.
+
+When a rule refuses a request of the app, exclude that rule instead of turning the WAF
+off. The configuration has no setting for an exclusion yet; adding one is a code change
+that needs approval (feat09 §7).
+
 ## Alerting
 
 Alerting is created per cloud when `clouds.<cloud>.features.alerting` is
@@ -633,6 +661,13 @@ The load balancer checks the header before the API does:
   `/api/`, `/api/healthz`, `/api/readyz`), which the API also answers without the
   header. So the uptime check of `/readyz` needs no header. The load balancer does
   not check the method; the API does.
+- **Azure** (`verifyOrigin` in `src/config/shared/azure/applicationgateways.ts`, with
+  the sku `WAF_v2`): the WAF of the API's Application Gateway answers 403 to requests
+  without the header or with another value, except on the same `exemptPaths` as on
+  Google, so the availability test of `/readyz` needs no header. Plain HTTP requests
+  without the header get 403 instead of the redirect to HTTPS (to be confirmed at the
+  first deployment). The WAF is in Prevention mode; see [WAF of the Azure API](#waf-of-the-azure-api).
+  With the sku `Standard_v2` the gateway checks nothing and only the API does.
 
 The value must be 32 to 128 letters and digits (the ALB matches header values
 case-insensitively and treats `*` and `?` as wildcards). The synthesis stops with
@@ -652,7 +687,7 @@ value and keeps it up to date; you do not set it from the work VM.
 |---|---|
 | AWS | Secrets Manager secret `<PROJECT_NAME>-aws-secret-origin-verify-token`, and the condition of the ALB's listener rule (readable by anyone who may view the rules) |
 | Google Cloud | Secret Manager secret `<PROJECT_NAME>-google-secret-origin-verify-token`, and the condition of the regional load balancer's URL map (readable by anyone who may view the load balancer) |
-| Azure | Secret `origin-verify-token` of the API Container App. The Key Vault is reachable only through its private endpoint, so the value is not stored there |
+| Azure | Secret `origin-verify-token` of the API Container App, and the condition of the custom rules of the WAF policy of the API's gateway (readable by anyone who may view the WAF policy). The Key Vault is reachable only through its private endpoint, so the value is not stored there |
 
 The API container gets the value as the environment variable
 `ORIGIN_VERIFY_TOKEN`. The scheduled jobs on Google Cloud and Azure do not get
@@ -663,7 +698,7 @@ To rotate the value:
 
 1. Change `ORIGIN_VERIFY_TOKEN` in `.env.<env>`.
 2. Deploy the backend stack. Then deploy the frontend stack, whose entries send
-   the header. On AWS and Google Cloud the load balancer takes the new value with the backend stack.
+   the header. On AWS, Google Cloud and Azure (WAF_v2) the load balancer takes the new value with the backend stack.
 3. Make the API read the new value:
    - AWS: run the CI/CD pipeline. It registers the task definition from the
      latest revision, which cdktn has updated.
@@ -676,14 +711,14 @@ To rotate the value:
      ```
 
 Requests through the entries can get 403 for a short time during the change: on
-AWS and Google Cloud from the backend deploy (the load balancer switches to the new
-value then) until the frontend deploy has propagated and the API runs with the new
-value (step 3), on Azure while the entries and the API still differ. This is
-accepted. Doing the three steps without a pause keeps the window short.
+AWS, Google Cloud and Azure (WAF_v2) from the backend deploy (the load balancer
+switches to the new value then) until the frontend deploy has propagated and the API
+runs with the new value (step 3); on Azure with `Standard_v2` only while the entries
+and the API still differ. This is accepted. Doing the three steps without a pause keeps the window short.
 
 Operators who call the API directly send the header with the value from
-`.env.<env>`. On AWS the health check paths need it too; on Google Cloud and Azure
-only the exempt paths above do not:
+`.env.<env>`. On AWS the health check paths need it too; on Google Cloud and on Azure
+(WAF_v2) only the exempt paths above do not:
 
 ```bash
 curl -H "X-Origin-Verify: $ORIGIN_VERIFY_TOKEN" https://api.<cloud domain>/graphql ...
