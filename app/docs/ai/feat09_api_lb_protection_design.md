@@ -1,0 +1,314 @@
+# FEAT-09: API の入口での保護（ヘッダーの確認を LB に足す）と、フロントエンドの最低限の防御の設計
+
+状態: 方針決定（2026-12-25、利用者）。未実装
+
+## 1. 目的と決定事項
+
+- 利用者の決定（2026-12-25）: API はフロントエンドの入口（CloudFront・グローバル LB・Application Gateway）からの要求だけ受け付ける。秘密のヘッダーの確認を LB の段階で行う。
+- feat05 §16.1 の D1（ヘッダーの確認はアプリだけ）を変更する。アプリの確認は残す。
+- フロントエンドにも最低限のセキュリティ（セキュリティヘッダー）を入れる。
+- 注意: このヘッダーは「入口からの要求」を区別するだけで、誰でも公開サイトの `/api/*` を呼べる。書き込みの保護は個別ユーザーのログイン（feat08）で行う。
+
+## 2. 二層の構成
+
+| 層 | 場所 | 確認すること | 状態 |
+|---|---|---|---|
+| 1 | LB（AWS ALB・Google の URL マップ・Azure WAF_v2） | ヘッダーがなければ 403。確認しないパスは §4 の一覧だけ | 新設 |
+| 2 | アプリ（API） | 同じヘッダーの値を比べる（`timingSafeEqual`）。GET の 7 パス以外は必ず確認 | 既存（API-23a） |
+
+- 層 2 は残す。層 1 は LB の設定ミスや、LB を通らない経路（Cloud Run の直接の URL など）の保険。
+- 層 1 の例外のパスが層 2 より広くても、層 2 が 403 を返すので安全。狭いと監視が失敗する。そのため Google と Azure の例外は層 2 と一致させる。AWS は例外を置かず、監視を入口経由にする（§5）。
+
+## 3. ヘッダーの値と設定
+
+| 項目 | 値 | 根拠 |
+|---|---|---|
+| ヘッダー名 | `X-Origin-Verify` | 確認済み: `src/config/shared/apicontainer.ts`（originVerify.header） |
+| 環境変数 | `ORIGIN_VERIFY_TOKEN`（`.env.<env>`） | 確認済み: 同ファイル。アプリ `src/server.ts` も同じ名前 |
+| 値の作り方 | 英小文字と数字だけ、32 文字以上 | 確認済み（AWS）: ALB のヘッダーの値は大文字小文字を区別せず、`*` と `?` が使える。英数字だけにすると、ALB の判定で値の幅が狭くならず、ワイルドカードにもならない |
+| 比較 | アプリは完全一致（大文字小文字を区別する）。ALB は大文字小文字を区別しない | 確認済み（AWS 公式） |
+| 秘密の置き場 | AWS: Secrets Manager、Google: Secret Manager、Azure: Container App のシークレット | 確認済み: `apicontainer.ts`（secretKey・azure の注釈） |
+
+- ALB の判定が甘くても、層 2 が完全一致で止めるので、迂回にはならない。
+- 値は Terraform の state にも入る（D4 で決定済み）。Azure の WAF のポリシーにも入る（§7）。
+
+## 4. ヘッダーなしで通すパス（例外）
+
+アプリ `src/server.ts` を読んだ結果（確認済み）:
+
+- GET のときだけ、次の 7 パスをヘッダーなしで答える。クエリ文字列は無視する。
+  `/`、`/healthz`、`/readyz`、`/api`、`/api/`、`/api/healthz`、`/api/readyz`
+- `/api/` は `/` と同じに扱われるので、一覧に入れる必要がある。`/healthz/`（末尾のスラッシュ）や `/HEALTHZ` は答えない（ヘッダーが必要）。
+- GET 以外（例: POST `/`）は、例外のパスでも層 2 が 403 を返す。
+
+監視と probe が例外を必要とする先（確認済み: コードの場所）:
+
+| 呼び出し元 | 呼ぶ先と経路 | パス | 例外が必要か |
+|---|---|---|---|
+| AWS Route 53 ヘルスチェック（クラウドごとの ALB） | `api.<domain>`（HTTPS）→ ALB の 443 | `/readyz` | ALB では例外を置けない（§5）。値があるときはこの監視を作らず、入口経由の `/api/readyz` の監視に替える（今の場所: `src/stacks/backend/clouds/aws/monitoring.ts`） |
+| AWS ALB のターゲットグループのヘルスチェック | ALB → タスクへ直接 | `/`（段階 3 前）、`/readyz`（段階 3 後） | 不要（リスナーのルールを通らない。AWS の仕組みとして要確認。FEATURE-PLAN §16.6 に既出） |
+| Google のアップタイムチェック | 地域 LB のアドレス | `/readyz` | 必要（`src/constructs/observability/googleuptime.ts`） |
+| Google 地域 LB のバックエンド | 通常は ヘルスチェックなし（サーバーレス NEG） | — | 不要 |
+| Azure の可用性テスト（Application Insights） | `api.<domain>` の Application Gateway | `/readyz` | 必要（`src/stacks/backend/clouds/azure/monitoring.ts`）。WAF の検査対象になる（要確認） |
+| フロントエンドの Azure ゲートウェイのバックエンドの probe | 公開の名前 `api.azuretest…` 経由 | `/healthz` | 必要（`src/stacks/frontend/azure/staticsites.ts:745`）。API のゲートウェイの WAF を通る |
+| フロントエンドの Route 53（公開の名前） | 入口（`/api/readyz`） | `/api/readyz` | 不要（入口がヘッダーを付ける。`src/config/frontend/sites.ts`） |
+
+## 5. AWS（ALB）
+
+現状（確認済み）:
+- 本番のリスナーの既定の動作は `forward`（`src/config/shared/aws/albs.ts`）。`listenerRules` は空。
+- `src/constructs/loadbalancer/awsalb.ts:221` が、`forward` のリスナーごとに優先度 1 の「`/*` に一致する」ルールを作る（ECS の Blue/Green 用。`lifecycle.ignore_changes = action` は 230 行）。
+- API の ECS は `BLUE_GREEN`（`src/config/backend/aws/ecs.ts:70`）。`productionListenerRule` にこのルールの ARN を渡す（`src/stacks/backend/clouds/aws/container.ts:218`）。
+
+問題（不一致）:
+- 優先度 1 の `/*` が全部に一致するので、あとから足すヘッダーのルール（優先度 2 以上）は届かない。ヘッダーのルールは、この ECS のルールそのものにする必要がある。
+- ECS の Blue/Green は本番ルールの「動作」（転送先のターゲットグループ）を書き換える（AWS 公式、確認済み）。ヘッダーの条件は書き換えられない。
+- そのため、健康確認のパス用のルールを別に作ると、切り替え後に古い（空の）ターゲットグループを指す。ALB のルールは条件の「否定」も、種類の違う条件の「または」も書けないので、1 つのルールにまとめることもできない。
+
+比べた案（2026-12-25 に案 A に決定）:
+
+| 案 | 内容 | 利点 | 欠点 |
+|---|---|---|---|
+| A（採用） | 既定の動作を `fixed-response` 403 にし、ECS の本番ルール（優先度 1）の条件を「ヘッダーが一致」にする。ヘッダーなしで通すパスは作らない。ALB を直接見る `/readyz` の監視は、入口経由の `/api/readyz` の監視（frontend のヘルスチェックにアラームを足す）に替える | Blue/Green を残せる。ルールが 1 つで単純。例外のパスがない | frontend を作らない構成では、AWS の API の外からの監視がなくなる（ALB の 5xx・遅延・異常ターゲットのアラームは残る）。運用者が直接 `/readyz` を見るときもヘッダーが要る |
+| B | デプロイの方式を `ROLLING` に変え、本番ルール（ヘッダー）と健康確認のルールを同じターゲットグループに向ける | 直接の監視を残せる | Blue/Green の切り替えとロールバックがなくなる。`buildspec.yml` と FEATURE-PLAN §4 の確認も変わる |
+
+- 採らない案: 健康確認のルールで Blue と Green の両方へ重み 1:1 で転送する。片方のターゲットグループが空でも、ALB は正常な側へ自動で切り替えない（確認済み: AWS 公式のターゲットグループの説明）ので、監視の約半分が失敗する。
+- どちらの案でも `awsalb.ts:221` の「forward のときだけルールを作る」条件を変える必要がある（既定の動作が 403 になるため）。
+- テストリスナー（8080）は SG で閉じている（`src/config/backend/aws/vpc/securitygroups.ts` の `alb-sg` は 80・443 だけ開く。確認済み）。ECS のテスト用ルールはそのまま。SG を変えたら、テストリスナーにも同じ確認が必要。
+- HTTP の 80 はリダイレクトだけ（`redirect-listener`）なので、ヘッダーは不要。
+- `plain-http-alb`（`build: false`）は 80 だけで API を出す。ヘッダーの値が平文で流れるため、この形は本番に使わない（要決定）。
+- ルール数の上限: リスナーごとに 100（要確認）。足すのは 3 つ程度なので問題ない。
+- パスの条件は大文字小文字を区別し、クエリ文字列を除いて比べる（確認済み: AWS 公式）。
+
+SG を CloudFront のマネージドプレフィックスリストに絞る案は使わない（確認済み: AWS 公式の数え方）:
+- このプレフィックスリストは 1 つのルールで 55 の枠を使う。SG のルールの既定の上限は 60 なので、残りは 5 しかない。
+- Route 53 のヘルスチェックは ALB を直接呼ぶ（CloudFront を通らない）。SG で絞ると、`/readyz` の監視が失敗する（推論。実構築で確認）。
+- 利点より欠点が大きいので、層 1 は LB のルールだけにする。
+
+CI/CD への影響:
+- Blue/Green の切り替えは本番ルールの動作だけを変えるので、ヘッダーの条件は残る。
+- 案 A ではルールが 1 つなので、切り替えで古い先を指すルールは残らない。
+
+## 6. Google（地域の外部 Application Load Balancer）
+
+現状（確認済み）:
+- API の LB は地域の LB（`src/config/shared/google/cloudloadbalancing.ts` の `run-regional-https-lb`）。URL マップは `defaultService` だけ（`src/constructs/loadbalancer/googlelb.ts:397`）。`pathMatchers` は全域 LB にしか作らない（`googlelb.ts:208-216`）。
+- Cloud Run は `useLb: true` で、入口は内部 LB のみ（`src/config/backend/google/cloudrun.ts:25`、`googlecloudrun.ts:64-66`）。直接の URL からは入れない（確認済み）。
+
+設計（URL マップの `pathMatcher` の `routeRules`。優先度の小さい順に評価）:
+
+| 優先度 | 条件（matchRules） | 動作 |
+|---|---|---|
+| 1 | `headerMatches`: `X-Origin-Verify` が `exactMatch` で値に一致 | `service` = API のバックエンド |
+| 2 | `fullPathMatch` の 7 パス（§4。1 パスを 1 つの matchRule にする。matchRule 同士は OR） | `service` = API のバックエンド |
+| 3 | `prefixMatch: "/"`（残り全部） | `routeAction` に `weightedBackendServices`（API・重み 100）と `faultInjectionPolicy.abort`（`httpStatus: 403`、`percentage: 100`） |
+
+確認済み（provider 型定義 `@cdktn/provider-google` の compute-region-url-map、`docker exec` で読んだ read-only の結果）:
+- `routeRules[].matchRules[].headerMatches[].exactMatch` がある。
+- `routeRules[].service` と `routeRules[].routeAction` と `urlRedirect` は 1 つだけ（型定義の説明。確認済み）。
+- `routeAction.faultInjectionPolicy.abort` は `httpStatus` と `percentage` を持つ。
+- よって、fault injection は `routeAction` の中（`weightedBackendServices` と同じ場所）に置く。バックエンドサービスは要る（確認済み: 型定義と公式の設定例）。
+- 公式（検索で確認）: 地域の外部 ALB のトラフィック管理で fault injection が使える。abort は転送せずに指定の HTTP ステータスを返す。
+- `matchRules` の中の条件は AND、`matchRules` 同士は OR（公式の説明で確認）。`fullPathMatch` の `ignoreCase` は既定で false。
+- `headerMatches` の `exactMatch` が大文字小文字を区別するかは、公式の説明で確認できず（要確認）。
+
+注意:
+- `pathMatcher` は `defaultService`（または `defaultRouteAction`）が要る。優先度 3 が全部に一致するので既定には届かない。
+- 地域 URL マップは `hostRules` も使えるが、この設計では不要。
+- 例外の外（GET 以外）は層 2 が 403 にする。
+- fault injection が 403 の応答を返すか、LB のログでどう見えるかは実構築で確認（要確認）。
+- Cloud Armor の拒否ルールは使わない（費用。feat05 §16.1 の月約 12 ドル〜）。fault injection が使えなければ、Google は層 2 だけにする。
+
+## 7. Azure（Application Gateway WAF_v2）
+
+現状（確認済み）:
+- API のゲートウェイ `plain-https-appgw` は `Standard_v2`、WAF なし（`src/config/shared/azure/applicationgateways.ts`）。
+- 構築の部品 `src/constructs/loadbalancer/azureappgw.ts` は `WAF_v2` と `wafConfig`・`wafCustomRules` を扱える（`:202` 付近）。
+- API の Container App は内部環境の外部 ingress（`externalEnabled: true`、`internal: true`）で、IP 制限で `web-appgw-subnet` だけ許可（`src/config/backend/azure/containerapps.ts`、`src/stacks/backend/clouds/azure/container.ts:178`）。
+
+設計:
+- SKU は設定で選ぶ（`WAF_v2` か `Standard_v2`）。`Standard_v2` と層 2 だけに戻せる。フロントエンドのゲートウェイは Basic のまま。
+- ポリシーは Prevention。dev の構築の最初に Detection で画面の操作を一通り行い、誤検知をログで調べて調整してから、同じ構築の中で Prevention にする。
+- カスタムルール 1 つ（Block）: 「`X-Origin-Verify` が値と等しくない（否定）」かつ「パスが例外の 7 パスのどれでもない（否定）」なら遮断。
+- Allow のルールは作らない。Allow は後ろの管理ルールを飛ばす（確認済み: Microsoft の説明）。
+- テスト: ヘッダーなし、間違った値 → 403。正しい値 → 200。`/readyz` はヘッダーなしで 200。
+
+7.1 制約と要確認:
+
+| 項目 | 内容 | 状態 |
+|---|---|---|
+| 管理ルールセット | カスタムルールと一緒に使う（OWASP 3.2 か Microsoft DRS）。構築の既定は OWASP 3.2 | 要確認（ポリシーが管理ルールを必須にするかは未確認） |
+| 構築の部品の型 | `matchVariables` は `variableName` だけ（`selector` と `transforms` がない。`azureappgw.ts:96`）。`RequestHeaders` の `selector` が必要 | 不一致。部品を広げる必要あり |
+| 要求の本文 | `policySettings` の `requestBodyCheck`・`maxRequestBodySizeInKb` などは型にあるが、部品は渡していない | 不一致。GraphQL の本文が検査される。既定の上限の値は要確認（PowerShell の既定は 128 KB と読める） |
+| 誤検知 | GraphQL の本文や検索の文字列が SQLi などに当たるおそれ | 対策: 書籍の登録・検索・貸出を一通り行ってログを読む → 必要なら `exclusion`（型にあり）か `ruleGroupOverride` で該当のルールだけ外す。全体は外さない |
+| 健康確認の probe | WAF を通るか未確認 | 要確認。通らないなら `/readyz` の例外は監視だけに効く |
+| `RequestUri` と query | 公式の説明は不明確（コミュニティは「query を含まない」と言う） | 要確認。含むなら `QueryString` の変数を別に使う |
+| ヘッダーの値のログ | WAF のログにヘッダーの値が出るか | 要確認。`policySettings.logScrubbing`（型にあり）で `X-Origin-Verify` を隠せるか、動作の説明が見つからない（要確認） |
+| ログの送り先 | `ApplicationGatewayFirewallLog` を Log Analytics に送るかは、この repo の診断設定を未調査 | 要確認（Azure の監視の設定を見る） |
+| 値の置き場所 | ポリシーの `matchValues` と Terraform state | 承知（D4）。Log Analytics には出さない前提で確認 |
+| 費用 | WAF_v2 は Standard_v2 より約 0.26 ドル/時（約 190 ドル/月、前の見積もり）。環境がある間だけ | 要確認（再計算。価格ページ） |
+| Basic の書き換え | 公式の SKU の比較表では、ヘッダーの書き換えは Basic でも使える（URL の書き換えは不可）。書き換えの手順の文書は Standard_v2 と WAF_v2 だけを挙げる | 公式の文書どうしが食い違う。dev の構築で確認（`/api/*` の要求ヘッダーと §10 の応答ヘッダーの両方に関わる） |
+
+## 8. ORIGIN_VERIFY_TOKEN が未設定のとき
+
+- 3 クラウドとも、ルールを作らない。入口にヘッダーを付けない（`src/stacks/frontend/apiroute.ts` の `headers` が空）。API も確認しない。今の動作と同じ。
+- synth は dev では警告、stg・prod ではエラーにする。`SESSION_SECRET` も同じ（§11）。
+
+## 9. ヘッダーの値を変える手順
+
+1. 新しい値を作り、`.env.<env>` に入れる（`ORIGIN_VERIFY_TOKEN`）。
+2. backend（API の側）を deploy する。API は新しい値だけ受け付ける（新旧の両方は受け付けない。D4）。
+3. frontend（入口の側）を deploy する。
+4. 2 と 3 の間は、入口経由の API が 403 になる。AWS の ALB ルール・Google の URL マップ・Azure の WAF の反映、CloudFront の配信の反映にかかる時間がこの窓になる（構築で測る。見積もりは数分）。
+5. 順序は、先に backend（ECS の Blue/Green は数分で切り替わる）、後に frontend（CloudFront の配信に数分）。どちらの順でも窓は同じくらい。
+6. 変更の後、§13 の確認をする。
+
+## 10. フロントエンドの防御
+
+10.1 ヘッダー（全サイトの HTML と静的ファイル）:
+
+| ヘッダー | 値 | 注意 |
+|---|---|---|
+| Content-Security-Policy | `default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'` | `'unsafe-inline'` は使わない。React の `style` 属性はブラウザでは DOM の操作で設定され、CSP に当たらない見込み（画面のテストで確認）。GraphiQL は開発用で、クラウドでは無効（確認: `config.graphiql`） |
+| Strict-Transport-Security | `max-age=31536000` | HTTPS の応答だけ。証明書のあるサイトだけ |
+| X-Content-Type-Options | `nosniff` | — |
+| Referrer-Policy | `strict-origin-when-cross-origin` | — |
+| Permissions-Policy | `camera=(), microphone=(), geolocation=()` など | — |
+| X-Frame-Options | `DENY`（古いブラウザ用） | CSP の `frame-ancestors` と同じ意味 |
+
+作る場所:
+
+| クラウド | 方法 | 確認 |
+|---|---|---|
+| AWS（CloudFront） | 応答ヘッダーのポリシー（自前のポリシー。`securityHeadersConfig` と `customHeadersConfig`）を各ビヘイビアに付ける | 確認済み: 型定義（`cloudfront-response-headers-policy`）。公式: 応答ヘッダーのポリシーで、オリジンの値を残すかは「override」の設定で決まる。CSP の既定の扱いは要確認 |
+| Google | 静的サイトのバケット: 応答ヘッダーは `customResponseHeaders`（バックエンドバケット）、または URL マップの `headerAction.responseHeadersToAdd`（型にある） | 確認済み: 型定義。URL マップの方が全サイトにまとめて付けやすい（要確認） |
+| Azure | 応答ヘッダーの書き換え（`responseHeaderConfiguration`。型にある） | 要確認: Basic で使えるか（§7.1）。使えなければ、CSP は `index.html` の `<meta>` で入れ（`frame-ancestors` は meta では効かない）、残りは見送って記録する |
+
+10.2 `/api/*` の応答:
+- `Cache-Control: no-store` を付ける（アプリの `sendJson` は `content-type` だけを付けている。確認済み）。CloudFront は `/api/*` のキャッシュを無効（既存）なので、ヘッダーのポリシーで付ける。
+- セキュリティヘッダーは `/api/*` にも付ける（JSON には CSP は不要だが害はない）。
+
+10.3 feat08 のログインの Cookie が通ること（確認項目。feat08 の設計と合わせる）:
+- CloudFront: `/api/*` は `CachingDisabled` と `AllViewerExceptHostHeader`（既存。確認済み: `awsstaticsite.ts` のコメント）。このポリシーは Cookie を転送する（要確認: 公式のポリシーの一覧）。応答の `Set-Cookie` は、キャッシュしないので返る（要確認）。
+- Google: API のバックエンドサービスは `customRequestHeaders` だけ（`googlestaticsite.ts:129`）。`Set-Cookie` は LB を通る（要確認）。
+- Azure: `cookieBasedAffinity` は Disabled（`azureappgw.ts` の設定）。Cookie は通る（要確認）。
+- Cookie の属性（`Secure`・`HttpOnly`・`SameSite`）はアプリ（feat08）が付ける。入口では変えない。
+- CloudFront は、ビューワーが送った同じ名前のヘッダーを上書きする（公式で確認）。`X-Origin-Verify` の偽装は効かない。
+
+10.4 SPA とAPI の同居: AWS の `spaFallback` と API の経路は同じ配信に置けない（`awsstaticsite.ts:103-107` で止まる。確認済み）。`feweb` は `spaFallback: false` なので問題ない（`src/config/frontend/aws/staticsites.ts:62`）。
+
+## 11. SESSION_SECRET（feat08）
+
+- API のコンテナにも、`ORIGIN_VERIFY_TOKEN` と同じ方法で渡す（AWS Secrets Manager、Google Secret Manager、Azure の Container App のシークレット）。
+- 値は `.env.<env>` から cdktn が入れる（ダミーでない）。
+- 値がなければ、synth は dev では警告、stg・prod ではエラーにする（§8）。
+- 現在のコードには SESSION_SECRET はない（確認済み: 検索で見つからない）。feat08 の実装で入る。
+
+## 12. 変更するファイル・テスト・文書・作業の順番
+
+12.1 変更するファイル（予定）:
+
+| 対象 | ファイル |
+|---|---|
+| AWS | `src/constructs/loadbalancer/awsalb.ts`（既定の動作、本番ルールの条件）、`src/config/shared/aws/albs.ts`、案 A: `src/stacks/backend/clouds/aws/monitoring.ts` と `src/stacks/frontend/publicname.ts`・`monitoring.ts`（監視の置き換え） |
+| Google | `src/constructs/loadbalancer/googlelb.ts`（地域 LB の `pathMatcher`）、`src/config/shared/google/cloudloadbalancing.ts`、`src/stacks/backend/clouds/google/container.ts` |
+| Azure | `src/constructs/loadbalancer/azureappgw.ts`（`selector`・`transforms`・`policySettings`・応答ヘッダー）、`src/config/shared/azure/applicationgateways.ts`、Azure の監視の診断設定（要確認） |
+| 入口（§10 の応答ヘッダー） | `src/constructs/frontend/awsstaticsite.ts`、`googlestaticsite.ts`、`src/stacks/frontend/azure/staticsites.ts` |
+| 設定と検査 | `src/config/shared/apicontainer.ts`（警告・失敗）、feat08 の SESSION_SECRET |
+
+12.2 テスト（synth。`__tests__/` の既存の形に合わせる。`frontendapiroute.test.ts` が例）:
+- トークンなし: ルールが作られず、入口にヘッダーがない。今の出力と同じこと（差分がないこと）。
+- トークンあり: ALB の本番ルールの条件と既定の 403、Google の `routeRules` 3 本、Azure の WAF のカスタムルール（否定の 2 条件）、入口のヘッダー。
+- 例外の 7 パスが層 2 の一覧と一致すること（2 つのリポジトリにまたがるため、テストでは定数の一致を確かめる。両方に同じ一覧のコメントを置く）。
+- synth は実 API を呼ばない。実構築は §13。
+
+12.3 文書の更新（フロントエンドの文書はバックエンドの文書と同じ決まりにそろえる。利用者の要求）:
+- feat05 §16.1 の D1（変更の記録）、§13 の確認項目、`app/docs/ai/FEATURE-PLAN.md` の ⑤（FE 防御）と §4。
+- `docs/operations.ja.md`（値の変え方、403 の窓）、`configuration` のフロントエンドの章。
+- API の文書（`docs/` の API のルール）: 例外の 7 パスと、ヘッダーの決まりを書く（利用者の要求: バックエンドの文書に入れる）。
+
+12.4 作業の順番（PR 単位。cdktn の PR の流れに従う。マージは利用者）:
+1. AWS の ALB（案 A か B の決定後）。
+2. Google の地域 URL マップ。
+3. Azure WAF（Detection で dev の確認 → Prevention）。
+4. フロントエンドの応答ヘッダー（3 クラウド）。
+5. SESSION_SECRET の渡し方（feat08 と一緒）。
+6. 文書。
+7. 実構築（課金あり。dev のみ、3 スタックを一緒に、FEATURE-PLAN §2 の ④）。
+
+## 13. 実構築の確認（コマンドの例。値は書かない）
+
+`$TOKEN` は環境変数で渡し、表示しない（`read -s` などで入れる）。`<domain>` はクラウドの公開名。
+
+```
+# 入口を通らない直接の要求（ヘッダーなし）は 403 になること
+curl -s -o /dev/null -w "%{http_code}\n" https://api.<domain>/graphql
+# 間違った値も 403
+curl -s -o /dev/null -w "%{http_code}\n" -H "X-Origin-Verify: wrong" https://api.<domain>/graphql
+# 正しい値で 200（本文は {__typename} だけ）
+curl -s -o /dev/null -w "%{http_code}\n" -H "X-Origin-Verify: $TOKEN" -H "Content-Type: application/json" -d '{"query":"{__typename}"}' https://api.<domain>/graphql
+# 例外の 7 パスはヘッダーなしで 200（Google と Azure。AWS は案 A なら 403）
+curl -s -o /dev/null -w "%{http_code}\n" https://api.<domain>/readyz
+# 一覧にないパスは 403
+curl -s -o /dev/null -w "%{http_code}\n" https://api.<domain>/healthz/
+# 入口経由（ヘッダーは入口が付ける）
+curl -s -o /dev/null -w "%{http_code}\n" https://feweb.<public-domain>/api/graphql
+```
+
+- 3 クラウドとも同じ確認を行い、Azure と Google は WAF と URL マップの 403 が API のログに出ないことも確かめる（要確認）。
+- 入口の Route 53 の健康確認（`/api/readyz`）が、API を止めたクラウドを外すこと。
+- 値を変えた後、窓の長さを測る。
+
+## 14. 対象外
+
+- Cloud Armor、AWS WAF、レート制限、フロントエンドのゲートウェイの WAF（FEATURE-PLAN の API-25）。
+- Blob の匿名読み取りを閉じること（FE-01 の残り）。
+- ヘッダーの値の自動ローテーション。
+
+## 15. コードとの不一致・要確認
+
+不一致（設計はそのまま書き、ここに記録）:
+
+| # | 場所 | 内容 |
+|---|---|---|
+| 1 | `src/constructs/loadbalancer/awsalb.ts:221` | 優先度 1 の `/*` ルールが後のルールを隠す。ヘッダーのルールは本番ルールにする必要がある |
+| 2 | `awsalb.ts:221` と `src/config/backend/aws/ecs.ts:70` | BLUE_GREEN は本番ルールの動作だけを書き換える。健康確認の別のルールは空のターゲットグループを指す（§5 の案 A/B） |
+| 3 | `awsalb.ts:221` | 既定の動作を 403 にすると、forward の時だけ作るルールが作られなくなる。ECS の ARN の参照が壊れる |
+| 4 | `src/constructs/loadbalancer/azureappgw.ts:96` | `matchVariables` に `selector`・`transforms` がない。WAF の要求本文の設定も渡していない |
+| 5 | `azureappgw.ts`（`rewriteRuleSets`） | 応答ヘッダーの書き換えがない。Basic で使えるかは公式の文書が食い違う（§7.1） |
+| 6 | `src/constructs/loadbalancer/googlelb.ts:397` | 地域 URL マップは `defaultService` だけ。`pathMatchers` は全域 LB にだけある |
+| 7 | `src/config/shared/apicontainer.ts:75-89` | トークンが未設定でも警告がない（確認できた範囲） |
+| 8 | `src/config/shared/azure/applicationgateways.ts` | API のゲートウェイに probe がない（既定の probe の扱いを確認） |
+| 9 | `src/config/backend/azure/containerapps.ts` | 内部環境だが外部 ingress が有効（IP 制限で絞る）。WAF だけに頼らない |
+| 10 | `plain-http-alb`（`albs.ts`） | ヘッダーの値が平文で流れる。本番で使わない |
+
+要確認（実構築か公式で確かめる）:
+- ALB のターゲットグループのヘルスチェックがリスナーのルールを通らないこと。
+- Azure の WAF が健康確認の probe と可用性テストを検査するか。`RequestUri` が query を含むか。
+- Azure の管理ルールセットの必須性、誤検知の調整、`logScrubbing` の動作、診断ログの送り先。
+- 地域 ALB のヘッダーの比較（Google の `exactMatch` の大文字小文字）。
+- fault injection の 403 が LB のログでどう見えるか。
+- Cookie と `Set-Cookie` の通過（3 クラウド）。CSP の既定の扱い。
+- WAF_v2 の費用（再計算）。
+
+確認済み（出典）:
+- AWS ALB の条件: 大文字小文字（ヘッダーは区別しない、パスは区別する）、ワイルドカード、クエリを除いてパスを比べる（docs.aws.amazon.com の listener rule の条件の説明）。
+- ECS の Blue/Green は本番ルールの動作を書き換える（docs.aws.amazon.com/AmazonECS の alb-resources-for-blue-green）。
+- CloudFront の同名ヘッダーは上書き（docs.aws.amazon.com/AmazonCloudFront の add-origin-custom-headers）。
+- SG のプレフィックスリストは 1 ルールで 55 の枠（docs.aws.amazon.com/vpc の quotas と managed prefix lists）。
+- 地域 URL マップの fault injection と `routeAction`（cloud.google.com/load-balancing の regional の traffic management）。`matchRules` は OR、`fullPathMatch` は クエリを除く（docs.cloud.google.com の URL map の概念）。
+- Azure の Allow は後続の管理ルールを飛ばす（learn.microsoft.com の custom rules）。ヘッダーの書き換えは v2 だけ（learn.microsoft.com の rewrite HTTP headers）。
+
+## 16. 未決事項と、設計で決めたこと
+
+利用者の決定（2026-12-25）: AWS は案 A（Blue/Green を残し、監視を入口経由にする）。未決はない。
+
+設計で決めたこと（この設計書の確認のときに、異論があれば変える）:
+
+| 項目 | 決めたこと |
+|---|---|
+| `ORIGIN_VERIFY_TOKEN`・`SESSION_SECRET` が空のとき | dev は警告、stg・prod はエラー |
+| Google で fault injection が使えないとき | Google は層 2（アプリの確認）だけにする |
+| Azure の SKU | dev は WAF_v2。設定で Standard_v2（層 2 だけ）に戻せる。stg・prod は環境を作るときに費用を見て決める |
+| CSP | `'unsafe-inline'` を許さない |
+| Azure の入口の応答ヘッダー | Basic のまま試す。使えなければ §10 の代わりの形 |
