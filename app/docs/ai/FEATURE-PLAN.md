@@ -13,7 +13,7 @@
 |---|---|
 | アプリ（`multicloud_api_apps`） | `dev` は `a47bc23`（PR #19 まで。#16〜#19 は書籍管理アプリの API: 本、利用者とログイン、`ALLOWED_ORIGIN`、脆弱性の検査。仕様はアプリの `docs/books-app.md`。#14 は API-23a: ヘッダー `X-Origin-Verify` の確認と `/api` 付きのパス）。`staging`・`prod`・`main` は `cfe7426`（2026-10-12）のまま |
 | フロントエンドのリポジトリ（`Otazoman/multipleclouds-frontend-app`） | `dev` は `d19f4ff`（PR #3 まで）。#3 は配信のときの `Cache-Control`（`assets/*` は 1 年、ほかは `no-cache`）。#1 は React・Vite・TypeScript の土台と脆弱性の検査、#2 は書籍管理の画面（ログイン、一覧、作成と編集、貸し出し）。画面の説明は `docs/screens.md`。手元の 3 ノードのバックエンドと Chromium で確認済み、クラウドでは未確認。`staging`・`prod` ブランチはまだ無い |
-| cdktn（`cdktn_multicloud_webinfra`） | `main` は `684a9a5`（PR #34 まで）と、フロントエンドの入口の WAF の PR。#32 は ④ の手順、#33 は全部の LB の TLS 1.2 以上と Azure の API の WAF の DRS 2.2、#34 は API の LB の WAF と回数制限（`src/config/shared/waf.ts`。既定は無効）。#24・#25 は計画と設計（feat08・feat09）、#26 は `SESSION_SECRET`・`ALLOWED_ORIGIN`、#27〜#29 は API の LB でのヘッダーの確認（AWS の ALB、Google の URL マップ、Azure の WAF_v2。SKU は設定で切り替えられる）、#30 は WAF のルールを個別に無効にする設定、#31 はフロントエンドのセキュリティヘッダー。どれも構築では未確認。PR #23 は Google の配信に `roles/storage.legacyBucketReader` を足した（サイトのバケットだけ）。PR #22 はフロントエンドの CI/CD を各クラウドのサービスにし、GitHub Actions の配信を削除した（`clouds.<cloud>.features.frontendCicd`、既定は無効）。PR #21 は計画の更新。PR #20 は初めての Azure の構築で見つかった 2 つの不具合の修正（証明書ジョブの Container Apps 環境に `logs_destination = "log-analytics"` がなかった。更新の 2 つのアラートは `skipQueryValidation` で作る。`_CL` のテーブルは最初のログが届くまで無いため）。#19 は前回の計画の更新。PR #18 は `CDKTN_STACKS`（synth するスタックを選び、frontend だけの deploy・destroy を backend の設定から切り離す）と frontend の Log Analytics の判定の修正、#17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効。#22 で置き換えた）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
+| cdktn（`cdktn_multicloud_webinfra`） | `main` は `2ec443c`（PR #35 まで）。#32 は ④ の手順、#33 は全部の LB の TLS 1.2 以上と Azure の API の WAF の DRS 2.2、#34 は API の LB の WAF と回数制限（`src/config/shared/waf.ts`。既定は無効）、#35 はフロントエンドの入口の WAF と回数制限（同じ設定ファイル。既定は無効）。#24・#25 は計画と設計（feat08・feat09）、#26 は `SESSION_SECRET`・`ALLOWED_ORIGIN`、#27〜#29 は API の LB でのヘッダーの確認（AWS の ALB、Google の URL マップ、Azure の WAF_v2。SKU は設定で切り替えられる）、#30 は WAF のルールを個別に無効にする設定、#31 はフロントエンドのセキュリティヘッダー。どれも構築では未確認。PR #23 は Google の配信に `roles/storage.legacyBucketReader` を足した（サイトのバケットだけ）。PR #22 はフロントエンドの CI/CD を各クラウドのサービスにし、GitHub Actions の配信を削除した（`clouds.<cloud>.features.frontendCicd`、既定は無効）。PR #21 は計画の更新。PR #20 は初めての Azure の構築で見つかった 2 つの不具合の修正（証明書ジョブの Container Apps 環境に `logs_destination = "log-analytics"` がなかった。更新の 2 つのアラートは `skipQueryValidation` で作る。`_CL` のテーブルは最初のログが届くまで無いため）。#19 は前回の計画の更新。PR #18 は `CDKTN_STACKS`（synth するスタックを選び、frontend だけの deploy・destroy を backend の設定から切り離す）と frontend の Log Analytics の判定の修正、#17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効。#22 で置き換えた）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
 | dev の環境 | destroy 済み。`state/dev/` の `base`・`backend`・`frontend` の state は空。backend は分割後の構成でまだ一度も構築していない。frontend は 3 クラウドを一緒に（DNS と証明書付きで）構築して destroy した（2026-12-20）。frontend の CI/CD は 1 クラウドずつ単体テストし、そのたびに destroy した（AWS・Google は 2026-12-24、Azure は 2026-12-25） |
 | バージョン | cdktn 0.25.1、プロバイダー aws 26.0.1・azurerm 19.1.0・google 22.1.0。構成は cdktn の `app/src/config/commonsettings.ts` |
 
@@ -65,7 +65,6 @@
 |---|---|---|---|
 | FE-01 残り | P3 | 公開の名前の既存ゾーン（`createZone: false`）、Azure の synth テスト、stg・prod での `feweb` の扱い（`clouds` が環境ごとでないため `build: true` になる。feat07 §9.3） | PR6 の後か本番の構成を決めるとき |
 | FE-CICD | P3 | フロントエンドの CI/CD の残り: ビルドの失敗の通知（未実装。提案のみ）、フロントエンドのリポジトリの `staging`・`prod` ブランチ | 未着手。ENV と一緒に（feat05 §16.7） |
-| API-25 | P2 | WAF・レート制限 | 実装済み・構築で未確認（feat11。API の LB とフロントエンドの入口。クラウドと環境ごとに `src/config/shared/waf.ts` で切り替える）。④ で確かめる。stg・prod で有効にするかは未決定。多くの IP アドレスを使う攻撃は止まらない |
 | API-26 | P2 | 本番の DB の管理者パスワード | dev は公開されているサンプルの値（了承済み）。stg・prod では必ず変える。state は作業端末だけに置く |
 | API-27 | P3 | API から DB への TLS の証明書の検証 | 今は `require`。`verify-full` と CA の配布 |
 | API-28 | P3 | 作業用 VM のセキュリティグループ | AWS の VM が 3 クラウドと Cloud SQL の範囲から全ポートを受け付ける。必要なポートだけに |
@@ -77,7 +76,7 @@
 | API-05 | P2 | 同時の書き込みの実測 | 構築で確認（§4） |
 | API-06 | P2 | 接続数の見直し | 最大の台数で Google か Azure がプライマリのとき、`max_connections = 100` への余裕は 10〜15 本（§5）。台数の上限を上げるときと本番の前に見直す |
 | API-09 | P2 | 運用手順のリハーサルの残り（パスワードの変更、`--force` をクラウドで） | 構築で確認（§4） |
-| ENV | P2 | stg・prod の環境 | 各アカウントの CI/CD の接続、`.env.stg`・`.env.prod`、`dev` → `staging` → `prod` → `main` への昇格（アプリは 2026-10-12 から未昇格） |
+| ENV | P2 | stg・prod の環境 | WAF を有効にするかの決定（`src/config/shared/waf.ts`。費用は feat11 §6）、各アカウントの CI/CD の接続、`.env.stg`・`.env.prod`、`dev` → `staging` → `prod` → `main` への昇格（アプリは 2026-10-12 から未昇格） |
 
 ### 3.5 機能拡張
 
@@ -89,7 +88,7 @@
 
 ### 3.6 完了
 
-API-01〜04、API-06（プールの分離）、API-07、API-08、API-13〜19、API-21、API-22、API-24、API-29、PR #9（アプリの `cluster-setup.sh --status`・`--force`、アプリの `buildspec.yml`）、FE-01 PR1〜5、FE-01 PR6（フロントエンドの CI/CD。cdktn PR #22・#23、設計は feat05 §16.7）、FEAT07 PR-a・PR-b・PR-c1・PR-c2（cdktn PR #10・#12）、資料の 3 スタック化（PR #11）、API-20a・API-20b の実装、API-23（アプリ PR #14 の API-23a、cdktn PR #15 の API-23b、frontend の経路は PR6a。設計は feat05 §16。dev の `.env.dev` には `ORIGIN_VERIFY_TOKEN` を入れてある）。内容は Git の履歴と各設計書。
+API-01〜04、API-06（プールの分離）、API-07、API-08、API-13〜19、API-21、API-22、API-24、API-29、PR #9（アプリの `cluster-setup.sh --status`・`--force`、アプリの `buildspec.yml`）、FE-01 PR1〜5、FE-01 PR6（フロントエンドの CI/CD。cdktn PR #22・#23、設計は feat05 §16.7）、FEAT07 PR-a・PR-b・PR-c1・PR-c2（cdktn PR #10・#12）、資料の 3 スタック化（PR #11）、API-20a・API-20b の実装、API-23（アプリ PR #14 の API-23a、cdktn PR #15 の API-23b、frontend の経路は PR6a。設計は feat05 §16。dev の `.env.dev` には `ORIGIN_VERIFY_TOKEN` を入れてある）、⑤ と API-25（TLS 1.2 以上、Azure の API の WAF の DRS 2.2、WAF と回数制限、`Cache-Control`。cdktn PR #33〜#35、フロントエンド PR #3。設計は feat11。構築での確認は §4）。内容は Git の履歴と各設計書。
 
 ## 4. 次の構築で確認すること
 
@@ -99,6 +98,7 @@ API-01〜04、API-06（プールの分離）、API-07、API-08、API-13〜19、A
 |---|---|---|
 | 3 スタックの deploy と destroy | base → backend → frontend の順で通り、`npm run before-destroy` の後の `cdktn destroy frontend backend base` で全部消える。「Provider configuration not present」が出ず、`api-errors` が削除の対象に入る | FE-01 PR1、API-20b |
 | 3 クラウドの HTTPS のクラスタ | 証明書の発行、`/readyz` が 200、死活監視が 443 で緑 | — |
+| WAF・回数制限、TLS、キャッシュ | 手順は feat10 §3.2 と §3.5、項目は feat11 §7。`index.html` の応答が `Cache-Control: no-cache`、`assets/*` が 1 年 | API-25 |
 | Azure の可用性テスト | `AppAvailabilityResults` に 3 地点の `Success = True` | API-20d |
 | アプリの `cluster-setup.sh --force` をクラウドで | プライマリの DB を止めて、生きているクラウドの VM から実行 | API-09 |
 | アプリの `buildspec.yml` | ECS のデプロイを 20 分まで待ち、ロールバックで失敗になる | PR #9 |

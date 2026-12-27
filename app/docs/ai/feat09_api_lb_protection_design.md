@@ -324,8 +324,8 @@ curl -s -o /dev/null -w "%{http_code}\n" https://feweb.<public-domain>/api/graph
 
 ## 14. 対象外
 
-- Cloud Armor、AWS WAF、レート制限、フロントエンドのゲートウェイの WAF（FEATURE-PLAN の API-25）。
-- Blob の匿名読み取りを閉じること（FE-01 の残り）。
+- Cloud Armor、AWS WAF、レート制限、フロントエンドのゲートウェイの WAF（API-25。あとで feat11 として実装した）。
+- Blob の匿名読み取りを閉じること（閉じないと決めた。feat11 §1）。
 - ヘッダーの値の自動ローテーション。
 
 ## 15. コードとの不一致・要確認
