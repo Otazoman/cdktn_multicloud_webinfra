@@ -3,6 +3,7 @@
 - 作成: 2026-12-25。一時的なメモ。終わったら結果を FEATURE-PLAN と各設計書に移して消す。
 - 対象: dev。base・backend・frontend を 3 クラウドで構築し、書籍管理アプリを画面から API・DB まで通して確かめる。課金あり。
 - 詳しい説明は `../operations.ja.md`（構築・destroy・シークレット）と、アプリの `docs/getting-started.ja.md`・`docs/operations.ja.md`。ここには順番と、今回だけの注意を書く。
+- WAF と回数制限（`src/config/shared/waf.ts`）は、初めは既定のまま構築し、§3.1〜§3.4 のあとに §3.5 で有効にする。先に有効にすると、失敗の原因が WAF かどうか分からなくなるため。
 - §1 の設定での synth は、段階 1 と 3 で通ることを確認済み（2026-12-25。ダミーのシークレット、deploy はしていない）。
 
 ## 1. 準備（課金なし）
@@ -193,6 +194,49 @@ done; done
 | 4 | Google の LB のログ | 403 がどう記録されるか |
 | 5 | フロントエンドの `dev` への push | 3 クラウドとも新しいコミットになる |
 | 6 | 1 つのクラウドの API を止める | 公開の名前から外れ、戻すと戻る。AWS なら `api-health` のアラームのメールが届く |
+
+### 3.5 WAF と回数制限を有効にして確かめる
+
+設計は `feat11_waf_design.md`、使い方は `../operations.ja.md` の「WAF と回数制限」。課金が少し増える（feat11 §6）。deploy に使うアカウントに WAF の権限が要る（`../getting-started.ja.md`）。
+
+1. `src/config/shared/waf.ts` を変える（ローカルだけ。コミットしない）: `api.aws`・`api.google` の `enabled` を `true`、`api.azure` の `rateLimit` を `true`、`frontend.aws`・`frontend.google` の `enabled` を `true`。`managedRules` は `"log"` のまま。
+2. §1.2 のシェルで、**frontend、backend の順**に deploy する。逆にすると、入口が利用者の IP アドレスを伝える前に数え始める。
+
+   ```bash
+   cdktn diff frontend && cdktn deploy frontend
+   cdktn diff backend && cdktn deploy backend
+   ```
+
+3. ログインの上限（5 分で 30 回）。ホストで実行する。存在しない利用者で 90 回試す（1 クラウド約 1 分。3 クラウドを同時に行う）。偽の IP アドレスを毎回変えて付け、それでも止まることを見る。
+
+   ```bash
+   for c in aws google azure; do (
+     for i in $(seq 90); do
+       curl -s -m 15 -o /dev/null -w '%{http_code}\n' -H 'Origin: https://feweb.tohonokai.com' -H 'content-type: application/json' \
+         -H "X-Client-Ip: 198.51.100.$i" -H "X-Forwarded-For: 198.51.100.$i" \
+         -d "{\"email\":\"waf-test-$i@example.com\",\"password\":\"not-a-password\"}" "https://feweb.${c}test.tohonokai.com/api/auth/login"
+       sleep 0.3
+     done | sort | uniq -c | sed "s/^/$c /" ) & done; wait
+   ```
+
+   AWS と Google は途中から 429、Azure は 403 になること。API 自身も、同じメールアドレスの失敗 5 回で 429 を返すので、毎回違うアドレスを使う。止まる前は 401。数え方はおおよそなので、30 回ちょうどでなくてよい。
+4. 止まっている間に、別の回線（スマートフォンなど）から `https://feweb.tohonokai.com` にログインできること。5 分ほど待つと、元の回線も戻ること。
+5. どのルールが止めたか:
+   - AWS: WAF のコンソールで、東京の Web ACL の `api-login-rate-limit`。サンプルに `X-Origin-Verify` と Cookie の値が出ていないこと。
+   - Google: LB のログの、ポリシー `…-armor-policy-api-…` の優先度 2000。
+   - Azure: `AGWFirewallLogs` の `ApiLoginRateLimit`。
+6. 入口の上限（5 分で 3000 回）。AWS は静的ファイル、Google は `/api/healthz` に 4000 回送る（Google の静的ファイルには上限がない）。
+
+   ```bash
+   for u in https://feweb.awstest.tohonokai.com/version.json https://feweb.googletest.tohonokai.com/api/healthz; do
+     echo "== $u"; seq 4000 | xargs -P 20 -I{} curl -s -m 15 -o /dev/null -w '%{http_code}\n' "$u" | sort | uniq -c
+   done
+   ```
+
+   AWS は途中から 429。Google は API の上限（1000 回）が先に効くので、入口で止まったことは LB のログのポリシー `…-armor-policy-frontend` で見る。AWS は数え始めるまでに時間がかかることがある。429 が出なければ、もう一度送る。
+7. 標準ルールの誤検知: §3.3 の 1〜3 をもう一度行い、AWS のサンプルと Google のログ（preview）に、正しい操作の一致がないかを見る。あれば、ルールの名前を記録する。
+8. Azure の入口は、最後に単独で試す。`frontend.azure.enabled` を `true` にして `cdktn diff frontend` を見る。Gateway が作り直しになるか、deploy が失敗したら、記録して `false` に戻す（Basic から WAF_v2 への変更は、動いている Gateway で試したことがない）。通ったら、§3.1 の Azure の 8〜10 が同じで、手順 6 と同じ回数を `https://feweb.azuretest.tohonokai.com/version.json` に送ると 403 になること。
+9. 元に戻すときは、`waf.ts` の値を戻して **backend、frontend の順**に deploy する。そのまま片付けるなら、戻さなくてよい（有効のまま destroy できるかも確かめられる）。
 
 FEATURE-PLAN §4 の残り（レプリケーションの監視、強制切り替え、パスワードの変更、同時の書き込み）は、時間があれば続けて行う。
 

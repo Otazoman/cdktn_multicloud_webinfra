@@ -1,8 +1,8 @@
 # FEATURE-PLAN: multicloud_api_apps と cdktn_multicloud_webinfra の残課題
 
-- 最終更新: 2026-12-25。**再開時は §2「次にやる順番」から。**
+- 最終更新: 2026-12-27。**再開時は §2「次にやる順番」から。**
 - このファイルには、今の状態・次にやること・残課題・今も有効な決定・注意点だけを書く。終わった課題の経緯は Git の履歴と各設計書にある（この書き換えの前の版: アプリの repo で `git show a4cdb1d:docs/ai/FEATURE-PLAN.md`）。2026-12-12 にアプリの repo から cdktn に移した。それまでの履歴はアプリの repo（`docs/ai/FEATURE-PLAN.md`）。
-- 設計書（このフォルダ）: `feat05_frontend_design.md`（FE-01。配信と API-23 は §16）、`feat06_replication_monitoring_design.md`（API-20a）、`feat07_layout_cleanup_design.md`（ディレクトリとファイル名の整理）、`feat08_book_app_design.md`（書籍管理アプリ）、`feat09_api_lb_protection_design.md`（API の LB での保護とフロントエンドのヘッダー）、`feat10_three_stack_test.md`（④ の手順）。削除済みの FEAT-01・03・04 の設計書は cdktn で `git show c423582^:app/docs/ai/<file>`。
+- 設計書（このフォルダ）: `feat05_frontend_design.md`（FE-01。配信と API-23 は §16）、`feat06_replication_monitoring_design.md`（API-20a）、`feat07_layout_cleanup_design.md`（ディレクトリとファイル名の整理）、`feat08_book_app_design.md`（書籍管理アプリ）、`feat09_api_lb_protection_design.md`（API の LB での保護とフロントエンドのヘッダー）、`feat10_three_stack_test.md`（④ の手順）、`feat11_waf_design.md`（WAF と回数制限）。削除済みの FEAT-01・03・04 の設計書は cdktn で `git show c423582^:app/docs/ai/<file>`。
 - 手順: 構築・destroy・既知の問題は `../operations.ja.md`（英・日）。アプリ側はアプリの `docs/getting-started.md`・`docs/operations.md`。
 
 ## 1. 今の状態
@@ -12,8 +12,8 @@
 | 対象 | 状態 |
 |---|---|
 | アプリ（`multicloud_api_apps`） | `dev` は `a47bc23`（PR #19 まで。#16〜#19 は書籍管理アプリの API: 本、利用者とログイン、`ALLOWED_ORIGIN`、脆弱性の検査。仕様はアプリの `docs/books-app.md`。#14 は API-23a: ヘッダー `X-Origin-Verify` の確認と `/api` 付きのパス）。`staging`・`prod`・`main` は `cfe7426`（2026-10-12）のまま |
-| フロントエンドのリポジトリ（`Otazoman/multipleclouds-frontend-app`） | `dev` は `a5ca8e9`（PR #2 まで）。#1 は React・Vite・TypeScript の土台と脆弱性の検査、#2 は書籍管理の画面（ログイン、一覧、作成と編集、貸し出し）。画面の説明は `docs/screens.md`。手元の 3 ノードのバックエンドと Chromium で確認済み、クラウドでは未確認。`staging`・`prod` ブランチはまだ無い |
-| cdktn（`cdktn_multicloud_webinfra`） | `main` は `cf51262`（PR #31 まで）。#24・#25 は計画と設計（feat08・feat09）、#26 は `SESSION_SECRET`・`ALLOWED_ORIGIN`、#27〜#29 は API の LB でのヘッダーの確認（AWS の ALB、Google の URL マップ、Azure の WAF_v2。SKU は設定で切り替えられる）、#30 は WAF のルールを個別に無効にする設定、#31 はフロントエンドのセキュリティヘッダー。どれも構築では未確認。PR #23 は Google の配信に `roles/storage.legacyBucketReader` を足した（サイトのバケットだけ）。PR #22 はフロントエンドの CI/CD を各クラウドのサービスにし、GitHub Actions の配信を削除した（`clouds.<cloud>.features.frontendCicd`、既定は無効）。PR #21 は計画の更新。PR #20 は初めての Azure の構築で見つかった 2 つの不具合の修正（証明書ジョブの Container Apps 環境に `logs_destination = "log-analytics"` がなかった。更新の 2 つのアラートは `skipQueryValidation` で作る。`_CL` のテーブルは最初のログが届くまで無いため）。#19 は前回の計画の更新。PR #18 は `CDKTN_STACKS`（synth するスタックを選び、frontend だけの deploy・destroy を backend の設定から切り離す）と frontend の Log Analytics の判定の修正、#17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効。#22 で置き換えた）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
+| フロントエンドのリポジトリ（`Otazoman/multipleclouds-frontend-app`） | `dev` は `d19f4ff`（PR #3 まで）。#3 は配信のときの `Cache-Control`（`assets/*` は 1 年、ほかは `no-cache`）。#1 は React・Vite・TypeScript の土台と脆弱性の検査、#2 は書籍管理の画面（ログイン、一覧、作成と編集、貸し出し）。画面の説明は `docs/screens.md`。手元の 3 ノードのバックエンドと Chromium で確認済み、クラウドでは未確認。`staging`・`prod` ブランチはまだ無い |
+| cdktn（`cdktn_multicloud_webinfra`） | `main` は `684a9a5`（PR #34 まで）と、フロントエンドの入口の WAF の PR。#32 は ④ の手順、#33 は全部の LB の TLS 1.2 以上と Azure の API の WAF の DRS 2.2、#34 は API の LB の WAF と回数制限（`src/config/shared/waf.ts`。既定は無効）。#24・#25 は計画と設計（feat08・feat09）、#26 は `SESSION_SECRET`・`ALLOWED_ORIGIN`、#27〜#29 は API の LB でのヘッダーの確認（AWS の ALB、Google の URL マップ、Azure の WAF_v2。SKU は設定で切り替えられる）、#30 は WAF のルールを個別に無効にする設定、#31 はフロントエンドのセキュリティヘッダー。どれも構築では未確認。PR #23 は Google の配信に `roles/storage.legacyBucketReader` を足した（サイトのバケットだけ）。PR #22 はフロントエンドの CI/CD を各クラウドのサービスにし、GitHub Actions の配信を削除した（`clouds.<cloud>.features.frontendCicd`、既定は無効）。PR #21 は計画の更新。PR #20 は初めての Azure の構築で見つかった 2 つの不具合の修正（証明書ジョブの Container Apps 環境に `logs_destination = "log-analytics"` がなかった。更新の 2 つのアラートは `skipQueryValidation` で作る。`_CL` のテーブルは最初のログが届くまで無いため）。#19 は前回の計画の更新。PR #18 は `CDKTN_STACKS`（synth するスタックを選び、frontend だけの deploy・destroy を backend の設定から切り離す）と frontend の Log Analytics の判定の修正、#17 は FE-01 PR6b（配信の ID と GitHub のプロバイダー。既定は無効。#22 で置き換えた）、#16 は PR6a（frontend の `/api/*` の経路）、#15 は API-23b（`ORIGIN_VERIFY_TOKEN` を API に渡す）、#13・#14 は feat05 §16 の設計と決定、#11・#12 は資料の 3 スタック化と FEAT-07 PR-c2、#10 は FEAT-07 PR-c1。PR #1〜#9: スタックを base・backend・frontend に分割、3 クラウドの静的サイト、公開の名前（FE-01 PR1〜5）、レプリケーションの監視（API-20a）、`api-errors` を段階 3 から（API-20b、`b34b289`）、設定の整理と `src/` への移動（FEAT-07 PR-a・PR-b） |
 | dev の環境 | destroy 済み。`state/dev/` の `base`・`backend`・`frontend` の state は空。backend は分割後の構成でまだ一度も構築していない。frontend は 3 クラウドを一緒に（DNS と証明書付きで）構築して destroy した（2026-12-20）。frontend の CI/CD は 1 クラウドずつ単体テストし、そのたびに destroy した（AWS・Google は 2026-12-24、Azure は 2026-12-25） |
 | バージョン | cdktn 0.25.1、プロバイダー aws 26.0.1・azurerm 19.1.0・google 22.1.0。構成は cdktn の `app/src/config/commonsettings.ts` |
 
@@ -32,12 +32,11 @@
 
 ## 2. 次にやる順番
 
-上から順に進める。① は 2026-12-20、②・③ は 2026-12-25 に終わったので消した。次は ④。番号は他の場所から参照しているので詰めていない。コードを直したら、ブランチで作業し、`main` への PR にする（マージは利用者）。終わった行は消す。
+上から順に進める。① は 2026-12-20、②・③ は 2026-12-25、⑤（フロントエンドと API のセキュリティ。④ より先に行った）は 2026-12-27 に終わったので消した。次は ④。番号は他の場所から参照しているので詰めていない。コードを直したら、ブランチで作業し、`main` への PR にする（マージは利用者）。終わった行は消す。
 
 | 順 | やること | 内容・前提 | 課金 |
 |---|---|---|---|
-| ④ | フロントエンドとバックエンドを組み合わせたテスト | 3 スタックを 3 クラウドで構築し、書籍管理アプリを画面から DB まで通して確かめる。**手順は `feat10_three_stack_test.md`**（設定の変更、シークレット、構築、最初の利用者、確認の一覧、片付け）。§4 の項目も一緒に確かめる | あり |
-| ⑤ | フロントエンドのセキュリティの検討 | セキュリティヘッダー（CSP など）は PR #31 で実装済み（④ で確認）。残りは WAF・レート制限（API-25、費用のため保留中）、Blob の匿名読み取りを閉じる（FE-01 残り）、CloudFront・LB・App Gateway の TLS の設定、API の WAF のルールセット（OWASP 3.2 か DRS 2.2）、`index.html` の `Cache-Control` | 方針しだい |
+| ④ | フロントエンドとバックエンドを組み合わせたテスト | 3 スタックを 3 クラウドで構築し、書籍管理アプリを画面から DB まで通して確かめる。**手順は `feat10_three_stack_test.md`**（設定の変更、シークレット、構築、最初の利用者、確認の一覧、片付け）。§4 の項目も一緒に確かめる。WAF は、初めは既定（無効）で構築し、確認のあとで有効にして試す（feat10 §3.5） | あり |
 
 ## 3. 残課題（テーマ別）
 
@@ -64,9 +63,9 @@
 
 | ID | 優先度 | 内容 | 状態と次の一手 |
 |---|---|---|---|
-| FE-01 残り | P3 | 公開の名前の既存ゾーン（`createZone: false`）、Azure の synth テスト、Blob の匿名読み取りを閉じる、stg・prod での `feweb` の扱い（`clouds` が環境ごとでないため `build: true` になる。feat07 §9.3） | PR6 の後か本番の構成を決めるとき |
+| FE-01 残り | P3 | 公開の名前の既存ゾーン（`createZone: false`）、Azure の synth テスト、stg・prod での `feweb` の扱い（`clouds` が環境ごとでないため `build: true` になる。feat07 §9.3） | PR6 の後か本番の構成を決めるとき |
 | FE-CICD | P3 | フロントエンドの CI/CD の残り: ビルドの失敗の通知（未実装。提案のみ）、フロントエンドのリポジトリの `staging`・`prod` ブランチ | 未着手。ENV と一緒に（feat05 §16.7） |
-| API-25 | P2 | WAF・レート制限 | 費用のため当面は使わない（API-23 は WAF なしの方式にした）。必要になったら Azure の入り口（§5）と一緒に再検討 |
+| API-25 | P2 | WAF・レート制限 | 実装済み・構築で未確認（feat11。API の LB とフロントエンドの入口。クラウドと環境ごとに `src/config/shared/waf.ts` で切り替える）。④ で確かめる。stg・prod で有効にするかは未決定。多くの IP アドレスを使う攻撃は止まらない |
 | API-26 | P2 | 本番の DB の管理者パスワード | dev は公開されているサンプルの値（了承済み）。stg・prod では必ず変える。state は作業端末だけに置く |
 | API-27 | P3 | API から DB への TLS の証明書の検証 | 今は `require`。`verify-full` と CA の配布 |
 | API-28 | P3 | 作業用 VM のセキュリティグループ | AWS の VM が 3 クラウドと Cloud SQL の範囲から全ポートを受け付ける。必要なポートだけに |
@@ -126,7 +125,8 @@ API-01〜04、API-06（プールの分離）、API-07、API-08、API-13〜19、A
 | リポジトリ | 両リポジトリとも公開。作成者のメールは GitHub の noreply。アカウント ID などはコミットしない |
 | cdktn の構成 | スタックは base（公開ゾーン）・backend・frontend。frontend は backend に依存しない（ゾーンを名前で探す）。コードは `app/src/`（`stacks/<stack>/`、`config/` は値だけ、`loaders/`）。ファイル名の決まりは feat07 §11.2 |
 | フロントエンド | 静的サイト。AWS は CloudFront＋S3、Google はグローバル LB＋GCS、Azure は Application Gateway（検証は Basic）＋Blob。公開の名前は Route 53 の重み付けとヘルスチェック。詳細は feat05 §11。CI/CD は各クラウドのサービス（AWS CodeBuild・Google Cloud Build・Azure DevOps）で、GitHub Actions は使わない（2026-12-24 決定。feat05 §16.7） |
-| Azure の入り口（バックエンド） | Front Door は保留し、Application Gateway のまま Let's Encrypt を自動更新（2026-11-01）。WAF の強化（API-25）が必要になったら、送信元 IP の扱いを確かめてから再検討 |
+| Blob の匿名読み取り（Azure のフロントエンド） | 閉じない（2026-12-27）。中身は公開のサイトと同じ。閉じると、Microsoft のエージェントからの配信のたびにファイアウォールの変更が要る |
+| Azure の入り口（バックエンド） | Front Door は保留し、Application Gateway のまま Let's Encrypt を自動更新（2026-11-01）。WAF と回数制限は API-25 で実装した（送信元 IP の扱いは feat11 §3） |
 
 ## 6. 構築の前に
 
