@@ -47,56 +47,25 @@ echo "$DEPLOY_ENV ${#ORIGIN_VERIFY_TOKEN} ${#SESSION_SECRET}"
 
 ## 2. 構築
 
+`cdktn deploy` は 3 回（段階 1・2・3）。VM の作業はすべて **Azure の VM** で行う（Key Vault は VNet の中からしか見えないため）。
+
 「コンテナ」は §1.2 で開いたシェル。
 
 | # | 場所 | やること |
 |---|---|---|
-| 1 | コンテナ | `npm run build-stage -- 1`（今は 3 になっている） |
-| 2 | コンテナ | `cdktn diff base backend frontend`、続けて `cdktn deploy base backend frontend` |
-| 3 | メール | SNS の確認のメールを承認する。トピックは 3 つ（`multicloud-aws-alerts-ops` は東京、`multicloud-frontend-cert-alerts` と `multicloud-frontend-api-health-alerts` は us-east-1） |
-| 4 | 各クラウド | DB パスワードを入れる: `scripts/secrets-set.sh aws`・`google`・`azure`（Azure は Azure の VM から） |
-| 5 | コンテナ | `npm run build-stage -- 2`、続けて `cdktn deploy base backend frontend` |
-| 6 | どれか 1 台の VM | `scripts/cluster-setup.sh <その VM のクラウド>`（アプリの repo のブランチは `dev`）。書籍と利用者の表もここでできる |
-| 7 | 同じ VM | 最初の利用者を作る（§2.1） |
-| 8 | 各クラウド | API のパイプラインを 1 回ずつ実行する（§2.2） |
-| 9 | 各クラウド | フロントエンドのパイプラインを 1 回ずつ実行する（§2.2） |
-| 10 | コンテナ | `npm run build-stage -- 3`、続けて `cdktn deploy base backend frontend` |
+| 1 | コンテナ | `npm run build-stage -- 1`。先に `cdktn deploy base`（`backend` と `frontend` の diff が、`base` の DNS ゾーンを参照するため）。続けて `cdktn diff backend frontend`、`cdktn deploy base backend frontend`（1 回目の deploy） |
+| 2 | メール | SNS の確認のメールを承認する。トピックは 3 つ（`multicloud-aws-alerts-ops` は東京、`multicloud-frontend-cert-alerts` と `multicloud-frontend-api-health-alerts` は us-east-1） |
+| 3 | Azure の VM | `git clone https://github.com/Otazoman/multipleclouds-api-app.git`、`cd multipleclouds-api-app`、`git switch dev` |
+| 4 | Azure の VM | 3 つの CLI にサインインする: `aws login --remote --region ap-northeast-1`、`gcloud auth login --no-launch-browser` と `gcloud config set project <プロジェクト ID>`、`az login --use-device-code`。手順 8 まで使うので、サインアウトは手順 8 のあと |
+| 5 | Azure の VM | DB パスワードを 3 クラウドに入れる: `scripts/secrets-set.sh aws`、`scripts/secrets-set.sh google`、`scripts/secrets-set.sh azure`（API 用とレプリケーション用。どちらも 3 クラウドで同じ値。§1.3） |
+| 6 | コンテナ | `npm run build-stage -- 2`。続けて `cdktn deploy base backend frontend`（2 回目の deploy） |
+| 7 | Azure の VM | `scripts/cluster-setup.sh azure --primary aws`。3 つのデータベースを作って複製を組み、最後に最初の利用者を尋ねる（§1.3 の値） |
+| 8 | Azure の VM | `scripts/run-pipelines.sh`。3 クラウドの API とフロントエンドのパイプライン（6 本）を `dev` で開始し、終わるまで待って結果の表を出す。Azure DevOps を実行できなければ §2.1。終わったら `aws logout`、`gcloud auth revoke --all`、`az logout` |
+| 9 | コンテナ | `npm run build-stage -- 3`。続けて `cdktn deploy base backend frontend`（3 回目の deploy） |
 
-手順 2 で synth が止まるか、次のどれかを Azure・AWS が受け付けなければ、そこで止めて内容を見る（まだ一度も実際に作っていない）: Azure の WAF のカスタムルール、Azure の Basic SKU のヘッダーの書き換えと TLS のポリシー、Azure の WAF のルールセット（DRS 2.2）、CloudFront の応答ヘッダーポリシーの `Cache-Control`。
+手順 1 で synth が止まるか、次のどれかを Azure・AWS が受け付けなければ、そこで止めて内容を見る（まだ一度も実際に作っていない）: Azure の WAF のカスタムルール、Azure の Basic SKU のヘッダーの書き換えと TLS のポリシー、Azure の WAF のルールセット（DRS 2.2）、CloudFront の応答ヘッダーポリシーの `Cache-Control`。
 
-### 2.1 最初の利用者
-
-VM に Node.js は入っていないので、ハッシュは自分の PC で作る。`multicloud_api_apps`（`dev`、`npm ci` 済み）で実行し、パスワードを 2 回入力する。出てくる `scrypt$…` の 1 行を控える。
-
-```bash
-docker run --rm -it -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/app -w /app node:24 npm run -s hash-password
-```
-
-VM のアプリの repo で、接続先を書いて管理者のパスワードを読み込む（`.env.dev` の DB 管理者のパスワード。画面にもファイルにも残らない）。
-
-```bash
-cat > replication/nodes.env <<'EOF'
-NODES="aws google azure"
-DB_NAME=appdb
-NODE_AWS_HOST=aurora-postgres.aws.inner
-NODE_AWS_ADMIN_USER=root
-NODE_GOOGLE_HOST=cloudsql-postgres.google.inner
-NODE_GOOGLE_ADMIN_USER=root
-NODE_AZURE_HOST=postgres-prod.azure.inner
-NODE_AZURE_ADMIN_USER=azuredbadmin
-EOF
-for n in AWS GOOGLE AZURE; do read -rsp "$n admin password: " p; echo; export "NODE_${n}_ADMIN_PASSWORD=$p"; done; unset p
-```
-
-控えたハッシュを貼り付けて登録する（貼り付けた内容は表示されない）。
-
-```bash
-read -rsp "hash: " h; echo; printf '%s\n' "$h" | scripts/user-set.sh add <メールアドレス> "<表示名>"; unset h
-```
-
-終わったら `unset NODE_AWS_ADMIN_PASSWORD NODE_GOOGLE_ADMIN_PASSWORD NODE_AZURE_ADMIN_PASSWORD`。
-
-### 2.2 パイプライン
+### 2.1 パイプラインを手で実行する（`run-pipelines.sh` が使えないとき）
 
 | クラウド | API | フロントエンド |
 |---|---|---|

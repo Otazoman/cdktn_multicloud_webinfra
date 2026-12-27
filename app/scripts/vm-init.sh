@@ -91,6 +91,20 @@ apt update -y
 wait_for_apt_lock
 apt install -y google-cloud-cli azure-cli
 wait_for_apt_lock
+# Node.js 24 (NodeSource apt repository, docs: nodesource.com/products/distributions).
+# Used by scripts/first-user.sh. Safe to run again; a failure only skips Node.js.
+if curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+  | gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg \
+  && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" \
+    > /etc/apt/sources.list.d/nodesource.list \
+  && apt update -y \
+  && wait_for_apt_lock \
+  && apt install -y nodejs; then
+  echo "Node.js installed."
+else
+  echo "Node.js 24 installation failed; continuing without it."
+fi
+wait_for_apt_lock
 # AWS CLI v2 (official installer; --update replaces an older version)
 AWSCLI_TMP="$(mktemp -d)"
 if curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$AWSCLI_TMP/awscliv2.zip" \
@@ -103,6 +117,7 @@ rm -rf "$AWSCLI_TMP"
 aws --version
 gcloud --version | head -1
 az version --output tsv --query '"azure-cli"'
+node --version || echo "Node.js is not installed."
 
 # package upgrade
 echo "Running system upgrade..."
