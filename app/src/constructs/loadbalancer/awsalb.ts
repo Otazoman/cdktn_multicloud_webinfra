@@ -7,6 +7,12 @@ import { Construct } from "constructs";
 import { idPart } from "../../utils/naming";
 
 /**
+ * Security policy of every HTTPS listener unless the listener sets sslPolicy.
+ * TLS 1.2 and 1.3 (AWS's current recommendation).
+ */
+export const ALB_DEFAULT_SSL_POLICY = "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09";
+
+/**
  * Configuration for ALB Actions (forward, fixed-response, redirect)
  */
 export interface AlbActionConfig {
@@ -183,7 +189,7 @@ export function createAwsAlbResources(
     protocol: config.listenerConfig.protocol,
     sslPolicy:
       config.listenerConfig.protocol === "HTTPS"
-        ? config.listenerConfig.sslPolicy || "ELBSecurityPolicy-2016-08"
+        ? config.listenerConfig.sslPolicy || ALB_DEFAULT_SSL_POLICY
         : undefined,
     certificateArn: config.listenerConfig.certificateArn,
     defaultAction: requiredHeader
@@ -213,7 +219,10 @@ export function createAwsAlbResources(
           loadBalancerArn: alb.arn,
           port: listenerConfig.port,
           protocol: listenerConfig.protocol,
-          sslPolicy: listenerConfig.sslPolicy,
+          sslPolicy:
+            listenerConfig.protocol === "HTTPS"
+              ? listenerConfig.sslPolicy || ALB_DEFAULT_SSL_POLICY
+              : undefined,
           certificateArn: listenerConfig.certificateArn,
           defaultAction: [
             buildAction(listenerConfig.defaultAction, targetGroups),

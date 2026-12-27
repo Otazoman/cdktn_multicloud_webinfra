@@ -131,10 +131,11 @@
 |---|---|---|---|---|
 | `build` | 作る | `boolean` | **必須** | HTTP、リージョンの HTTPS、グローバルの HTTPS を別の項目として残し、`build` で切り替える |
 | `name`、`key` | LB の名前、アドレスのキー | 文字列 | **必須**、key = `name` | |
-| `names` | `staticIp`、`proxy`、`forwardingRule` の名前 | 文字列 | `<PROJECT_NAME>-google-lb-ip-<name>` など | |
+| `names` | `staticIp`、`proxy`、`forwardingRule`、`sslPolicy` の名前 | 文字列 | `<PROJECT_NAME>-google-lb-ip-<name>` など。`sslPolicy` は `<PROJECT_NAME>-google-region-ssl-policy-<name>` | |
 | `project`、`region` | | | **必須** | |
 | `loadBalancerType` | 範囲 | `"REGIONAL"`、`"GLOBAL"` | **必須** | リージョンの LB にはプロキシ専用サブネットが必要 |
 | `protocol`、`port` | フロントエンド | `"HTTP"`、`"HTTPS"`、数値 | **必須** | |
+| SSL ポリシー（HTTPS） | TLS の最低バージョン | 固定 | `MODERN` プロファイル、TLS 1.2 以上（`google_compute_region_ssl_policy`。グローバルのロードバランサーは `google_compute_ssl_policy`） | HTTPS プロキシに付けます。名前は `names.sslPolicy` です |
 | `reserveStaticIp` | IP を予約する | `boolean` | **必須** | |
 | `networkTier`、`loadBalancingScheme` | | `PREMIUM`、`EXTERNAL_MANAGED` | provider の既定 | |
 | `dnsConfig.subdomain`、`dnsConfig.fqdn` | 公開ゾーンとレコード | 文字列 | — | `PUBLIC_DOMAIN` から作る。`features.dns` で A レコードを作る |

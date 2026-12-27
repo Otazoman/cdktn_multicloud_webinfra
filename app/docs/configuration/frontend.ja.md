@@ -252,7 +252,7 @@ Azure の更新アラートは、スケジュールされたクエリのルー�
 | `build` | LB を作り、検証する | `boolean` | **必須** | 作成対象のサイトがどれも使わない構築済みの LB は、警告を出して飛ばす（何も作らない） |
 | `name` | 論理名。`entry.lbName` から参照する | 文字列 | **必須** | |
 | `key` | Terraform のアドレスの鍵 | 文字列 | `name` | |
-| `names.staticIp` / `urlMap` / `httpsProxy` / `httpProxy` / `forwardingRule` / `certificateMap` | リソース名 | 文字列 | `<PROJECT_NAME>-google-frontend-<種類>-<key>`（`src/config/naming.ts` の `PROJECT_NAME`） | 専用のサイトも、自分の鍵で同じ既定値を使う |
+| `names.staticIp` / `urlMap` / `httpsProxy` / `sslPolicy` / `httpProxy` / `forwardingRule` / `certificateMap` | リソース名 | 文字列 | `<PROJECT_NAME>-google-frontend-<種類>-<key>`（`src/config/naming.ts` の `PROJECT_NAME`） | 専用のサイトも、自分の鍵で同じ既定値を使う |
 | `certificateConfig.enabled` | サイトのホスト名すべてに証明書を付け、443 で HTTPS にする | `boolean` | **必須** | `true` には `clouds.google.features.dns` が必要。`false`：80 の HTTP だけ。証明書はない |
 | `certificateConfig.mode` | `"CERTIFICATE_MANAGER"` \| `"IMPORT"` | **必須** | `CERTIFICATE_MANAGER`：ホスト名すべてを含む Google 管理の証明書を 1 つ。`IMPORT`：ホスト名すべてを含む証明書ファイルの組を 1 つ |
 | `certificateConfig.certificatePath` / `privateKeyPath` | `IMPORT`：PEM ファイル | パス | — | synth のときに読む。鍵はコミットしない |
@@ -264,7 +264,7 @@ Azure の更新アラートは、スケジュールされたクエリのルー�
 
 LB ごとに作るもの：グローバルの固定 IP、URL マップ（最初のサイトが既定。共有の LB は、ホスト規則でホスト名ごとにサイトへ振り分ける）、そして次のどちらか。
 
-- 証明書があるとき：ホスト名ごとのエントリーを持つ証明書マップ、マップを使う HTTPS プロキシ（443）、HTTPS へリダイレクトする URL マップを持つ HTTP プロキシ（80）。
+- 証明書があるとき：ホスト名ごとのエントリーを持つ証明書マップ、マップと SSL ポリシー（`MODERN` プロファイル、TLS 1.2 以上）を使う HTTPS プロキシ（443）、HTTPS へリダイレクトする URL マップを持つ HTTP プロキシ（80）。
 - 証明書がないとき：HTTP プロキシ（80）だけ。
 
 証明書は、ロケーション `global` の Certificate Manager の証明書です。`CERTIFICATE_MANAGER` は、ホスト名ごとに DNS 認証（`PER_PROJECT_RECORD`）を使い、その CNAME レコードを Google の公開ゾーンに書きます。発行と更新は Google が行います。`IMPORT` は PEM ファイルを自己管理の証明書として取り込みます（Google は更新しません。期限を監視してください）。バックエンドの LB の、リージョンの証明書には影響しません。

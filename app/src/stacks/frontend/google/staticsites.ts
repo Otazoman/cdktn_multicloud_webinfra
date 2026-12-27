@@ -244,6 +244,7 @@ function createLoadBalancer(
     staticIpName: resourceName(names?.staticIp, "google", "frontend-lb-ip", key),
     urlMapName: resourceName(names?.urlMap, "google", "frontend-urlmap", key),
     httpsProxyName: resourceName(names?.httpsProxy, "google", "frontend-https-proxy", key),
+    sslPolicyName: resourceName(names?.sslPolicy, "google", "frontend-ssl-policy", key),
     httpProxyName: resourceName(names?.httpProxy, "google", "frontend-http-proxy", key),
     httpsForwardingRuleName: resourceName(names?.forwardingRule, "google", "frontend-https-fw", key),
     httpForwardingRuleName: resourceName(undefined, "google", "frontend-http-fw", key),

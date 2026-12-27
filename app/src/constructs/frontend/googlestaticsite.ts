@@ -4,6 +4,7 @@ import { ComputeGlobalNetworkEndpoint } from "@cdktn/provider-google/lib/compute
 import { ComputeGlobalNetworkEndpointGroup } from "@cdktn/provider-google/lib/compute-global-network-endpoint-group";
 import { ComputeGlobalAddress } from "@cdktn/provider-google/lib/compute-global-address";
 import { ComputeGlobalForwardingRule } from "@cdktn/provider-google/lib/compute-global-forwarding-rule";
+import { ComputeSslPolicy } from "@cdktn/provider-google/lib/compute-ssl-policy";
 import { ComputeTargetHttpProxy } from "@cdktn/provider-google/lib/compute-target-http-proxy";
 import { ComputeTargetHttpsProxy } from "@cdktn/provider-google/lib/compute-target-https-proxy";
 import { ComputeUrlMap } from "@cdktn/provider-google/lib/compute-url-map";
@@ -162,6 +163,8 @@ export interface GoogleStaticLbParams {
   staticIpName: string;
   urlMapName: string;
   httpsProxyName: string;
+  /** SSL policy of the HTTPS proxy (TLS 1.2 minimum) */
+  sslPolicyName: string;
   httpProxyName: string;
   /** Forwarding rule of 443 (HTTPS) and of 80 (redirect or HTTP) */
   httpsForwardingRuleName: string;
@@ -248,12 +251,21 @@ export function createGoogleStaticLb(
     return { ip, urlMap };
   }
 
+  // TLS 1.2 minimum (MODERN profile), attached to the HTTPS proxy
+  const sslPolicy = new ComputeSslPolicy(scope, `${prefix}-ssl-policy`, {
+    provider,
+    name: params.sslPolicyName,
+    profile: "MODERN",
+    minTlsVersion: "TLS_1_2",
+  });
+
   const httpsProxy = new ComputeTargetHttpsProxy(scope, `${prefix}-https-proxy`, {
     provider,
     name: params.httpsProxyName,
     urlMap: urlMap.id,
     // Certificate Manager certificate map (global): resource path form of the API
     certificateMap: `//certificatemanager.googleapis.com/${params.certificateMap.id}`,
+    sslPolicy: sslPolicy.id,
   });
   new ComputeGlobalForwardingRule(scope, `${prefix}-https-fw`, {
     provider,

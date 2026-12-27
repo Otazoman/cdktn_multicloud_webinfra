@@ -79,11 +79,12 @@ const API_GATEWAY_SKU = byEnv<"Standard_v2" | "WAF_v2">({
 const API_GATEWAY_WAF: AzureAppGwConfig["wafConfig"] = {
   enabled: true,
   firewallMode: "Prevention",
-  ruleSetType: "OWASP",
-  ruleSetVersion: "3.2",
+  // Microsoft Default Rule Set 2.2 (recommended). OWASP 3.2 is the alternative.
+  ruleSetType: "Microsoft_DefaultRuleSet",
+  ruleSetVersion: "2.2",
   // Managed rules that refuse correct requests of the app, turned off one by
   // one (docs/operations.md "WAF of the Azure API"). Rule group and IDs as in
-  // the WAF log, e.g. { "REQUEST-942-APPLICATION-ATTACK-SQLI": ["942430"] }
+  // the WAF log, e.g. { "SQLI": ["942100"] } (DRS 2.2 rule group names)
   disabledRules: {},
   requestBodyCheck: true,
   maxRequestBodySizeInKb: 128,

@@ -166,7 +166,7 @@ describe("WAF policy without requiredHeader: as before", () => {
   test("no custom rule; the managed rules and the policy settings are still created", () => {
     const policy = policyOf(synthGateway());
     expect(policy.custom_rules).toBeUndefined();
-    expect(policy.managed_rules.managed_rule_set).toEqual([{ type: "OWASP", version: "3.2" }]);
+    expect(policy.managed_rules.managed_rule_set).toEqual([{ type: "Microsoft_DefaultRuleSet", version: "2.2" }]);
     expect(policy.policy_settings).toEqual({ enabled: true, mode: "Prevention" });
     expect(JSON.stringify(synthGateway())).not.toContain(HEADER);
   });
@@ -196,19 +196,19 @@ describe("WAF policy without requiredHeader: as before", () => {
 });
 
 describe("WAF policy: disabledRules (managed rules turned off)", () => {
-  const GROUP = "REQUEST-942-APPLICATION-ATTACK-SQLI";
+  const GROUP = "SQLI";
   const synthWith = (disabledRules?: Record<string, string[]>) =>
     policyOf(synthGateway({ wafConfig: { enabled: true, firewallMode: "Prevention", disabledRules } }));
 
   test("only the listed rules are turned off; the rule set stays", () => {
-    const policy = synthWith({ [GROUP]: ["942100", "942430"], "REQUEST-920-PROTOCOL-ENFORCEMENT": ["920300"] });
+    const policy = synthWith({ [GROUP]: ["942100", "942430"], "PROTOCOL-ENFORCEMENT": ["920300"] });
     expect(policy.managed_rules.managed_rule_set).toEqual([
       {
-        type: "OWASP",
-        version: "3.2",
+        type: "Microsoft_DefaultRuleSet",
+        version: "2.2",
         rule_group_override: [
           { rule_group_name: GROUP, rule: [{ id: "942100", enabled: false }, { id: "942430", enabled: false }] },
-          { rule_group_name: "REQUEST-920-PROTOCOL-ENFORCEMENT", rule: [{ id: "920300", enabled: false }] },
+          { rule_group_name: "PROTOCOL-ENFORCEMENT", rule: [{ id: "920300", enabled: false }] },
         ],
       },
     ]);
@@ -217,7 +217,7 @@ describe("WAF policy: disabledRules (managed rules turned off)", () => {
   test("unset, empty or an empty group: no override, as before", () => {
     const nothing: (Record<string, string[]> | undefined)[] = [undefined, {}, { [GROUP]: [] }];
     for (const none of nothing) {
-      expect(synthWith(none).managed_rules.managed_rule_set).toEqual([{ type: "OWASP", version: "3.2" }]);
+      expect(synthWith(none).managed_rules.managed_rule_set).toEqual([{ type: "Microsoft_DefaultRuleSet", version: "2.2" }]);
     }
   });
 

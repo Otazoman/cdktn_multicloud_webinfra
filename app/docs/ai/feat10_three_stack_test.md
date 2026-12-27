@@ -61,7 +61,7 @@ echo "$DEPLOY_ENV ${#ORIGIN_VERIFY_TOKEN} ${#SESSION_SECRET}"
 | 9 | 各クラウド | フロントエンドのパイプラインを 1 回ずつ実行する（§2.2） |
 | 10 | コンテナ | `npm run build-stage -- 3`、続けて `cdktn deploy base backend frontend` |
 
-手順 2 で synth が止まるか、次のどれかを Azure・AWS が受け付けなければ、そこで止めて内容を見る（まだ一度も実際に作っていない）: Azure の WAF のカスタムルール、Azure の Basic SKU のヘッダーの書き換え、CloudFront の応答ヘッダーポリシーの `Cache-Control`。
+手順 2 で synth が止まるか、次のどれかを Azure・AWS が受け付けなければ、そこで止めて内容を見る（まだ一度も実際に作っていない）: Azure の WAF のカスタムルール、Azure の Basic SKU のヘッダーの書き換えと TLS のポリシー、Azure の WAF のルールセット（DRS 2.2）、CloudFront の応答ヘッダーポリシーの `Cache-Control`。
 
 ### 2.1 最初の利用者
 
@@ -153,6 +153,15 @@ done
 for c in aws google azure; do for p in / /api/healthz /does-not-exist; do
   echo "== $c $p"; curl -s -m 15 -D - -o /dev/null "https://feweb.${c}test.tohonokai.com$p" \
     | grep -iE '^(HTTP|content-security-policy|strict-transport|x-content-type|x-frame|referrer-policy|permissions-policy|cache-control)'
+done; done
+```
+
+TLS は 1.2 以上だけを受け付ける。6 つのホスト名とも、1 行目（TLS 1.1）は `Cipher is (NONE)`、2 行目（TLS 1.2）は暗号の名前が出ること。
+
+```bash
+for h in api feweb; do for c in aws google azure; do n="$h.${c}test.tohonokai.com"; echo "== $n"
+  openssl s_client -connect "$n:443" -servername "$n" -tls1_1 -cipher 'ALL:@SECLEVEL=0' </dev/null 2>/dev/null | grep 'Cipher is'
+  openssl s_client -connect "$n:443" -servername "$n" -tls1_2 </dev/null 2>/dev/null | grep 'Cipher is'
 done; done
 ```
 

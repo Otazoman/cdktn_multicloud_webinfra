@@ -357,7 +357,8 @@ schedule and renewal window (`src/config/shared/azure/certrenewal.ts`). See
 
 The API's Application Gateways (`plain-https-appgw` and `plain-http-appgw` in
 `src/config/shared/azure/applicationgateways.ts`) use the WAF (sku `WAF_v2`, in dev
-only for now) with the OWASP 3.2 rule set in Prevention mode. The WAF log goes to the
+only for now) with the Microsoft Default Rule Set 2.2 (`Microsoft_DefaultRuleSet` 2.2) in
+Prevention mode. OWASP 3.2 can still be chosen with `ruleSetType` and `ruleSetVersion` in `wafConfig`. The WAF log goes to the
 table `AGWFirewallLogs` of the Log Analytics workspace (`wafLogs`; the table is
 created with the first log).
 
@@ -383,14 +384,18 @@ of the WAF: write its rule group and rule ID from the log into `disabledRules`
 backend stack:
 
 ```ts
-disabledRules: { "REQUEST-942-APPLICATION-ATTACK-SQLI": ["942430"] },
+disabledRules: { SQLI: ["942100"] },
 ```
 
-Removing the entry and deploying again turns the rule back on. The OWASP rules add up
-a score, and rule `949110` refuses the request when the score is too high. That rule
-cannot be turned off: look for the other rules that matched the same request. Rule
-groups and IDs belong to one rule set, so check `disabledRules` when you change
-`ruleSetType` or `ruleSetVersion`.
+Removing the entry and deploying again turns the rule back on. The managed rules add up a
+score. When it is too high, the request is refused and the log shows rule `949110`
+(`Inbound Anomaly Score Exceeded`). That is only the total: look for the other rules that
+matched the same request. The rule group names of
+Microsoft_DefaultRuleSet 2.2 (for example `SQLI`, `XSS`, `PROTOCOL-ENFORCEMENT`) differ
+from the OWASP names (`REQUEST-942-APPLICATION-ATTACK-SQLI`). Rule groups and IDs belong
+to one rule set, so check `disabledRules` when you change `ruleSetType` or
+`ruleSetVersion`. The rule groups and IDs are listed in
+[Microsoft's reference](https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/application-gateway-crs-rulegroups-rules).
 
 ## Alerting
 

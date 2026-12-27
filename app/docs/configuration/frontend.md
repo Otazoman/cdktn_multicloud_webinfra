@@ -252,7 +252,7 @@ The shared load balancers (`loadbalancers.ts`) are listed by `googleFrontendLbCo
 | `build` | Create the load balancer and check it | `boolean` | **Required** | A built load balancer that no built site uses is skipped with a warning (nothing is created for it) |
 | `name` | Logical name, referenced by `entry.lbName` | string | **Required** | |
 | `key` | Terraform address key | string | `name` | |
-| `names.staticIp` / `urlMap` / `httpsProxy` / `httpProxy` / `forwardingRule` / `certificateMap` | Resource names | string | `<PROJECT_NAME>-google-frontend-<type>-<key>` (`PROJECT_NAME` of `src/config/naming.ts`) | Dedicated sites use the same defaults with their own key |
+| `names.staticIp` / `urlMap` / `httpsProxy` / `sslPolicy` / `httpProxy` / `forwardingRule` / `certificateMap` | Resource names | string | `<PROJECT_NAME>-google-frontend-<type>-<key>` (`PROJECT_NAME` of `src/config/naming.ts`) | Dedicated sites use the same defaults with their own key |
 | `certificateConfig.enabled` | HTTPS on 443 with a certificate for every site host name | `boolean` | **Required** | `true` needs `clouds.google.features.dns`. `false`: HTTP on 80 only, no certificate |
 | `certificateConfig.mode` | `"CERTIFICATE_MANAGER"` \| `"IMPORT"` | **Required** | `CERTIFICATE_MANAGER`: one Google-managed certificate with every site host name. `IMPORT`: one certificate file pair that must cover every site host name |
 | `certificateConfig.certificatePath` / `privateKeyPath` | `IMPORT`: PEM files | path | — | Read at synthesis. Never commit the key |
@@ -262,7 +262,7 @@ The dedicated site's `entry.certificateConfig` has the same fields as the load b
 
 What the synthesis creates per built site: the bucket (uniform bucket-level access, public access prevention `enforced`, website configuration), the backend bucket, and an IAM binding that gives the load balancer's service agent `service-<project number>@https-lb.iam.gserviceaccount.com` the read-only role `roles/storage.objectViewer` on the bucket. The bucket stays private: no `allUsers` grant. The binding is created after the backend bucket, because the service agent exists only after one is created. Per load balancer: a global static IP, a URL map (the first site is the default; a shared load balancer routes each host name to its site with host rules), and then:
 
-- with a certificate: a certificate map with one entry per host name, an HTTPS proxy (443) that uses the map, and an HTTP proxy (80) whose URL map redirects to HTTPS;
+- with a certificate: a certificate map with one entry per host name, an HTTPS proxy (443) that uses the map and an SSL policy (`MODERN` profile, TLS 1.2 minimum), and an HTTP proxy (80) whose URL map redirects to HTTPS;
 - without a certificate: an HTTP proxy (80) only.
 
 The certificate is a Certificate Manager certificate in location `global`. `CERTIFICATE_MANAGER` uses a DNS authorization (`PER_PROJECT_RECORD`) per host name, whose CNAME record is written to the Google public zone; Google issues and renews the certificate. `IMPORT` uploads the PEM files as a self-managed certificate (not renewed by Google; monitor the expiry). The regional certificates of the backend's load balancers are not affected.
