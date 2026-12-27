@@ -259,6 +259,8 @@ for the resources you enable:
 
 **Frontend static sites** (`src/config/frontend/aws/`, `src/stacks/frontend/`): CloudFront (one distribution per site, with origin access control), S3 (one private bucket per site), ACM (certificates in us-east-1, validated by DNS in the zone), Route 53 (alias records, the public name's zone, weighted records and health checks), and a CloudWatch alarm and SNS topic in us-east-1 for certificate expiry (`src/stacks/frontend/monitoring.ts`). The IAM user needs the permissions of these services in addition to the list above.
 
+**WAF of the API** (`api.aws.enabled` in `src/config/shared/waf.ts`): the web ACL, its association with the ALB, and the data protection need `wafv2:*` (the permissions of AWS WAFv2, regional scope). The rate limits of the frontend also need the CloudFront function permissions `cloudfront:CreateFunction`, `cloudfront:UpdateFunction`, `cloudfront:PublishFunction`, `cloudfront:DescribeFunction`, `cloudfront:GetFunction`, `cloudfront:DeleteFunction` and `cloudfront:ListFunctions`. Without them the deploy fails with `not authorized to perform: wafv2:...` or `cloudfront:...`. These are needed only when the WAF or the rate limits are on.
+
 ### Google Cloud
 
 Enable the APIs for the features you use:
@@ -327,6 +329,8 @@ A change can take a few minutes to take effect. If the roles were granted to
 another account by mistake, remove them there (`gcloud projects
 remove-iam-policy-binding` with the same `--member`, `--role` and
 `--condition=None`).
+
+**API WAF** (`api.google.enabled` in `src/config/shared/waf.ts`): the Cloud Armor policy is a regional security policy, so the service account needs the `compute.regionSecurityPolicies.*` permissions (create, update, get, delete, use). For example, `roles/compute.securityAdmin` contains them; check the role's permission list in Google's IAM reference before the first deploy. Without them the deploy fails with `Required 'compute.regionSecurityPolicies.create' permission`. The Compute Engine API must be enabled, as for the load balancers.
 
 ### Azure
 

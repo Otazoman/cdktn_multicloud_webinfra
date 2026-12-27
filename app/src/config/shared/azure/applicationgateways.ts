@@ -1,5 +1,5 @@
 import { LOCATION, PUBLIC_DOMAIN, RESOURCE_GROUP } from "./common";
-import { byEnv } from "../../environment";
+import { wafSettings } from "../waf";
 
 import type { AzureAppGwConfig } from "../../../constructs/loadbalancer/azureappgw";
 
@@ -61,15 +61,14 @@ export interface AzureAppGwSettings
 }
 
 /**
- * SKU of both API gateways (FEAT-09 §7). WAF_v2 costs about 0.30 USD/h more
- * than Standard_v2 at capacity 1 in Japan East while the gateway exists. stg
- * and prod are not decided yet. With Standard_v2 only the API itself checks
- * the header.
+ * SKU of both API gateways (FEAT-09 §7), derived from the Azure switch of the
+ * API WAF (src/config/shared/waf.ts). WAF_v2 costs about 0.30 USD/h more
+ * than Standard_v2 at capacity 1 in Japan East while the gateway exists. With
+ * Standard_v2 only the API itself checks the header.
  */
-const API_GATEWAY_SKU = byEnv<"Standard_v2" | "WAF_v2">({
-  default: "Standard_v2",
-  dev: "WAF_v2",
-});
+const API_GATEWAY_SKU: "Standard_v2" | "WAF_v2" = wafSettings.api.azure.enabled
+  ? "WAF_v2"
+  : "Standard_v2";
 
 /**
  * WAF of both API gateways (used with sku WAF_v2). In Detection mode custom

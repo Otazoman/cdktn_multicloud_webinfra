@@ -265,6 +265,54 @@ disabledRules: { SQLI: ["942100"] },
 
 書いた行を消してもう一度 deploy すると、ルールは有効に戻ります。標準ルールは点数を足していき、点数が高くなりすぎると、ログにルール `949110`（`Inbound Anomaly Score Exceeded`）が出てリクエストが拒否されます。これは合計の点数の結果なので、同じリクエストに一致したほかのルールを探します。Microsoft_DefaultRuleSet 2.2 のルールグループの名前（例：`SQLI`、`XSS`、`PROTOCOL-ENFORCEMENT`）は、OWASP の名前（`REQUEST-942-APPLICATION-ATTACK-SQLI` など）と違います。ルールグループと番号はルールセットごとに違うため、`ruleSetType` や `ruleSetVersion` を変えるときは `disabledRules` も見直します。ルールグループと番号は [Microsoft の一覧](https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/application-gateway-crs-rulegroups-rules) で確認できます。
 
+## WAF と回数制限
+
+API には、各クラウドで Web アプリケーションファイアウォール（WAF）と、クライアントの IP アドレスごとの回数制限があります。どちらも設定ファイル `src/config/shared/waf.ts` の `api` で切り替えます。リソースの側には値を書いていません。ON/OFF と上限は、このファイルから読まれます。
+
+| 設定 | 意味 |
+|---|---|
+| `api.aws.enabled` | `true` で、リージョナルの Web ACL（AWS WAF）を作り、オリジン用ヘッダーを確認する API の ALB に関連付けます |
+| `api.google.enabled` | `true` で、オリジン用ヘッダーを確認する API のリージョナルなロードバランサーに Cloud Armor のポリシーを付けます |
+| `api.azure.enabled` | API の Application Gateway の SKU を決めます。`true` は WAF_v2、`false` は Standard_v2 です。Azure の回数制限には `true` が必要です |
+| `api.<cloud>.rateLimit` | `true` で、そのクラウドの回数制限のルールを作ります（そのクラウドの WAF が ON のときだけ効きます） |
+| `api.managedRules` | `"log"` は標準ルールの一致を記録するだけです（AWS と Google）。`"block"` は一致したリクエストを拒否します |
+| `api.rateLimits` | `windowSeconds`（60 か 300）、`all`（すべての API パスの、期間ごとの上限）、`login`（ログインのパスの、期間ごとの上限。`all` 以下）。AWS で使える上限は 10 以上です |
+
+既定値は、AWS と Google が OFF、Azure は dev だけ `enabled` です。既定値のままでは、deploy で新しいリソースは作られません。
+
+WAF と回数制限には、`.env.<env>` の `ORIGIN_VERIFY_TOKEN` が必要です。ルールが数えるのは `X-Origin-Verify` ヘッダーを持つリクエストだけです。ロードバランサーは、ほかのリクエストを先に 403 で返すからです。トークンがないと、synth はトークンの値を表示せずにエラーで止まります。
+
+クライアントの IP アドレスは、クライアントではなくフロントエンドから届きます。フロントエンドは、見えた送信元のアドレスを `X-Client-Ip`（AWS と Google）または `X-Forwarded-For`（Azure）に設定し、クライアントが送ったものは上書きします。このヘッダーを付けるのは、そのクラウドの回数制限が ON のときだけです。
+
+### ON と OFF の切り替え
+
+1. `src/config/shared/waf.ts` を編集します（例: `api.aws.enabled` を `true` にする）。最初は `managedRules: "log"` のままにします。
+2. **ON にするときは、先に frontend スタック**（`cdktn deploy frontend`）、**次に backend スタック**（`cdktn deploy backend`）を deploy します。回数制限が始まる時点で、フロントエンドがクライアントのアドレスを送っている必要があるためです。逆の順にすると、frontend を deploy するまでの間、Google では全員で 1 つの上限を共有し、AWS と Azure では回数制限が正しく働きません。
+3. **OFF にするときは逆の順**です。値を `false` に戻し、backend スタック、frontend スタックの順に deploy します。
+
+環境を最初から作るときは、いつもの順（backend、frontend）で構いません。まだ利用者がいないためです。
+
+### 一致の読み方
+
+- **AWS**: Web ACL は、ルールごとの名前の CloudWatch メトリクスを送ります（`api-login-rate-limit`、`api-all-rate-limit`、`AWSManagedRulesCommonRuleSet`、`AWSManagedRulesKnownBadInputsRuleSet`、`AWSManagedRulesSQLiRuleSet`）。AWS コンソールの Web ACL のサンプリングされたリクエストで、各リクエストと一致したルールを見られます。オリジン用トークン、Cookie、Authorization の値は、サンプルでは置き換えられます（データ保護）。
+- **Google**: Cloud Armor のポリシー（既定の名前は `<PROJECT_NAME>-google-armor-policy-api-<ロードバランサー名>`）は、一致を Cloud Logging のロードバランサーのリクエストログに書きます。各ログのルールの優先度と preview の項目を見ます（項目名は Google の Cloud Armor のログの説明にあります）。API のリクエストログは、ポリシーが ON の間だけ書きます。OFF にしたあとも、バックエンドサービスのログの設定が Google 側に残ることがあります。不要ならコンソールで無効にしてください。
+- **Azure**: Log Analytics ワークスペースのテーブル `AGWFirewallLogs`（上の「Azure の API の WAF」を参照）。回数制限のルールは、`api-login-rate-limit`（優先度 3）と `api-all-rate-limit`（優先度 4）です。
+
+### ログから block へ
+
+1. `managedRules: "log"` で deploy して、アプリを使います。上のメトリクスやログで、正しいリクエストへの一致を確認します。
+2. ログに正しいリクエストへの一致があるときは、まだ `"block"` にしないでください。設定ファイルには、AWS と Google のルールごとの例外がまだありません。そのため、正しいリクエストも拒否されます。例外を追加する前に、管理者に相談してください。
+3. `managedRules: "block"` にして backend スタックを deploy します。アプリをもう一度確認します。
+
+回数制限は、すぐに拒否します。期間内の上限は、クライアントの IP アドレスごとに数えます。上限を超えたクライアントには **429 Too Many Requests** が返ります（Azure は、既定では 403 です）。ほかのクライアントには影響しません。同じ IP アドレスの後ろにいる利用者（会社のネットワークなど）は、上限を共有します。上限が低すぎると正しい利用者が拒否されるため、値を下げる前に一致を確認してください。
+
+### この防御の限界
+
+- 上限は IP アドレスごとに数えます。多くのアドレスを使うクライアントは止まりません。
+- 数えられるのは、正しいトークンを持つリクエストだけです。トークンは秘密です。持っている人は API を直接呼び出し、任意の `X-Client-Ip`（または `X-Forwarded-For`）を送れるため、その人には上限が効きません。トークンの変更は「Secrets」の「オリジン確認用トークン」の手順で行います。
+- 回数制限は、フロントエンドが見たアドレスで数えます。フロントエンドを通るクライアントは、それを変えられません。フロントエンドが上書きするからです。
+
+
 ## アラート
 
 `src/config/commonsettings.ts` で `clouds.<cloud>.features.alerting` を有効にすると、クラウドごとにアラートを作ります。

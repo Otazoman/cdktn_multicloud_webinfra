@@ -20,6 +20,8 @@ import { createAwsStaticSite } from "../../../constructs/frontend/awsstaticsite"
 import { FrontendDeliveryTargets } from "../../../constructs/frontend/deliverytypes";
 import { enabledBuiltSites } from "../enabledsites";
 import { API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
+import { createAwsClientIpFunction } from "../../../constructs/waf/awswafv2";
+import { apiRateLimitOn } from "../../../shared/waf";
 import { apiResponseHeaders, staticResponseHeaders } from "../securityheaders";
 import { Providers } from "../../../providers/providers";
 import { defaultResourceName, idPart, resourceName } from "../../../utils/naming";
@@ -114,6 +116,10 @@ export function createAwsStaticSites(
   const usEast1 = providers.awsUsEast1();
   // The API route of each site (src/config/frontend/sites.ts api)
   const apiRoutes = apiRoutesOf("aws");
+  // FEAT-11 §3: X-Client-Ip from the viewer's address, on the /api behaviors (only with the AWS rate limits)
+  const clientIpFunction = apiRateLimitOn("aws")
+    ? createAwsClientIpFunction(scope, providers.aws, resourceName(undefined, "aws", "api-client-ip-function"))
+    : undefined;
 
   for (const site of built) {
     const id = idOf(site);
@@ -212,6 +218,7 @@ export function createAwsStaticSites(
       api: apiRoute && {
         ...apiRoute,
         paths: API_ROUTE_PATHS,
+        viewerRequestFunctionArn: clientIpFunction?.arn,
         responseHeaders:
           apiHeaders.length > 0
             ? { name: `${distributionName}-api-headers`, headers: apiHeaders }

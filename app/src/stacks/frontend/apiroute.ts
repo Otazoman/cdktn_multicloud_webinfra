@@ -10,6 +10,12 @@ import { isFeatureEnabled } from "../../config/features";
 import { PUBLIC_DOMAIN as AWS_PUBLIC_DOMAIN } from "../../config/shared/aws/common";
 import { PUBLIC_DOMAIN as GOOGLE_PUBLIC_DOMAIN } from "../../config/shared/google/common";
 import { PUBLIC_DOMAIN as AZURE_PUBLIC_DOMAIN } from "../../config/shared/azure/common";
+import {
+  apiRateLimitOn,
+  AZURE_CLIENT_IP_HEADER,
+  CLIENT_IP_HEADER,
+  WafCloud,
+} from "../../shared/waf";
 
 /** Paths forwarded to the API (the API serves every path with the /api prefix) */
 export const API_ROUTE_PATHS = ["/api", "/api/*"];
@@ -22,7 +28,11 @@ export type ApiRouteCloud = "aws" | "google" | "azure";
 export interface ApiRoute {
   /** API host name (HTTPS on 443; also the Host header sent to it) */
   hostName: string;
-  /** Headers added to the forwarded requests (none without ORIGIN_VERIFY_TOKEN) */
+  /**
+   * Headers added to the forwarded requests: the origin token (none without
+   * ORIGIN_VERIFY_TOKEN) and, with the API's rate limits on, the client address
+   * (Google and Azure; AWS sets it with a CloudFront function, FEAT-11 §3)
+   */
   headers: { name: string; value: string }[];
 }
 
@@ -33,13 +43,30 @@ const DEFAULT_DOMAINS: Record<ApiRouteCloud, string> = {
 };
 
 /**
+ * The header that overwrites the client address the API's rate limits count
+ * (FEAT-11 §3). Google sets the client's address with its own placeholder,
+ * Azure's rewrite sets X-Forwarded-For with its variable. AWS has no header
+ * here: the CloudFront function sets X-Client-Ip (src/stacks/frontend/aws/staticsites.ts).
+ * Only when the rate limits of the cloud are on.
+ */
+function clientIpHeaders(cloud: ApiRouteCloud): { name: string; value: string }[] {
+  if (!apiRateLimitOn(cloud as WafCloud)) return [];
+  if (cloud === "google") return [{ name: CLIENT_IP_HEADER, value: "{client_ip_address}" }];
+  if (cloud === "azure") return [{ name: AZURE_CLIENT_IP_HEADER, value: "{var_client_ip}" }];
+  return [];
+}
+
+/**
  * The API routes of `cloud`, by static site name (clouds.<cloud>.staticSite of
  * the built frontend sites with api.enabled). A static site used by two sites
  * with different API host names stops the synthesis.
  */
 export function apiRoutesOf(cloud: ApiRouteCloud): Record<string, ApiRoute> {
   const { token, header } = apiContainerConfig.originVerify;
-  const headers = token ? [{ name: header, value: token }] : [];
+  const headers = [
+    ...(token ? [{ name: header, value: token }] : []),
+    ...clientIpHeaders(cloud),
+  ];
   const routes: Record<string, ApiRoute> = {};
   for (const site of frontendSiteConfigs.filter((s) => s.build && s.api?.enabled)) {
     const staticSite = site.clouds[cloud]?.staticSite;

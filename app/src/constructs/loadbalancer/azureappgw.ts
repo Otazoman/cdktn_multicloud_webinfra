@@ -99,8 +99,13 @@ export interface AzureAppGwRewriteRuleSet {
 export interface AzureWafCustomRule {
   name: string;
   priority: number;
-  ruleType: "MatchRule";
+  ruleType: "MatchRule" | "RateLimitRule";
   action: "Allow" | "Block" | "Log";
+  /** RateLimitRule only (FEAT-11): length of the window and requests allowed in it */
+  rateLimitDuration?: "OneMin" | "FiveMins";
+  rateLimitThreshold?: number;
+  /** RateLimitRule only: what the requests are counted by (ClientAddrXFFHeader: the X-Forwarded-For address) */
+  groupRateLimitBy?: "ClientAddr" | "ClientAddrXFFHeader" | "GeoLocation" | "None";
   matchConditions: {
     /** selector: the header name for RequestHeaders (other variables: none) */
     matchVariables: { variableName: string; selector?: string }[];
@@ -260,6 +265,18 @@ export function createAzureAppGwResources(
       );
     }
   }
+  // Every custom rule needs its own name and priority (the requiredHeader rules included)
+  const ruleNames = customRules.map((rule) => rule.name);
+  const rulePriorities = customRules.map((rule) => rule.priority);
+  const duplicate = customRules.find(
+    (rule, i) => ruleNames.indexOf(rule.name) !== i || rulePriorities.indexOf(rule.priority) !== i,
+  );
+  if (duplicate) {
+    throw new Error(
+      `Application Gateway "${config.name}": WAF custom rule "${duplicate.name}" (priority ${duplicate.priority}) ` +
+        "has the name or priority of another custom rule (src/config/shared/azure/applicationgateways.ts, src/stacks/backend/clouds/azure/waf.ts).",
+    );
+  }
 
   if (config.sku.name === "WAF_v2" && config.wafConfig) {
     const wafPolicy = new WebApplicationFirewallPolicy(
@@ -292,6 +309,9 @@ export function createAzureAppGwResources(
           priority: rule.priority,
           ruleType: rule.ruleType,
           action: rule.action,
+          rateLimitDuration: rule.rateLimitDuration,
+          rateLimitThreshold: rule.rateLimitThreshold,
+          groupRateLimitBy: rule.groupRateLimitBy,
           matchConditions: rule.matchConditions.map((mc) => ({
             matchVariables: mc.matchVariables,
             operator: mc.operator,

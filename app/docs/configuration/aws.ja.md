@@ -186,6 +186,14 @@ git show <commit>^:app/src/config/backend/aws/aurorards/postgresparameters.ts > 
 | `awsEcsClusterSettings.<クラスター>.containerInsights` | Container Insights | `"enhanced"`、`"enabled"`、`"disabled"` | アカウントの設定 | `enhanced` はメトリクスの料金が増える |
 | `tags` | タグ | マップ | — | |
 
+## API の WAF と回数制限（`src/config/shared/waf.ts`、`api.aws`）
+
+- `api.aws.enabled`（既定は `false`）で、リージョナルの Web ACL `<PROJECT_NAME>-aws-waf-acl-api` を作り、`verifyOrigin: true` の作られる ALB（`src/config/shared/aws/albs.ts`）に関連付けます。
+- `api.aws.rateLimit`（既定は `true`。`enabled` のときだけ効きます）は、2 つの回数制限のルールを足します。どちらも超えると **429** を返します。ログインのパス（`/auth/login`、`api.rateLimits.login`）と、すべてのリクエスト（`api.rateLimits.all`）です。どちらも、`api.rateLimits.windowSeconds` の期間で、クライアントの IP アドレスごとに数えます。数えるのは `X-Origin-Verify` ヘッダーを持つリクエストだけです。
+- 標準ルールグループ `CommonRuleSet`、`KnownBadInputsRuleSet`、`SQLiRuleSet` は `api.managedRules`（`"log"` か `"block"`）に従います。`SizeRestrictions_BODY` は、API が 100 KB のボディを受け付けるため、常に記録だけです。
+- 回数制限が ON のとき、フロントエンドの `/api` のビヘイビアで CloudFront Function `<PROJECT_NAME>-aws-api-client-ip-function` が動き、`X-Client-Ip` に閲覧者のアドレスを設定します。
+- 費用: Web ACL は月額の料金に加えて、ルールごとと 100 万リクエストごとの料金がかかります（2026-12-27 に確認した料金は `docs/ai/feat11_waf_design.md` の §6）。
+
 ## CI/CD（`cicd.ts`、`awsCicdConfigs[]`、機能 `cicd`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |

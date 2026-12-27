@@ -397,6 +397,54 @@ to one rule set, so check `disabledRules` when you change `ruleSetType` or
 `ruleSetVersion`. The rule groups and IDs are listed in
 [Microsoft's reference](https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/application-gateway-crs-rulegroups-rules).
 
+## WAF and rate limits
+
+The API has a web application firewall (WAF) and a rate limit per client IP address on each cloud. Both are switched in the settings file `src/config/shared/waf.ts`, under `api`. Nothing is hardcoded in the resources: the switches and limits are read from that file.
+
+| Setting | Meaning |
+|---|---|
+| `api.aws.enabled` | `true` creates the regional web ACL (AWS WAF) and associates it with the API ALB that checks the origin header |
+| `api.google.enabled` | `true` creates the Cloud Armor policy on the regional load balancer of the API that checks the origin header |
+| `api.azure.enabled` | The SKU of the API Application Gateways: `true` WAF_v2, `false` Standard_v2. The Azure rate limit needs `true` |
+| `api.<cloud>.rateLimit` | `true` creates the rate limit rules of that cloud (used only when the cloud's WAF is on) |
+| `api.managedRules` | `"log"` only records the matches of the managed rules (AWS and Google). `"block"` refuses them |
+| `api.rateLimits` | `windowSeconds` (60 or 300), `all` (requests per window for all API paths) and `login` (requests per window for the login path; at most `all`). AWS accepts limits of 10 or more |
+
+The default is off for AWS and Google, and `enabled` for Azure in dev only. With the defaults, the deploy creates no new resource.
+
+The WAF and the rate limits need `ORIGIN_VERIFY_TOKEN` in `.env.<env>`. The rules count only the requests that carry the `X-Origin-Verify` header, because the load balancer answers the others with 403 before they are counted. Without the token, the synthesis stops with an error that does not print the token.
+
+The client's IP address comes from the frontend, not from the client. The frontend sets `X-Client-Ip` (AWS and Google) or `X-Forwarded-For` (Azure) to the address it sees, and overwrites whatever the client sent. The header is set only when the rate limits of that cloud are on.
+
+### How to switch on and off
+
+1. Edit `src/config/shared/waf.ts` (for example, set `api.aws.enabled` to `true`). Keep `managedRules: "log"` at first.
+2. **To switch on, deploy the frontend stack first** (`cdktn deploy frontend`), **then the backend stack** (`cdktn deploy backend`). The frontend must already send the client address when the limits start. In the other order, until the frontend is deployed, all users share one limit on Google and the limits do not work correctly on AWS and Azure.
+3. **To switch off, use the reverse order**: set the value back to `false`, deploy the backend stack, then the frontend stack.
+
+When the whole environment is built from nothing, the usual order (backend, then frontend) is fine: there are no users yet.
+
+### How to read the matches
+
+- **AWS**: the web ACL sends CloudWatch metrics named after each rule (`api-login-rate-limit`, `api-all-rate-limit`, `AWSManagedRulesCommonRuleSet`, `AWSManagedRulesKnownBadInputsRuleSet`, `AWSManagedRulesSQLiRuleSet`). The sampled requests of the web ACL in the AWS console show each request and the rule it matched. The values of the origin token, cookies and authorization are replaced in the samples (data protection).
+- **Google**: the Cloud Armor policy (default name `<PROJECT_NAME>-google-armor-policy-api-<load balancer name>`) writes its matches to the load balancer's request log in Cloud Logging. Read the rule priority and the preview flag of the entry (the field names are in Google's Cloud Armor logging reference). The request log of the API is written only while the policy is on. After switching off, Google may keep the log setting of the backend service: turn it off in the console if you do not need it.
+- **Azure**: the table `AGWFirewallLogs` of the Log Analytics workspace (see "WAF of the Azure API" above). The rate limit rules are `api-login-rate-limit` (priority 3) and `api-all-rate-limit` (priority 4).
+
+### From log to block
+
+1. Deploy with `managedRules: "log"` and use the app. Check the metrics or logs above for matches of correct requests.
+2. If the log shows matches of correct requests, do not switch to `"block"` yet. The settings file has no per-rule exception for AWS and Google yet, so such a rule would refuse the app's correct requests. Ask the maintainer before adding one.
+3. Set `managedRules: "block"` and deploy the backend stack. Check the app again.
+
+The rate limits refuse at once: the limit of the window is counted per client IP address, and a client above the limit gets an answer of **429 Too Many Requests** (Azure: 403 by default). The other clients are not affected. Clients behind the same IP address (for example a company network) share one limit. A limit that is too low refuses correct users, so check the matches before you lower a value.
+
+### Limits of this protection
+
+- The limits count per IP address. A client that uses many addresses is not stopped by them.
+- Only requests with the valid token are counted. The token is secret. Anyone who has it can call the API directly and send any `X-Client-Ip` (or `X-Forwarded-For`) value, so the limit does not restrict that person. Change the token as described in "Origin verify token" in the Secrets section.
+- The rate limit counts by the address the frontend saw. A client that goes through the frontend cannot change it, because the frontend overwrites it.
+
+
 ## Alerting
 
 Alerting is created per cloud when `clouds.<cloud>.features.alerting` is
