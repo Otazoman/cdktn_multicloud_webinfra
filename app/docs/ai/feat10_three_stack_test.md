@@ -167,6 +167,7 @@ done; done
 ```
 
 - `/` に 6 つのヘッダーが付く。`/api/*` には `Cache-Control: no-store` も付く。
+- キャッシュ: `/` は `Cache-Control: no-cache`。`/assets/` のファイル（名前は `/` の HTML にある）は `public, max-age=31536000, immutable`。フロントエンドのパイプラインを実行したあとに見る。
 - ないパスの応答にもヘッダーが付くかを記録する（付かなくても失敗ではない）。
 
 ### 3.3 画面（`https://feweb.tohonokai.com`）
