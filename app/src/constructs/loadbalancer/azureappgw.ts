@@ -147,6 +147,11 @@ export interface AzureAppGwConfig {
   };
   location: string;
   resourceGroupName: string;
+  /**
+   * Predefined TLS security policy of the gateway. Default: by SKU
+   * (AZURE_SSL_POLICY_BASIC for Basic, AZURE_SSL_POLICY_V2 otherwise).
+   */
+  sslPolicyName?: string;
   build: boolean;
   useAutoscale: boolean;
   sku: {
@@ -167,8 +172,8 @@ export interface AzureAppGwConfig {
   wafConfig?: {
     enabled: boolean;
     firewallMode: "Detection" | "Prevention";
-    ruleSetType?: string;
-    ruleSetVersion?: string;
+    ruleSetType?: "OWASP" | "Microsoft_DefaultRuleSet";
+    ruleSetVersion?: "3.2" | "2.2";
     /**
      * Managed rules to turn off (false positives): rule IDs per rule group,
      * with the names of the rule set above. Default: none
@@ -198,6 +203,14 @@ export interface AzureAppGwConfig {
   identityIds?: string[];
   tags?: { [key: string]: string };
 }
+
+/** Predefined TLS policy for Standard_v2 and WAF_v2 gateways (TLS 1.2 and 1.3) */
+export const AZURE_SSL_POLICY_V2 = "AppGwSslPolicy20220101";
+/** Predefined TLS policy for the Basic SKU (TLS 1.2; the 2022 policies need Standard_v2 or WAF_v2) */
+export const AZURE_SSL_POLICY_BASIC = "AppGwSslPolicy20170401S";
+/** Managed rule set of the WAF policy when wafConfig does not set one (Microsoft DRS 2.2) */
+export const DEFAULT_WAF_RULE_SET_TYPE = "Microsoft_DefaultRuleSet";
+export const DEFAULT_WAF_RULE_SET_VERSION = "2.2";
 
 /**
  * Construct to create Azure Application Gateway with Multi-Listener and Custom WAF Policy support
@@ -268,8 +281,8 @@ export function createAzureAppGwResources(
         managedRules: {
           managedRuleSet: [
             {
-              type: config.wafConfig.ruleSetType ?? "OWASP",
-              version: config.wafConfig.ruleSetVersion ?? "3.2",
+              type: config.wafConfig.ruleSetType ?? DEFAULT_WAF_RULE_SET_TYPE,
+              version: config.wafConfig.ruleSetVersion ?? DEFAULT_WAF_RULE_SET_VERSION,
               ruleGroupOverride: disabledRuleOverrides(config),
             },
           ],
@@ -304,6 +317,14 @@ export function createAzureAppGwResources(
     fipsEnabled: config.enableFips,
     http2Enabled: config.enableHttp2,
     tags: config.tags,
+
+    // TLS 1.2 minimum (the 2022 policy needs Standard_v2 or WAF_v2; Basic has its own)
+    sslPolicy: {
+      policyType: "Predefined",
+      policyName:
+        config.sslPolicyName ??
+        (config.sku.name === "Basic" ? AZURE_SSL_POLICY_BASIC : AZURE_SSL_POLICY_V2),
+    },
 
     // Link the external WAF Policy
     firewallPolicyId: wafPolicyId,

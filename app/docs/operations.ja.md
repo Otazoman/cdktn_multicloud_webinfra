@@ -245,7 +245,7 @@ az containerapp job start -n <ジョブ名> -g <リソースグループ>
 
 ## Azure の API の WAF
 
-API の Application Gateway（`src/config/shared/azure/applicationgateways.ts` の `plain-https-appgw` と `plain-http-appgw`）は、WAF（SKU `WAF_v2`。今は dev だけ）を使います。ルールセットは OWASP 3.2 で、モードは Prevention です。WAF のログは、Log Analytics ワークスペースのテーブル `AGWFirewallLogs` に送られます（`wafLogs`。テーブルは最初のログが届いたときに作られます）。
+API の Application Gateway（`src/config/shared/azure/applicationgateways.ts` の `plain-https-appgw` と `plain-http-appgw`）は、WAF（SKU `WAF_v2`。今は dev だけ）を使います。ルールセットは Microsoft の Default Rule Set 2.2（`Microsoft_DefaultRuleSet` 2.2）で、モードは Prevention です。OWASP 3.2 は、`wafConfig` の `ruleSetType` と `ruleSetVersion` で選べます。WAF のログは、Log Analytics ワークスペースのテーブル `AGWFirewallLogs` に送られます（`wafLogs`。テーブルは最初のログが届いたときに作られます）。
 
 誤検知（アプリの正しいリクエストを WAF が拒否すること）を調べるには、Log Analytics でテーブルを検索します:
 
@@ -260,10 +260,10 @@ AGWFirewallLogs | where TimeGenerated > ago(1h) | take 50
 アプリの正しいリクエストを標準ルールが拒否するときは、WAF を止めるのではなく、そのルールだけを無効にします。ログにあるルールグループとルールの番号を `disabledRules`（`src/config/shared/azure/applicationgateways.ts` の `API_GATEWAY_WAF`）に書き、backend スタックを deploy します:
 
 ```ts
-disabledRules: { "REQUEST-942-APPLICATION-ATTACK-SQLI": ["942430"] },
+disabledRules: { SQLI: ["942100"] },
 ```
 
-書いた行を消してもう一度 deploy すると、ルールは有効に戻ります。OWASP のルールは点数を足していき、点数が高くなりすぎると、ルール `949110` がリクエストを拒否します。このルールは無効にできないので、同じリクエストに一致したほかのルールを探します。ルールグループと番号はルールセットごとに違うため、`ruleSetType` や `ruleSetVersion` を変えるときは `disabledRules` も見直します。
+書いた行を消してもう一度 deploy すると、ルールは有効に戻ります。標準ルールは点数を足していき、点数が高くなりすぎると、ログにルール `949110`（`Inbound Anomaly Score Exceeded`）が出てリクエストが拒否されます。これは合計の点数の結果なので、同じリクエストに一致したほかのルールを探します。Microsoft_DefaultRuleSet 2.2 のルールグループの名前（例：`SQLI`、`XSS`、`PROTOCOL-ENFORCEMENT`）は、OWASP の名前（`REQUEST-942-APPLICATION-ATTACK-SQLI` など）と違います。ルールグループと番号はルールセットごとに違うため、`ruleSetType` や `ruleSetVersion` を変えるときは `disabledRules` も見直します。ルールグループと番号は [Microsoft の一覧](https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/application-gateway-crs-rulegroups-rules) で確認できます。
 
 ## アラート
 

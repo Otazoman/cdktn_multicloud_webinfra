@@ -131,10 +131,11 @@ One peering connection with several non-overlapping reserved ranges.
 |---|---|---|---|---|
 | `build` | Create | `boolean` | **Required** | Keep HTTP, regional HTTPS and global HTTPS as separate entries and switch with `build` |
 | `name`, `key` | LB name; address key | string | **Required**; key = `name` | |
-| `names` | `staticIp`, `proxy`, `forwardingRule` names | strings | `<PROJECT_NAME>-google-lb-ip-<name>` etc. | |
+| `names` | `staticIp`, `proxy`, `forwardingRule`, `sslPolicy` names | strings | `<PROJECT_NAME>-google-lb-ip-<name>` etc.; `sslPolicy`: `<PROJECT_NAME>-google-region-ssl-policy-<name>` | |
 | `project`, `region` | | | **Required** | |
 | `loadBalancerType` | Scope | `"REGIONAL"`, `"GLOBAL"` | **Required** | Regional needs a proxy-only subnet |
 | `protocol`, `port` | Frontend | `"HTTP"`, `"HTTPS"`; number | **Required** | |
+| SSL policy (HTTPS) | Minimum TLS version | fixed | `MODERN` profile, TLS 1.2 minimum (`google_compute_region_ssl_policy`, or `google_compute_ssl_policy` for a global load balancer) | Attached to the HTTPS proxy; the name is `names.sslPolicy` |
 | `reserveStaticIp` | Reserve an IP | `boolean` | **Required** | |
 | `networkTier`, `loadBalancingScheme` | | `PREMIUM`; `EXTERNAL_MANAGED` | provider default | |
 | `dnsConfig.subdomain`, `dnsConfig.fqdn` | Public zone and record | strings | — | Built from `PUBLIC_DOMAIN`. A record is created with `features.dns` |

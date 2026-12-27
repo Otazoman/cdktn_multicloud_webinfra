@@ -40,6 +40,8 @@ export interface GoogleFrontendLbSettings {
     staticIp?: string;
     urlMap?: string;
     httpsProxy?: string;
+    /** SSL policy of the HTTPS proxy (TLS 1.2 minimum) */
+    sslPolicy?: string;
     httpProxy?: string;
     forwardingRule?: string;
     certificateMap?: string;

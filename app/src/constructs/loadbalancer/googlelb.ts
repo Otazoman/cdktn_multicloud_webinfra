@@ -8,6 +8,7 @@ import { ComputeNetwork as GoogleVpc } from "@cdktn/provider-google/lib/compute-
 import { ComputeRegionBackendService } from "@cdktn/provider-google/lib/compute-region-backend-service";
 import { ComputeRegionHealthCheck } from "@cdktn/provider-google/lib/compute-region-health-check";
 import { ComputeRegionNetworkEndpointGroup } from "@cdktn/provider-google/lib/compute-region-network-endpoint-group";
+import { ComputeRegionSslPolicy } from "@cdktn/provider-google/lib/compute-region-ssl-policy";
 import { ComputeRegionTargetHttpProxy } from "@cdktn/provider-google/lib/compute-region-target-http-proxy";
 import { ComputeRegionTargetHttpsProxy } from "@cdktn/provider-google/lib/compute-region-target-https-proxy";
 import {
@@ -15,6 +16,7 @@ import {
   ComputeRegionUrlMapPathMatcher,
 } from "@cdktn/provider-google/lib/compute-region-url-map";
 import { ComputeTargetHttpProxy } from "@cdktn/provider-google/lib/compute-target-http-proxy";
+import { ComputeSslPolicy } from "@cdktn/provider-google/lib/compute-ssl-policy";
 import { ComputeTargetHttpsProxy } from "@cdktn/provider-google/lib/compute-target-https-proxy";
 import { ComputeUrlMap } from "@cdktn/provider-google/lib/compute-url-map";
 import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
@@ -69,7 +71,7 @@ export interface GcpLbConfig {
    * Default: <project>-google-lb-ip-<name> / -<http|https>-proxy-<name> /
    * -lb-forwarding-rule-<name>
    */
-  names?: { staticIp?: string; proxy?: string; forwardingRule?: string };
+  names?: { staticIp?: string; proxy?: string; forwardingRule?: string; sslPolicy?: string };
   project: string;
   loadBalancerType: "GLOBAL" | "REGIONAL";
   region?: string;
@@ -241,6 +243,14 @@ function createGlobalLb(
   let forwardingRule;
 
   if (config.protocol === "HTTPS") {
+    // TLS 1.2 minimum (MODERN profile), attached to the global HTTPS proxy
+    const sslPolicy = new ComputeSslPolicy(scope, `ssl-policy-${config.key ?? config.name}`, {
+      provider,
+      name: resourceName(config.names?.sslPolicy, "google", "ssl-policy", config.name),
+      profile: "MODERN",
+      minTlsVersion: "TLS_1_2",
+    });
+
     const proxy = new ComputeTargetHttpsProxy(scope, `proxy-${config.key ?? config.name}`, {
       provider,
       name: resourceName(
@@ -251,6 +261,7 @@ function createGlobalLb(
       ),
       urlMap: urlMap.id,
       sslCertificates: config.sslCertificateNames || [],
+      sslPolicy: sslPolicy.id,
     });
 
     forwardingRule = new ComputeGlobalForwardingRule(
@@ -436,6 +447,15 @@ function createRegionalLb(
   const fwDependsOn = proxySubnet ? [proxySubnet] : [];
 
   if (config.protocol === "HTTPS") {
+    // TLS 1.2 minimum (MODERN profile), attached to the regional HTTPS proxy
+    const sslPolicy = new ComputeRegionSslPolicy(scope, `ssl-policy-${config.key ?? config.name}`, {
+      provider,
+      name: resourceName(config.names?.sslPolicy, "google", "region-ssl-policy", config.name),
+      region: config.region,
+      profile: "MODERN",
+      minTlsVersion: "TLS_1_2",
+    });
+
     const proxy = new ComputeRegionTargetHttpsProxy(
       scope,
       `proxy-${config.key ?? config.name}`,
@@ -452,6 +472,7 @@ function createRegionalLb(
           ? { certificateManagerCertificates: config.certificateManagerCertificates }
           : { sslCertificates: config.sslCertificateNames || [] }),
         region: config.region,
+        sslPolicy: sslPolicy.id,
       },
     );
 
