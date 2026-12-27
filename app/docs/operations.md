@@ -428,7 +428,7 @@ When the whole environment is built from nothing, the usual order (backend, then
 
 - **AWS**: the web ACL sends CloudWatch metrics named after each rule (`api-login-rate-limit`, `api-all-rate-limit`, `AWSManagedRulesCommonRuleSet`, `AWSManagedRulesKnownBadInputsRuleSet`, `AWSManagedRulesSQLiRuleSet`). The sampled requests of the web ACL in the AWS console show each request and the rule it matched. The values of the origin token, cookies and authorization are replaced in the samples (data protection).
 - **Google**: the Cloud Armor policy (default name `<PROJECT_NAME>-google-armor-policy-api-<load balancer name>`) writes its matches to the load balancer's request log in Cloud Logging. Read the rule priority and the preview flag of the entry (the field names are in Google's Cloud Armor logging reference). The request log of the API is written only while the policy is on. After switching off, Google may keep the log setting of the backend service: turn it off in the console if you do not need it.
-- **Azure**: the table `AGWFirewallLogs` of the Log Analytics workspace (see "WAF of the Azure API" above). The rate limit rules are `api-login-rate-limit` (priority 3) and `api-all-rate-limit` (priority 4).
+- **Azure**: the table `AGWFirewallLogs` of the Log Analytics workspace (see "WAF of the Azure API" above). The rate limit rules are `ApiLoginRateLimit` (priority 3) and `ApiAllRateLimit` (priority 4).
 
 ### From log to block
 
@@ -444,6 +444,35 @@ The rate limits refuse at once: the limit of the window is counted per client IP
 - Only requests with the valid token are counted. The token is secret. Anyone who has it can call the API directly and send any `X-Client-Ip` (or `X-Forwarded-For`) value, so the limit does not restrict that person. Change the token as described in "Origin verify token" in the Secrets section.
 - The rate limit counts by the address the frontend saw. A client that goes through the frontend cannot change it, because the frontend overwrites it.
 
+
+### Frontend entry (`frontend`)
+
+The frontend has its own switches under `frontend` in the same file. They are independent of the API's switches, so you can turn on either one alone.
+
+| Setting | Meaning |
+|---|---|
+| `frontend.aws.enabled` | `true` attaches a CloudFront web ACL (scope CLOUDFRONT, created in us-east-1) to each built distribution |
+| `frontend.google.enabled` | `true` attaches a global Cloud Armor policy to the `/api` backend service of each built site that has an API route |
+| `frontend.azure.enabled` | `true` makes the entry gateways WAF_v2, with the same policy as the API (Microsoft DRS 2.2, Prevention) and a rate limit rule. `false` keeps Basic |
+| `frontend.rateLimits.windowSeconds` | The window: 60 or 300 seconds |
+| `frontend.rateLimits.all` | Requests per window for each client IP address. With AWS on, at least 10 |
+
+What is protected: every request to the entry, that is the static files and the `/api` route. Requests to `/api` pass the entry's limit and then the API's limit. So `frontend.rateLimits.all` must be larger than `api.rateLimits.all`. Otherwise the entry refuses the users first and the API's own limit never applies.
+
+- **429 or 403**: AWS and Google answer **429 Too Many Requests** over the limit. Azure's rule action is Block, which answers **403** by default, so a user over the limit gets 403 on Azure.
+- **Static files on Google are not rate limited**: they come from a backend bucket, and a backend bucket takes no Cloud Armor rate rule. Only `/api` is limited there. `enableCdn` (`src/config/frontend/google/staticsites.ts`) lets Cloud CDN answer repeated reads from the edge. That lowers the load on the bucket, but it does not limit the requests. AWS and Azure limit the static files too.
+- Clients behind the same IP address share one limit, as in the API.
+- The frontend switches do not need the deploy order of the API switches (frontend first, then backend).
+
+**Azure: the SKU change.** Changing a frontend gateway from Basic to WAF_v2 is an update in place in the azurerm provider source (checked in v4.53.0, where the `sku` block has no `ForceNew`). The pinned provider 5.14.0 source could not be read, so confirm with `cdktn diff frontend` before the deploy that the gateway is updated and not replaced. Whether Azure accepts this change on a running gateway is not tested. It is safest to decide before you build the environment.
+
+**Azure: the WAF log.** The WAF log goes to the table `AGWFirewallLogs` only when the frontend has a Log Analytics workspace (it exists when a Let's Encrypt renewal job exists). Otherwise no log is sent. To read the log, add a diagnostic setting for the category `ApplicationGatewayFirewallLog` to the gateway.
+
+**Cost** (while the WAF is on; prices checked on 2026-12-27, see `docs/ai/feat11_waf_design.md` §6):
+
+- AWS: web ACL about 5 USD per month, rule about 1 USD per month, 0.6 USD per million requests. From 2027-02-01 the price changes to an hourly charge per protected resource plus the requests.
+- Google: policy about 5 USD per month, rule about 1 USD per month, 0.6 to 0.75 USD per million requests.
+- Azure: WAF_v2 instead of Basic costs about 0.5 USD per hour more per gateway at capacity 1 (Basic 0.0243 USD/h, WAF_v2 0.522 USD/h).
 
 ## Alerting
 

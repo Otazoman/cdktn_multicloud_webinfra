@@ -17,7 +17,7 @@ export function azureApiRateLimitRules(): AzureWafCustomRule[] {
   const rateLimitDuration = windowSeconds === 60 ? "OneMin" : "FiveMins";
   return [
     {
-      name: "api-login-rate-limit",
+      name: "ApiLoginRateLimit",
       priority: 3,
       ruleType: "RateLimitRule",
       action: "Block",
@@ -33,7 +33,7 @@ export function azureApiRateLimitRules(): AzureWafCustomRule[] {
       ],
     },
     {
-      name: "api-all-rate-limit",
+      name: "ApiAllRateLimit",
       priority: 4,
       ruleType: "RateLimitRule",
       action: "Block",

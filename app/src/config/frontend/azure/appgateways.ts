@@ -11,7 +11,21 @@
 // rules and 5 backend pools per gateway. With a certificate every site takes
 // two listeners, so a shared Basic gateway holds at most 2 sites with a
 // certificate (synthesis stops otherwise). Standard_v2 has no such limit.
+// With frontend.azure.enabled (src/config/shared/waf.ts) every gateway is
+// WAF_v2 instead, and the sku below is not used.
 // ---------------------------------------------------------------------------
+
+import { API_GATEWAY_WAF } from "../../shared/azure/applicationgateways";
+
+import type { AzureAppGwConfig } from "../../../constructs/loadbalancer/azureappgw";
+
+/**
+ * WAF policy of the entry gateways when frontend.azure.enabled is on (FEAT-11
+ * §5): the same policy as the API gateways (DRS 2.2, Prevention, the same
+ * request body limits and disabled rules), taken from one source. The stack
+ * adds the rate limit rule and the SKU WAF_v2 (src/stacks/frontend/azure/waf.ts).
+ */
+export const frontendAzureWafConfig: AzureAppGwConfig["wafConfig"] = API_GATEWAY_WAF;
 
 /**
  * Certificate of a gateway (HTTPS on 443) or of a dedicated static site.

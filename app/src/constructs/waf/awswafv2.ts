@@ -131,6 +131,57 @@ export function createAwsApiWebAcl(scope: Construct, provider: AwsProvider, para
   return { acl };
 }
 
+/**
+ * CloudFront web ACL of the frontend (FEAT-11 §5): CLOUDFRONT scope, created in
+ * us-east-1 (the provider passed in). Default allow, and one rate-based rule that
+ * counts every request per client address (no scope-down): over the limit the
+ * request gets 429. The web ACL is associated with the distributions by the
+ * static sites (web_acl_id).
+ */
+export function createAwsFrontendWebAcl(
+  scope: Construct,
+  provider: AwsProvider,
+  params: { name: string; rateLimit: { windowSeconds: number; all: number } },
+) {
+  const rule = {
+    name: "frontend-all-rate-limit",
+    priority: 1,
+    action: { block: { customResponse: { responseCode: 429 } } },
+    statement: {
+      rate_based_statement: {
+        limit: params.rateLimit.all,
+        aggregate_key_type: "IP",
+        evaluation_window_sec: params.rateLimit.windowSeconds,
+      },
+    },
+    visibilityConfig: visibility("frontend-all-rate-limit"),
+  };
+  const acl = new Wafv2WebAcl(scope, "frontend-web-acl", {
+    provider,
+    name: params.name,
+    description: "WAF of the frontend (FEAT-11)",
+    scope: "CLOUDFRONT",
+    defaultAction: { allow: {} },
+    rule: [rule] as any,
+    visibilityConfig: visibility(params.name),
+    // The cookies and the authorization header stay out of the sampled requests
+    dataProtectionConfig: {
+      dataProtection: [
+        {
+          action: "SUBSTITUTION",
+          field: {
+            fieldType: "SINGLE_HEADER",
+            fieldKeys: ["cookie", "authorization"],
+          },
+        },
+      ],
+    },
+    // Switching off: the distributions are updated first, a web ACL in use cannot be deleted
+    lifecycle: { createBeforeDestroy: true },
+  });
+  return { acl };
+}
+
 /** Associates the web ACL with one load balancer (ALB) */
 export function createAwsApiWebAclAssociation(
   scope: Construct,

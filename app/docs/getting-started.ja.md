@@ -219,6 +219,8 @@ cdktn が使う IAM ユーザーに、有効にするリソースの権限に加
 
 **API の WAF**（`src/config/shared/waf.ts` の `api.aws.enabled`）: Web ACL、ALB への関連付け、データ保護には `wafv2:*`（WAFv2 の権限。リージョナルのスコープ）が必要です。フロントエンドの回数制限には、CloudFront Function の権限 `cloudfront:CreateFunction`、`cloudfront:UpdateFunction`、`cloudfront:PublishFunction`、`cloudfront:DescribeFunction`、`cloudfront:GetFunction`、`cloudfront:DeleteFunction`、`cloudfront:ListFunctions` も必要です。ないと deploy は `not authorized to perform: wafv2:...` か `cloudfront:...` で失敗します。WAF か回数制限が ON のときだけ必要です。
 
+**フロントエンドの WAF**（`src/config/shared/waf.ts` の `frontend.aws.enabled`）: Web ACL は CLOUDFRONT のスコープで、us-east-1 に作られるため、IAM ユーザーにはそのスコープとリージョンの `wafv2:*` が必要です。配信の更新には、静的サイトですでに必要な CloudFront の権限を使います。フロントエンドの WAF が ON のときだけ必要です。
+
 ### Google Cloud
 
 使う機能の API を有効にします。
@@ -273,6 +275,8 @@ gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
 反映まで数分かかることがあります。誤って別のアカウントに付けた場合は、そのアカウントから外してください（`gcloud projects remove-iam-policy-binding` に、同じ `--member`、`--role`、`--condition=None` を指定します）。
 
 **API の WAF**（`src/config/shared/waf.ts` の `api.google.enabled`）: Cloud Armor のポリシーはリージョナルなセキュリティポリシーなので、サービスアカウントには `compute.regionSecurityPolicies.*`（作成、更新、取得、削除、使用）が必要です。例えば `roles/compute.securityAdmin` に含まれます。最初の deploy の前に、Google の IAM のリファレンスで、そのロールの権限一覧を確かめてください。ないと、`Required 'compute.regionSecurityPolicies.create' permission` で失敗します。ロードバランサーと同じく、Compute Engine API が有効である必要があります。
+
+**フロントエンドの WAF**（`src/config/shared/waf.ts` の `frontend.google.enabled`）: Cloud Armor のポリシーはグローバルなので、サービスアカウントには `compute.securityPolicies.*`（作成、更新、取得、削除、使用）が必要です。ポリシーは `/api` のバックエンドサービスに付けます。このバックエンドサービスは、ロードバランサーですでに必要な権限で扱えます。`compute.securityPolicies.*` は、例えば `roles/compute.securityAdmin` に含まれます。最初の deploy の前に、Google の IAM のリファレンスで、そのロールの権限一覧を確かめてください。フロントエンドの WAF が ON のときだけ必要です。
 
 ### Azure
 

@@ -22,6 +22,7 @@ import { enabledBuiltSites } from "../enabledsites";
 import { API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
 import { createAwsClientIpFunction } from "../../../constructs/waf/awswafv2";
 import { apiRateLimitOn } from "../../../shared/waf";
+import { createAwsFrontendWaf } from "./waf";
 import { apiResponseHeaders, staticResponseHeaders } from "../securityheaders";
 import { Providers } from "../../../providers/providers";
 import { defaultResourceName, idPart, resourceName } from "../../../utils/naming";
@@ -116,6 +117,8 @@ export function createAwsStaticSites(
   const usEast1 = providers.awsUsEast1();
   // The API route of each site (src/config/frontend/sites.ts api)
   const apiRoutes = apiRoutesOf("aws");
+  // FEAT-11 §5: one CloudFront web ACL for the built distributions (us-east-1, CLOUDFRONT scope)
+  const webAclArn = built.length > 0 ? createAwsFrontendWaf(scope, usEast1) : undefined;
   // FEAT-11 §3: X-Client-Ip from the viewer's address, on the /api behaviors (only with the AWS rate limits)
   const clientIpFunction = apiRateLimitOn("aws")
     ? createAwsClientIpFunction(scope, providers.aws, resourceName(undefined, "aws", "api-client-ip-function"))
@@ -224,6 +227,7 @@ export function createAwsStaticSites(
             ? { name: `${distributionName}-api-headers`, headers: apiHeaders }
             : undefined,
       },
+      webAclArn,
       tags: site.tags,
     });
 

@@ -8,7 +8,7 @@ import { createGoogleStaticSites } from "./google/staticsites";
 import { createFrontendCicd, emptyDeliveryTargets } from "./cicd";
 import { createProviders } from "../../providers/providers";
 import { validateApiAllowedOrigin } from "./apiroute";
-import { assertApiWafSettings } from "../../shared/waf";
+import { assertApiWafSettings, assertFrontendWafSettings } from "../../shared/waf";
 import {
   createFrontendApiHealthAlarms,
   createFrontendAwsCertAlarms,
@@ -46,6 +46,7 @@ export class FrontendStack extends TerraformStack {
     // ── API origin (ALLOWED_ORIGIN) against the built sites' public names, before any resource
     validateApiAllowedOrigin();
     assertApiWafSettings();
+    assertFrontendWafSettings();
 
     // ── Providers (declared only in src/providers/providers.ts) ────────────────
     const providers = createProviders(this);

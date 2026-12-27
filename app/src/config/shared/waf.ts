@@ -4,8 +4,6 @@
 // The switches and limits of the web application firewalls. Values only: the
 // checks are in src/shared/waf.ts, the resources in src/stacks/backend/clouds/
 // (API) and the constructs. Values that differ per environment use byEnv().
-//
-// Frontend settings (frontend.*) are added with the frontend's WAF (FEAT-11 PR-B).
 // ---------------------------------------------------------------------------
 
 import { byEnv } from "../environment";
@@ -34,6 +32,24 @@ export interface WafRateLimits {
   login: number;
 }
 
+/** Switch of the frontend's WAF of one cloud (FEAT-11 §5) */
+export interface WafFrontendCloudSettings {
+  /**
+   * AWS: the WAF of the CloudFront distributions. Google: the Cloud Armor
+   * policy of the /api backend service. Azure: the SKU of the entry gateways
+   * (true: WAF_v2, false: Basic)
+   */
+  enabled: boolean;
+}
+
+/** Rate limit of the frontend's entry, per client IP address, over one window */
+export interface WafFrontendRateLimits {
+  /** Evaluation window in seconds: 60 or 300 (the values every cloud accepts) */
+  windowSeconds: number;
+  /** Requests per window for all paths of the entry (static files and /api) */
+  all: number;
+}
+
 export interface WafSettings {
   api: {
     aws: WafCloudSettings;
@@ -41,6 +57,12 @@ export interface WafSettings {
     azure: WafCloudSettings;
     managedRules: WafManagedRulesMode;
     rateLimits: WafRateLimits;
+  };
+  frontend: {
+    aws: WafFrontendCloudSettings;
+    google: WafFrontendCloudSettings;
+    azure: WafFrontendCloudSettings;
+    rateLimits: WafFrontendRateLimits;
   };
 }
 
@@ -52,5 +74,12 @@ export const wafSettings: WafSettings = {
     azure: { enabled: byEnv({ default: false, dev: true }), rateLimit: false },
     managedRules: "log",
     rateLimits: { windowSeconds: 300, all: 1000, login: 30 },
+  },
+  frontend: {
+    aws: { enabled: byEnv({ default: false }) },
+    google: { enabled: byEnv({ default: false }) },
+    // Azure: enabled is the SKU of the entry gateways (true: WAF_v2, false: Basic)
+    azure: { enabled: byEnv({ default: false }) },
+    rateLimits: { windowSeconds: 300, all: 3000 },
   },
 };

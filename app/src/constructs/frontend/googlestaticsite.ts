@@ -100,6 +100,8 @@ export interface GoogleApiBackendParams {
   headers: { name: string; value: string }[];
   /** Headers added to the API's answers (customResponseHeaders); unset: none */
   responseHeaders?: { name: string; value: string }[];
+  /** Cloud Armor policy (global, FEAT-11 §5) and its request logs; unset: none */
+  securityPolicy?: string;
 }
 
 /** "Name: value" strings of customResponseHeaders; undefined when there are none */
@@ -144,6 +146,9 @@ export function createGoogleApiBackend(
       ...params.headers.map((h) => `${h.name}: ${h.value}`),
     ],
     customResponseHeaders: customResponseHeadersOf(params.responseHeaders),
+    securityPolicy: params.securityPolicy,
+    // The request logs show the matches of the policy (FEAT-11 §5)
+    logConfig: params.securityPolicy ? { enable: true, sampleRate: 1 } : undefined,
   });
 }
 

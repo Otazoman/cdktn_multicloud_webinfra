@@ -341,6 +341,14 @@ Basic SKU notes (preview; the feature `AllowApplicationGatewayBasicSku` must be 
 
 Deleting a storage account deletes its content (Azure has no `forceDestroy` setting for storage accounts, so none is needed). Destroy the stack with the content you want to keep backed up elsewhere.
 
+## WAF and rate limits of the entry (`src/config/shared/waf.ts`, `frontend`)
+
+The switches and limits of the frontend's WAF are not in this stack's config: they are in `src/config/shared/waf.ts`, under `frontend` (see [operations](../operations.md#frontend-entry-frontend)). They cannot be switched in the config files of this stack. Notes:
+
+- The WAF covers every built site of the cloud (AWS: each distribution; Google: the `/api` backend service of each site that has an API route; Azure: the entry gateways). The site's `api` route does not switch it on or off.
+- Google: a site without an API route gets no Cloud Armor policy (a warning is printed), because the static files cannot be rate limited.
+- Azure: with `frontend.azure.enabled`, the entry gateways are WAF_v2 and the `sku` of each gateway in `azure/appgateways.ts` and `azure/staticsites.ts` is not used. The TLS policy of WAF_v2 is `AppGwSslPolicy20220101`; the Basic policy `AppGwSslPolicy20170401S` is kept only for Basic.
+
 ## Example
 
 `feweb` is declared with `build: true` and its certificate enabled in `sites.ts` (public name `feweb.tohonokai.com`; the name is set per environment with `byEnv`), and in `aws/staticsites.ts`, `google/staticsites.ts` and `azure/staticsites.ts`. The three dedicated sites serve it. The examples do not switch anything themselves: each cloud creates its part only when `clouds.<cloud>.enabled` and `features.frontend` are on in `src/config/commonsettings.ts`. A cloud that is off is skipped with a warning at synthesis.

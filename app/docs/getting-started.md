@@ -261,6 +261,8 @@ for the resources you enable:
 
 **WAF of the API** (`api.aws.enabled` in `src/config/shared/waf.ts`): the web ACL, its association with the ALB, and the data protection need `wafv2:*` (the permissions of AWS WAFv2, regional scope). The rate limits of the frontend also need the CloudFront function permissions `cloudfront:CreateFunction`, `cloudfront:UpdateFunction`, `cloudfront:PublishFunction`, `cloudfront:DescribeFunction`, `cloudfront:GetFunction`, `cloudfront:DeleteFunction` and `cloudfront:ListFunctions`. Without them the deploy fails with `not authorized to perform: wafv2:...` or `cloudfront:...`. These are needed only when the WAF or the rate limits are on.
 
+**WAF of the frontend** (`frontend.aws.enabled` in `src/config/shared/waf.ts`): the web ACL uses the CLOUDFRONT scope and is created in us-east-1, so the IAM user needs `wafv2:*` for that scope and region. The distributions are updated with the CloudFront permissions that the static sites already need. Needed only when the frontend WAF is on.
+
 ### Google Cloud
 
 Enable the APIs for the features you use:
@@ -331,6 +333,8 @@ remove-iam-policy-binding` with the same `--member`, `--role` and
 `--condition=None`).
 
 **API WAF** (`api.google.enabled` in `src/config/shared/waf.ts`): the Cloud Armor policy is a regional security policy, so the service account needs the `compute.regionSecurityPolicies.*` permissions (create, update, get, delete, use). For example, `roles/compute.securityAdmin` contains them; check the role's permission list in Google's IAM reference before the first deploy. Without them the deploy fails with `Required 'compute.regionSecurityPolicies.create' permission`. The Compute Engine API must be enabled, as for the load balancers.
+
+**Frontend WAF** (`frontend.google.enabled` in `src/config/shared/waf.ts`): the Cloud Armor policy is global, so the service account needs the `compute.securityPolicies.*` permissions (create, update, get, delete, use). The policy is attached to the `/api` backend services, which the load balancers already need. `compute.securityPolicies.*` is, for example, in `roles/compute.securityAdmin`; check the role's permission list in Google's IAM reference before the first deploy. Needed only when the frontend WAF is on.
 
 ### Azure
 

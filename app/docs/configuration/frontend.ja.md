@@ -343,6 +343,14 @@ Basic SKU の注意（preview。サブスクリプションで機能 `AllowAppli
 
 ストレージアカウントを削除すると、中身も消える（Azure にストレージアカウントの `forceDestroy` の設定はないので、設定は作らない）。残したい内容は、destroy の前に別に退避する。
 
+## 入口の WAF と回数制限（`src/config/shared/waf.ts`、`frontend`）
+
+フロントエンドの WAF の ON/OFF と上限は、このスタックの設定にはありません。`src/config/shared/waf.ts` の `frontend` にあります（[運用](../operations.ja.md#フロントエンドの入口frontend)を参照）。このスタックの設定ファイルでは切り替えられません。注意点は次のとおりです。
+
+- WAF は、そのクラウドで作られるサイトすべてに効きます（AWS は配信それぞれ、Google はサイトごとの `/api` のバックエンドサービス、Azure は入口の Gateway）。サイトの `api` ルートでは ON/OFF を切り替えられません。
+- Google では、API ルートがないサイトには Cloud Armor のポリシーが付きません（警告が出ます）。静的ファイルには回数制限をかけられないためです。
+- Azure で `frontend.azure.enabled` が `true` のとき、入口の Gateway は WAF_v2 になり、`azure/appgateways.ts` と `azure/staticsites.ts` の各 Gateway の `sku` は使われません。WAF_v2 の TLS ポリシーは `AppGwSslPolicy20220101` です。Basic のポリシー `AppGwSslPolicy20170401S` は Basic のときだけ使われます。
+
 ## 例
 
 `feweb` は、`build: true` と証明書の有効化で、`sites.ts`（公開の名前 `feweb.tohonokai.com`。名前は環境ごとに `byEnv` で設定）と、`aws/staticsites.ts`、`google/staticsites.ts`、`azure/staticsites.ts` に宣言されています。3 つの専用サイトが `feweb` を配信します。例そのものは何も切り替えません。各クラウドは、`src/config/commonsettings.ts` の `clouds.<クラウド>.enabled` と `features.frontend` が有効なときだけ作ります。無効なクラウドは、合成時に警告を出して飛ばします。

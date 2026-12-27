@@ -296,7 +296,7 @@ WAF と回数制限には、`.env.<env>` の `ORIGIN_VERIFY_TOKEN` が必要で�
 
 - **AWS**: Web ACL は、ルールごとの名前の CloudWatch メトリクスを送ります（`api-login-rate-limit`、`api-all-rate-limit`、`AWSManagedRulesCommonRuleSet`、`AWSManagedRulesKnownBadInputsRuleSet`、`AWSManagedRulesSQLiRuleSet`）。AWS コンソールの Web ACL のサンプリングされたリクエストで、各リクエストと一致したルールを見られます。オリジン用トークン、Cookie、Authorization の値は、サンプルでは置き換えられます（データ保護）。
 - **Google**: Cloud Armor のポリシー（既定の名前は `<PROJECT_NAME>-google-armor-policy-api-<ロードバランサー名>`）は、一致を Cloud Logging のロードバランサーのリクエストログに書きます。各ログのルールの優先度と preview の項目を見ます（項目名は Google の Cloud Armor のログの説明にあります）。API のリクエストログは、ポリシーが ON の間だけ書きます。OFF にしたあとも、バックエンドサービスのログの設定が Google 側に残ることがあります。不要ならコンソールで無効にしてください。
-- **Azure**: Log Analytics ワークスペースのテーブル `AGWFirewallLogs`（上の「Azure の API の WAF」を参照）。回数制限のルールは、`api-login-rate-limit`（優先度 3）と `api-all-rate-limit`（優先度 4）です。
+- **Azure**: Log Analytics ワークスペースのテーブル `AGWFirewallLogs`（上の「Azure の API の WAF」を参照）。回数制限のルールは、`ApiLoginRateLimit`（優先度 3）と `ApiAllRateLimit`（優先度 4）です。
 
 ### ログから block へ
 
@@ -312,6 +312,35 @@ WAF と回数制限には、`.env.<env>` の `ORIGIN_VERIFY_TOKEN` が必要で�
 - 数えられるのは、正しいトークンを持つリクエストだけです。トークンは秘密です。持っている人は API を直接呼び出し、任意の `X-Client-Ip`（または `X-Forwarded-For`）を送れるため、その人には上限が効きません。トークンの変更は「Secrets」の「オリジン確認用トークン」の手順で行います。
 - 回数制限は、フロントエンドが見たアドレスで数えます。フロントエンドを通るクライアントは、それを変えられません。フロントエンドが上書きするからです。
 
+
+### フロントエンドの入口（`frontend`）
+
+フロントエンドは、同じファイルの `frontend` に独自の ON/OFF を持ちます。API の ON/OFF とは独立しているため、どちらか片方だけを ON にできます。
+
+| 設定 | 意味 |
+|---|---|
+| `frontend.aws.enabled` | `true` にすると、作られた配信それぞれに CloudFront の Web ACL（スコープ CLOUDFRONT、作成先は us-east-1）が付きます |
+| `frontend.google.enabled` | `true` にすると、API ルートがある作られたサイトそれぞれの `/api` のバックエンドサービスに、グローバルな Cloud Armor ポリシーが付きます |
+| `frontend.azure.enabled` | `true` にすると、入口の Gateway が WAF_v2 になり、API と同じポリシー（Microsoft DRS 2.2、Prevention）と回数制限のルールが付きます。`false` なら Basic のままです |
+| `frontend.rateLimits.windowSeconds` | 期間。60 か 300 秒です |
+| `frontend.rateLimits.all` | クライアントの IP アドレスごとに、期間内に許すリクエスト数。AWS の WAF が ON のときは 10 以上が必要です |
+
+守られるもの: 入口へのすべてのリクエスト、つまり静的ファイルと `/api` のルートです。`/api` のリクエストは、入口の上限を通ってから API の上限を通ります。そのため、`frontend.rateLimits.all` は `api.rateLimits.all` より大きくしてください。そうしないと、入口が先に利用者を止めてしまい、API 側の上限は使われなくなります。
+
+- **429 か 403**: AWS と Google は、上限を超えると **429 Too Many Requests** を返します。Azure のルールの動作は Block で、既定では **403** を返します。そのため、Azure では上限を超えた利用者に 403 が返ります。
+- **Google の静的ファイルには回数制限がかかりません**: 静的ファイルはバックエンドバケットから配信され、バックエンドバケットには Cloud Armor の回数制限ルールを付けられないためです。Google では `/api` だけが制限されます。`enableCdn`（`src/config/frontend/google/staticsites.ts`）を ON にすると、Cloud CDN が同じファイルへの繰り返しの読み取りをエッジから返します。バケットへの負荷は下がりますが、リクエストが制限されるわけではありません。AWS と Azure では静的ファイルも制限されます。
+- 同じ IP アドレスの後ろにいる利用者は、API と同じく上限を共有します。
+- フロントエンドの ON/OFF には、API の ON/OFF のような deploy の順番は要りません（frontend を先に、backend を後に、という順番は不要です）。
+
+**Azure: SKU の変更。** フロントエンドの Gateway を Basic から WAF_v2 に変えることは、azurerm プロバイダーのソースでは、その場での更新です（v4.53.0 で確認しました。`sku` ブロックに `ForceNew` がありません）。固定しているプロバイダー 5.14.0 のソースは読めなかったため、deploy の前に `cdktn diff frontend` で、Gateway が更新され、作り直されないことを確認してください。Azure が、動いている Gateway のこの変更を受け付けるかどうかは試していません。環境を作る前に決めておくのが確実です。
+
+**Azure: WAF のログ。** WAF のログは、フロントエンドに Log Analytics のワークスペースがあるときだけテーブル `AGWFirewallLogs` に送られます（Let's Encrypt の更新ジョブがあるときに作られます）。ないときは、ログは送られません。ログを読むには、Gateway にカテゴリ `ApplicationGatewayFirewallLog` の診断設定を追加してください。
+
+**費用**（WAF が ON のとき。2026-12-27 に確認した価格。`docs/ai/feat11_waf_design.md` §6 を参照）:
+
+- AWS: Web ACL は月およそ 5 USD、ルールは 1 つ月およそ 1 USD、100 万リクエストで 0.6 USD。2027-02-01 からは、保護するリソース 1 つにつき時間単位の料金とリクエスト分に変わります。
+- Google: ポリシーは月およそ 5 USD、ルールは 1 つ月およそ 1 USD、100 万リクエストで 0.6〜0.75 USD。
+- Azure: Basic の代わりに WAF_v2 にすると、容量 1 の Gateway 1 つにつき、時間あたりおよそ 0.5 USD 増えます（Basic 0.0243 USD/h、WAF_v2 0.522 USD/h）。
 
 ## アラート
 

@@ -31,6 +31,7 @@ import { PROJECT_NAME } from "../../../config/naming";
 import {
   AzureFrontendCertificateSettings,
   azureFrontendAppGwConfigs,
+  frontendAzureWafConfig,
 } from "../../../config/frontend/azure/appgateways";
 import { frontendAzureKeyVaultConfig } from "../../../config/frontend/azure/keyvault";
 import { frontendAzureNetworkConfig } from "../../../config/frontend/azure/network";
@@ -60,8 +61,10 @@ import {
 } from "../../../constructs/loadbalancer/azureappgw";
 import { createAzureKeyVault } from "../../../constructs/secrets/azurekeyvault";
 import { Providers } from "../../../providers/providers";
+import { frontendWafOn } from "../../../shared/waf";
 import { idPart, NAME_RULES, resourceName } from "../../../utils/naming";
 import { addTerraformDependency } from "../../../utils/terraformdependency";
+import { frontendAzureRateLimitRules } from "./waf";
 
 const CONFIG_FILE = "src/config/frontend/azure/staticsites.ts";
 const APPGW_CONFIG_FILE = "src/config/frontend/azure/appgateways.ts";
@@ -144,7 +147,8 @@ interface GatewayPlan {
    * (_acme-challenge-public.<host>) in the Route 53 zone of the public name
    */
   publicName?: { name: string; zoneId: string };
-  sku: "Basic" | "Standard_v2";
+  /** Basic or Standard_v2 from the config; WAF_v2 when frontend.azure.enabled is on (FEAT-11 §5) */
+  sku: "Basic" | "Standard_v2" | "WAF_v2";
   capacity: number;
   certificate: AzureFrontendCertificateSettings;
   sites: PlannedSite[];
@@ -181,7 +185,7 @@ function planGateways(
       configFile: CONFIG_FILE,
       names: { gateway: site.names?.appGateway },
       publicName,
-      sku: entry.sku,
+      sku: frontendWafOn("azure") ? "WAF_v2" : entry.sku,
       capacity: entry.capacity ?? DEFAULT_CAPACITY,
       certificate: entry.certificateConfig,
       sites: [plannedSiteOf(site)],
@@ -204,7 +208,7 @@ function planGateways(
       label: `Azure frontend Application Gateway "${gw.name}"`,
       configFile: APPGW_CONFIG_FILE,
       names: gw.names ?? {},
-      sku: gw.sku,
+      sku: frontendWafOn("azure") ? "WAF_v2" : gw.sku,
       capacity: gw.capacity ?? DEFAULT_CAPACITY,
       certificate: gw.certificateConfig,
       sites: built
@@ -853,6 +857,15 @@ export function createAzureStaticSites(
       rewriteRuleSets: rewriteRuleSets.length > 0 ? rewriteRuleSets : undefined,
       sslCertificates: cert ? [cert.sslCertificate] : undefined,
       identityIds: cert?.identityId ? [cert.identityId] : undefined,
+      // FEAT-11 §5: WAF_v2 with the API's policy and the rate limit; the WAF log goes to the
+      // frontend workspace only when it exists (Let's Encrypt renewal job, see azureFrontendHasLetsEncrypt)
+      ...(plan.sku === "WAF_v2"
+        ? {
+            wafConfig: frontendAzureWafConfig,
+            wafCustomRules: frontendAzureRateLimitRules(),
+            wafLogWorkspaceId: logAnalyticsWorkspaceId,
+          }
+        : {}),
       tags: azureCommonparams.tags,
     });
     // The certificate exists (renewal job issued it during the deploy) and the

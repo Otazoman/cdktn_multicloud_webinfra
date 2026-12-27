@@ -1,4 +1,5 @@
 import { ComputeRegionSecurityPolicy } from "@cdktn/provider-google/lib/compute-region-security-policy";
+import { ComputeSecurityPolicy } from "@cdktn/provider-google/lib/compute-security-policy";
 import { GoogleProvider } from "@cdktn/provider-google/lib/provider";
 import { Construct } from "constructs";
 
@@ -103,6 +104,54 @@ export function createGoogleApiArmorPolicy(
       },
     ] as any,
     // Switching off: the backend service is updated first, a policy in use cannot be deleted
+    lifecycle: { createBeforeDestroy: true },
+  });
+}
+
+/**
+ * Global Cloud Armor policy of the frontend's /api backend service (FEAT-11 §5):
+ * one throttle rule that counts every request per client IP address (the
+ * client's address, enforce_on_key IP; over the limit the request gets 429),
+ * then the default allow rule. The policy is global: it is attached to the
+ * global backend services of the API routes (googlestaticsite.ts). The static
+ * files have no rate limit here (a backend bucket takes no Cloud Armor rate rules).
+ */
+export function createGoogleFrontendArmorPolicy(
+  scope: Construct,
+  provider: GoogleProvider,
+  id: string,
+  params: { name: string; rateLimit: { windowSeconds: number; all: number } },
+) {
+  return new ComputeSecurityPolicy(scope, id, {
+    provider,
+    name: params.name,
+    description: "Cloud Armor policy of the frontend's API route (FEAT-11)",
+    type: "CLOUD_ARMOR",
+    rule: [
+      {
+        action: "throttle",
+        priority: 1000,
+        description: "Frontend rate limit of all requests (FEAT-11)",
+        match: {
+          versionedExpr: "SRC_IPS_V1",
+          config: { srcIpRanges: ["*"] },
+        },
+        rateLimitOptions: {
+          conformAction: "allow",
+          exceedAction: "deny(429)",
+          enforceOnKey: "IP",
+          rateLimitThreshold: { count: params.rateLimit.all, intervalSec: params.rateLimit.windowSeconds },
+        },
+      },
+      // The default rule (every Cloud Armor policy has one): allow
+      {
+        action: "allow",
+        priority: 2147483647,
+        description: "Default rule (FEAT-11)",
+        match: { versionedExpr: "SRC_IPS_V1", config: { srcIpRanges: ["*"] } },
+      },
+    ],
+    // Switching off: the backend services are updated first, a policy in use cannot be deleted
     lifecycle: { createBeforeDestroy: true },
   });
 }
