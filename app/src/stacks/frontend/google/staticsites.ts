@@ -33,6 +33,7 @@ import { isCloudEnabled, isFeatureEnabled } from "../../../config/features";
 import { FrontendDeliveryTargets } from "../../../constructs/frontend/deliverytypes";
 import { enabledBuiltSites } from "../enabledsites";
 import { API_ROUTE_PATHS, apiRoutesOf } from "../apiroute";
+import { createGoogleFrontendArmor } from "./waf";
 import { apiResponseHeaders, staticResponseHeaders } from "../securityheaders";
 import { createGoogleCertificateMap, createGoogleGlobalCertificate } from "../../../constructs/certificates/googlemanagedssl";
 import {
@@ -303,6 +304,12 @@ export function createGoogleStaticSites(
 
   // The API route of each site (src/config/frontend/sites.ts api)
   const apiRoutes = apiRoutesOf("google");
+  // FEAT-11 §5: one Cloud Armor policy for the /api backend services (the static files take none)
+  const armor = createGoogleFrontendArmor(
+    scope,
+    provider,
+    built.some((s) => apiRoutes[s.name] !== undefined),
+  );
   // certificate: the site's load balancer has a certificate (HSTS)
   const apiOf = (p: PlannedSite, certificate: boolean): GoogleStaticLbSite["api"] => {
     const route = apiRoutes[p.site.name];
@@ -315,6 +322,7 @@ export function createGoogleStaticSites(
       hostName: route.hostName,
       headers: route.headers,
       responseHeaders: apiResponseHeaders({ certificate }),
+      securityPolicy: armor?.id,
     });
     return { backendService, paths: API_ROUTE_PATHS };
   };

@@ -68,6 +68,8 @@ export interface AwsStaticSiteParams {
     /** Viewer-request function of the paths (FEAT-11 X-Client-Ip); unset: none */
     viewerRequestFunctionArn?: string;
   };
+  /** WAF web ACL of the distribution (CLOUDFRONT scope, us-east-1, ARN); unset: none (FEAT-11 §5) */
+  webAclArn?: string;
   tags?: Record<string, string>;
 }
 
@@ -203,6 +205,7 @@ export function createAwsStaticSite(
     enabled: true,
     isIpv6Enabled: true,
     comment: params.distributionName,
+    webAclId: params.webAclArn,
     defaultRootObject: params.defaultRootObject ?? DEFAULT_ROOT_OBJECT,
     priceClass: params.priceClass ?? DEFAULT_PRICE_CLASS,
     aliases:

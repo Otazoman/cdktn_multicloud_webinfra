@@ -5,7 +5,7 @@
 // ---------------------------------------------------------------------------
 
 import { apiContainerConfig } from "../config/shared/apicontainer";
-import { wafSettings, WafRateLimits } from "../config/shared/waf";
+import { wafSettings, WafFrontendRateLimits, WafRateLimits } from "../config/shared/waf";
 
 export type WafCloud = "aws" | "google" | "azure";
 
@@ -102,5 +102,43 @@ export function assertApiWafSettings(): void {
   const problems = apiWafProblems();
   if (problems.length > 0) {
     throw new Error(`API WAF settings (src/config/shared/waf.ts):\n- ${problems.join("\n- ")}`);
+  }
+}
+
+/** The frontend's WAF is on for the cloud (Azure: the entry gateways use WAF_v2) */
+export function frontendWafOn(cloud: WafCloud): boolean {
+  return wafSettings.frontend[cloud].enabled;
+}
+
+/**
+ * Problems of the frontend's rate limits (src/config/shared/waf.ts frontend).
+ * Empty when they are valid; checked whatever the switches say.
+ */
+export function frontendWafProblems(): string[] {
+  const problems: string[] = [];
+  const limits: WafFrontendRateLimits = wafSettings.frontend.rateLimits;
+  if (!(WAF_WINDOW_SECONDS as readonly number[]).includes(limits.windowSeconds)) {
+    problems.push(
+      `frontend.rateLimits.windowSeconds must be 60 or 300 (got ${limits.windowSeconds}).`,
+    );
+  }
+  if (!(Number.isInteger(limits.all) && limits.all >= 1)) {
+    problems.push(`frontend.rateLimits.all must be a whole number of 1 or more (got ${limits.all}).`);
+  } else if (frontendWafOn("aws") && limits.all < AWS_MIN_RATE_LIMIT) {
+    problems.push(
+      `frontend.rateLimits.all must be ${AWS_MIN_RATE_LIMIT} or more with the AWS frontend WAF on (got ${limits.all}).`,
+    );
+  }
+  return problems;
+}
+
+/**
+ * Stops the synthesis when the frontend's WAF settings are invalid
+ * (src/config/shared/waf.ts). Called by the frontend stack before it creates resources.
+ */
+export function assertFrontendWafSettings(): void {
+  const problems = frontendWafProblems();
+  if (problems.length > 0) {
+    throw new Error(`Frontend WAF settings (src/config/shared/waf.ts):\n- ${problems.join("\n- ")}`);
   }
 }

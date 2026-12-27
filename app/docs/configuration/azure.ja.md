@@ -200,7 +200,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 ## API の WAF と回数制限（`src/config/shared/waf.ts`、`api.azure`）
 
 - `api.azure.enabled` で、両方の API の Application Gateway の SKU を決めます。`true` は WAF_v2（dev の既定）、`false` は Standard_v2（stg と prod の既定）です。SKU は `applicationgateways.ts` の `API_GATEWAY_SKU` で、この設定から決まります。
-- `api.azure.rateLimit`（既定は `false`。`enabled` のときだけ効きます）は、ゲートウェイの WAF ポリシーに `RateLimitRule` のカスタムルールを 2 つ足します。オリジン用ヘッダーのルール（優先度 1 と 2）の後に来ます。`api-login-rate-limit`（優先度 3。リクエスト URI に `/auth/login` を含む）と、`api-all-rate-limit`（優先度 4。すべてのクライアントアドレス）です。どちらも **Block** で、既定の 403 を返し、`X-Forwarded-For` で数えます。
+- `api.azure.rateLimit`（既定は `false`。`enabled` のときだけ効きます）は、ゲートウェイの WAF ポリシーに `RateLimitRule` のカスタムルールを 2 つ足します。オリジン用ヘッダーのルール（優先度 1 と 2）の後に来ます。`ApiLoginRateLimit`（優先度 3。リクエスト URI に `/auth/login` を含む）と、`ApiAllRateLimit`（優先度 4。すべてのクライアントアドレス）です。どちらも **Block** で、既定の 403 を返し、`X-Forwarded-For` で数えます。
 - 回数制限が ON のとき、フロントエンドの `/api` の書き換えが `X-Forwarded-For` にクライアントのアドレスを設定します。
 - `api.managedRules` は Azure には効きません。標準ルールは今までどおり Prevention（`API_GATEWAY_WAF`）です。
 - 回数制限のルールには最新の WAF エンジンが必要です。Microsoft の DRS 2.1 以降と CRS 3.2 以降が、このエンジンで動きます。このプロジェクトは DRS 2.2 を使っています。実際の Gateway ではまだ試していないため、先に dev で確かめてください。

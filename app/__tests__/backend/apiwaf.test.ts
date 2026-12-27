@@ -316,8 +316,8 @@ describe("Azure", () => {
     const policy = one(synth, "azurerm_web_application_firewall_policy");
     const rules = [policy.custom_rules].flat().filter((r: any) => r.rule_type === "RateLimitRule");
     expect(rules.map((r: any) => [r.name, r.priority])).toEqual([
-      ["api-login-rate-limit", 3],
-      ["api-all-rate-limit", 4],
+      ["ApiLoginRateLimit", 3],
+      ["ApiAllRateLimit", 4],
     ]);
     expect(rules[0].rate_limit_duration).toBe("FiveMins");
     expect(rules[0].rate_limit_threshold).toBe(wafSettings.api.rateLimits.login);
