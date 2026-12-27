@@ -86,6 +86,12 @@ export interface GcpLbConfig {
    * pathMatchers. Unset: no check.
    */
   requiredHeader?: { name: string; value: string; exemptPaths: string[] };
+  /**
+   * Cloud Armor policy of the regional backend services (FEAT-11 §4; REGIONAL
+   * only). Unset: none. With a policy, the backend services also write request
+   * logs: the matches of the policy are read there.
+   */
+  securityPolicy?: string;
   reserveStaticIp: boolean;
   protocol: "HTTP" | "HTTPS";
   port: number;
@@ -407,6 +413,8 @@ function createRegionalLb(
       backend: backendData,
       region: config.region!,
       timeoutSec: be.timeoutSec ?? 30,
+      securityPolicy: config.securityPolicy,
+      logConfig: config.securityPolicy ? { enable: true, sampleRate: 1 } : undefined,
     };
 
     // healthCheckIds is only set for non-Cloud Run backends, as Cloud Run backends use NEG which doesn't require explicit health checks in the backend service configuration

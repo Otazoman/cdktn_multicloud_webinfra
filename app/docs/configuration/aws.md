@@ -186,6 +186,14 @@ git show <commit>^:app/src/config/backend/aws/aurorards/postgresparameters.ts > 
 | `awsEcsClusterSettings.<cluster>.containerInsights` | Container Insights | `"enhanced"`, `"enabled"`, `"disabled"` | account setting | `enhanced` adds metric charges |
 | `tags` | Tags | map | — | |
 
+## WAF and rate limits of the API (`src/config/shared/waf.ts`, `api.aws`)
+
+- `api.aws.enabled` (default `false`) creates the regional web ACL `<PROJECT_NAME>-aws-waf-acl-api` and associates it with each built ALB that has `verifyOrigin: true` (`src/config/shared/aws/albs.ts`).
+- `api.aws.rateLimit` (default `true`, used only with `enabled`) adds two rate rules that answer **429**: the login path (`/auth/login`, `api.rateLimits.login`) and all requests (`api.rateLimits.all`). Both count per client address over `api.rateLimits.windowSeconds`, and only requests with the `X-Origin-Verify` header.
+- The managed rule groups `CommonRuleSet`, `KnownBadInputsRuleSet` and `SQLiRuleSet` follow `api.managedRules` (`"log"` or `"block"`). `SizeRestrictions_BODY` only counts, because the API accepts 100 KB bodies.
+- With `rateLimit`, the frontend's `/api` behaviors run the CloudFront function `<PROJECT_NAME>-aws-api-client-ip-function`, which sets `X-Client-Ip` to the viewer's address.
+- Cost: a web ACL costs a monthly fee plus per rule and per million requests (see `docs/ai/feat11_waf_design.md` §6 for the prices checked on 2026-12-27).
+
 ## CI/CD (`cicd.ts`, `awsCicdConfigs[]`, feature `cicd`)
 
 | Item | Description | Allowed values | Default | Notes |

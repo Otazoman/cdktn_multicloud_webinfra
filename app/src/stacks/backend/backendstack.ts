@@ -7,6 +7,7 @@ import { CloudContext } from "./clouds/types";
 import { hostZones, useVpn } from "../../config/commonsettings";
 import { currentEnv } from "../../config/environment";
 import { createProviders } from "../../providers/providers";
+import { assertApiWafSettings } from "../../shared/waf";
 import { createPrivateZoneResources } from "./privatezone/orchestrator";
 import { createVpnResources } from "./vpn/orchestrator";
 
@@ -44,6 +45,8 @@ export class BackendStack extends TerraformStack {
     // ── API container settings (SESSION_SECRET, ALLOWED_ORIGIN, ORIGIN_VERIFY_TOKEN): checked
     // before any resource is created (src/stacks/backend/clouds/apicontainer.ts)
     validateApiContainerSettings();
+    // ── API WAF settings (FEAT-11, src/config/shared/waf.ts): checked the same way
+    assertApiWafSettings();
 
     // ── Per-cloud orchestrators ─────────────────────────────────────────────
     // Each orchestrator creates resources in the following order internally:

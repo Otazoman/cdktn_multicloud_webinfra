@@ -28,6 +28,7 @@ import {
   createAwsEcsFargateResources,
 } from "../../../../constructs/container/awsecs";
 import { createAwsAlbResources } from "../../../../constructs/loadbalancer/awsalb";
+import { createAwsApiWaf } from "./waf";
 import { AwsAlbResourcesWithDns } from "./types";
 import { LoadBalancerDnsInfo } from "../common";
 
@@ -50,6 +51,8 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
       "src/config/shared/aws/albs.ts",
       albConfigs.filter((config) => config.build),
     );
+    // The ALBs that check the origin header: the WAF of the API is associated with them (FEAT-11)
+    const wafAlbs: { name: string; arn: string }[] = [];
     const awsAlbs: AwsAlbResourcesWithDns[] = albConfigs
       .filter((config) => config.build)
       .map(({ verifyOrigin, ...config }) => {
@@ -164,6 +167,9 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
         Object.values(albResources.targetGroups).forEach((tg) =>
           addTerraformDependency(tg, awsVpcResources),
         );
+        if (verifyOrigin) {
+          wafAlbs.push({ name: config.name, arn: albResources.alb.arn });
+        }
 
         const dnsInfo: LoadBalancerDnsInfo = {
           subdomain: config.dnsConfig?.subdomain || "",
@@ -173,6 +179,9 @@ export function createAwsContainers(ctx: AwsBuildContext): void {
 
         return { ...albResources, dnsInfo, certificateArn };
       });
+
+    // WAF of the API (FEAT-11 §4): associated with the ALBs that check the origin header
+    createAwsApiWaf(scope, awsProvider, wafAlbs);
 
     // ECS (ALB ARNs now available)
     if (awsEcsConfigs) {

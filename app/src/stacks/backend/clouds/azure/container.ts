@@ -7,6 +7,7 @@ import * as path from "path";
 
 import { azureAcaConfigs, azureAcaEnvironmentDefaults, azureAcaEnvironmentSettings } from "../../../../config/backend/azure/containerapps";
 import { azureAppGwConfigs } from "../../../../config/shared/azure/applicationgateways";
+import { azureApiRateLimitRules } from "./waf";
 import { apiContainerConfig } from "../../../../config/shared/apicontainer";
 import { replicationMonitoringConfig } from "../../../../config/backend/replicationmonitoring";
 import { buildStage } from "../../../../loaders/buildstage";
@@ -494,6 +495,11 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
               sslCertificates: certificates.sslCertificates,
               identityIds: certificates.identityIds,
               requiredHeader,
+              // FEAT-11 §4: the rate limit rules of the API (WAF_v2 only; none unless the Azure rate limits are on)
+              wafCustomRules: [
+                ...(config.wafCustomRules ?? []),
+                ...(isWaf ? azureApiRateLimitRules() : []),
+              ],
               wafLogWorkspaceId: wafLogs && isWaf ? workspaceId : undefined,
             });
             // Let's Encrypt: the certificate is in the Key Vault and the

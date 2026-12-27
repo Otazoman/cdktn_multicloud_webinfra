@@ -147,6 +147,14 @@ One peering connection with several non-overlapping reserved ranges.
 | `verifyOrigin` | Regional LBs only: the URL map answers 403 without the `X-Origin-Verify` header (`ORIGIN_VERIFY_TOKEN`), except the `apiContainerConfig.originVerify.exemptPaths` (`/`, `/healthz`, `/readyz`, `/api`, `/api/`, `/api/healthz`, `/api/readyz`) | `boolean` | none (no check) | Needs the token; without it nothing is done. `true` on both entries. The HTTP entry sends the value in clear text: not for production. `GLOBAL` throws. Cannot be combined with `hostRules` or `pathMatchers` (the check builds its own) |
 | `gcpPublicZoneNames` | Public zone resource name per domain | map | `<PROJECT_NAME>-google-public-zone-<domain>` | |
 
+## WAF and rate limits of the API (`src/config/shared/waf.ts`, `api.google`)
+
+- `api.google.enabled` (default `false`) creates the regional Cloud Armor policy `<PROJECT_NAME>-google-armor-policy-api-<LB name>` and attaches it to the regional backend service of each built load balancer with `verifyOrigin: true` (`src/config/shared/google/cloudloadbalancing.ts`). The GLOBAL load balancers cannot check the header, so they get no policy.
+- The rules, in priority order: the preconfigured WAF rule sets `sqli-v422-stable` and `xss-v422-stable` at sensitivity 1 (priority 1000 and 1001; preview, that is log only, with `managedRules: "log"`), the login throttle (2000), the throttle of all requests (3000), and the default rule (allow). Throttles answer **429** and count per the `X-Client-Ip` header.
+- `api.google.rateLimit` (default `true`, used only with `enabled`) turns the two throttles on or off.
+- The frontend's global API backend service adds `X-Client-Ip: {client_ip_address}` to the requests when the rate limits are on.
+- Not yet confirmed: that the preconfigured rule sets work on regional policies in this project. Check it with `terraform plan` and the first requests before `managedRules: "block"`.
+
 ## CI/CD (`cicd.ts`, `googleCicdConfigs[]`, feature `cicd`)
 
 | Item | Description | Allowed values | Default | Notes |

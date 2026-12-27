@@ -147,6 +147,14 @@
 | `verifyOrigin` | リージョンの LB だけ。ヘッダー `X-Origin-Verify`（`ORIGIN_VERIFY_TOKEN`）がない要求に、URL マップが 403 を返す。ただし `apiContainerConfig.originVerify.exemptPaths`（`/`、`/healthz`、`/readyz`、`/api`、`/api/`、`/api/healthz`、`/api/readyz`）は除く | `boolean` | なし（確認しない） | トークンが要る。トークンがなければ何もしない。`cloudloadbalancing.ts` の両方の項目で `true`。HTTP の項目は値を平文で送るため、本番では使わない。`GLOBAL` はエラーになる。`hostRules`・`pathMatchers` とは一緒に使えない（この確認が独自のホストとパスのルールを作るため） |
 | `gcpPublicZoneNames` | ドメインごとの公開ゾーンのリソース名 | マップ | `<PROJECT_NAME>-google-public-zone-<ドメイン>` | |
 
+## API の WAF と回数制限（`src/config/shared/waf.ts`、`api.google`）
+
+- `api.google.enabled`（既定は `false`）で、リージョナルの Cloud Armor ポリシー `<PROJECT_NAME>-google-armor-policy-api-<LB 名>` を作り、`verifyOrigin: true` の作られるロードバランサー（`src/config/shared/google/cloudloadbalancing.ts`）のリージョナルなバックエンドサービスに付けます。GLOBAL のロードバランサーはヘッダーを確認できないため、ポリシーは付けません。
+- ルールは優先度の順に、事前定義の WAF ルールセット `sqli-v422-stable` と `xss-v422-stable`（感度 1。優先度 1000 と 1001。`managedRules: "log"` のときは preview、つまり記録だけ）、ログインの回数制限（2000）、すべてのリクエストの回数制限（3000）、既定のルール（許可）です。回数制限は超えると **429** を返し、`X-Client-Ip` ヘッダーで数えます。
+- `api.google.rateLimit`（既定は `true`。`enabled` のときだけ効きます）で、2 つの回数制限を ON/OFF します。
+- 回数制限が ON のとき、フロントエンドのグローバルな API のバックエンドサービスは、リクエストに `X-Client-Ip: {client_ip_address}` を足します。
+- 未確認: このプロジェクトで、事前定義のルールセットがリージョナルなポリシーで使えること。`managedRules: "block"` にする前に、`terraform plan` と最初のリクエストで確かめてください。
+
 ## CI/CD（`cicd.ts`、`googleCicdConfigs[]`、機能 `cicd`）
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |

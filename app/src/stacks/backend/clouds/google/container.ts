@@ -30,6 +30,7 @@ import { gcpRunConfigs } from "../../../../config/backend/google/cloudrun";
 import { googleVpcResourcesparams } from "../../../../config/backend/google/vpc/vpc";
 import { createGoogleCertificate } from "../../../../constructs/certificates/googlemanagedssl";
 import { createGoogleCloudRunResources } from "../../../../constructs/container/googlecloudrun";
+import { createGoogleApiArmor } from "./waf";
 import { createGoogleLbResources } from "../../../../constructs/loadbalancer/googlelb";
 import { LoadBalancerDnsInfo } from "../common";
 import { GoogleLbResourcesWithDns } from "./types";
@@ -536,6 +537,12 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
           }
         }
 
+        // FEAT-11 §4: Cloud Armor policy of a regional API load balancer that checks the header
+        const securityPolicy =
+          config.loadBalancerType === "REGIONAL" && requiredHeader && config.region
+            ? createGoogleApiArmor(scope, googleProvider, { name: config.name, region: config.region }, requiredHeader)
+            : undefined;
+
         const lb = createGoogleLbResources(
           scope,
           googleProvider,
@@ -547,6 +554,7 @@ export function createGoogleContainers(ctx: GoogleBuildContext): void {
             certificateManagerCertificates,
             cloudRunResources: cloudRunServices,
             requiredHeader,
+            securityPolicy,
           },
           googleVpcResources.vpc,
           targetProxySubnet,

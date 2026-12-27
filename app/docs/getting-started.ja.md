@@ -217,6 +217,8 @@ cdktn が使う IAM ユーザーに、有効にするリソースの権限に加
 
 **フロントエンドの静的サイト**（`src/config/frontend/aws/`、`src/stacks/frontend/`）: CloudFront（サイトごとに 1 つのディストリビューション、オリジンアクセスコントロール付き）、S3（サイトごとに非公開のバケット 1 つ）、ACM（証明書は us-east-1。ゾーンの DNS で検証）、Route 53（エイリアスレコード、公開名のゾーン、加重レコード、ヘルスチェック）、有効期限を監視する CloudWatch のアラームと SNS のトピック（us-east-1。`src/stacks/frontend/monitoring.ts`）。IAM ユーザーには、上の一覧に加えて、これらのサービスの権限も必要です。
 
+**API の WAF**（`src/config/shared/waf.ts` の `api.aws.enabled`）: Web ACL、ALB への関連付け、データ保護には `wafv2:*`（WAFv2 の権限。リージョナルのスコープ）が必要です。フロントエンドの回数制限には、CloudFront Function の権限 `cloudfront:CreateFunction`、`cloudfront:UpdateFunction`、`cloudfront:PublishFunction`、`cloudfront:DescribeFunction`、`cloudfront:GetFunction`、`cloudfront:DeleteFunction`、`cloudfront:ListFunctions` も必要です。ないと deploy は `not authorized to perform: wafv2:...` か `cloudfront:...` で失敗します。WAF か回数制限が ON のときだけ必要です。
+
 ### Google Cloud
 
 使う機能の API を有効にします。
@@ -269,6 +271,8 @@ gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
 ```
 
 反映まで数分かかることがあります。誤って別のアカウントに付けた場合は、そのアカウントから外してください（`gcloud projects remove-iam-policy-binding` に、同じ `--member`、`--role`、`--condition=None` を指定します）。
+
+**API の WAF**（`src/config/shared/waf.ts` の `api.google.enabled`）: Cloud Armor のポリシーはリージョナルなセキュリティポリシーなので、サービスアカウントには `compute.regionSecurityPolicies.*`（作成、更新、取得、削除、使用）が必要です。例えば `roles/compute.securityAdmin` に含まれます。最初の deploy の前に、Google の IAM のリファレンスで、そのロールの権限一覧を確かめてください。ないと、`Required 'compute.regionSecurityPolicies.create' permission` で失敗します。ロードバランサーと同じく、Compute Engine API が有効である必要があります。
 
 ### Azure
 

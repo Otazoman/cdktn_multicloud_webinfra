@@ -209,6 +209,14 @@ every new environment uses one.
 | `deployWaitTimeoutSeconds` | Wait of the deploy for the job | seconds | `1800` | The deploy fails after it; run it again |
 | `replicaTimeoutSeconds` | Limit of one job run | seconds | `1500` | |
 
+## WAF and rate limits of the API (`src/config/shared/waf.ts`, `api.azure`)
+
+- `api.azure.enabled` decides the SKU of both API gateways: `true` is WAF_v2 (default in dev), `false` is Standard_v2 (stg and prod by default). The SKU is `API_GATEWAY_SKU` in `applicationgateways.ts`, derived from this switch.
+- `api.azure.rateLimit` (default `false`, used only with `enabled`) adds two `RateLimitRule` custom rules to the gateway's WAF policy, after the origin header rules (priorities 1 and 2): `api-login-rate-limit` (priority 3, the request URI contains `/auth/login`) and `api-all-rate-limit` (priority 4, every client address). Both answer **Block** with the default 403 and count by `X-Forwarded-For`.
+- The frontend's `/api` rewrite sets `X-Forwarded-For` to the client address when the rate limits are on.
+- `api.managedRules` does not change Azure: the managed rules stay in Prevention (`API_GATEWAY_WAF`).
+- Rate limit rules need the latest WAF engine, which Microsoft's DRS 2.1 and later and CRS 3.2 and later use. This project uses DRS 2.2. The combination is not yet tested on a real gateway, so check it in dev first.
+
 ## CI/CD (`cicd.ts`, `azureDevOpsAcrConfigs[]`, feature `cicd`)
 
 | Item | Description | Allowed values | Default | Notes |

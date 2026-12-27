@@ -65,6 +65,8 @@ export interface AwsStaticSiteParams {
     paths: string[];
     headers: { name: string; value: string }[];
     responseHeaders?: AwsResponseHeadersPolicySettings;
+    /** Viewer-request function of the paths (FEAT-11 X-Client-Ip); unset: none */
+    viewerRequestFunctionArn?: string;
   };
   tags?: Record<string, string>;
 }
@@ -239,6 +241,9 @@ export function createAwsStaticSite(
       cachePolicyId: CACHING_DISABLED_POLICY_ID,
       originRequestPolicyId: ALL_VIEWER_EXCEPT_HOST_POLICY_ID,
       responseHeadersPolicyId: apiPolicy?.id,
+      functionAssociation: params.api?.viewerRequestFunctionArn
+        ? [{ eventType: "viewer-request", functionArn: params.api.viewerRequestFunctionArn }]
+        : undefined,
     })),
     defaultCacheBehavior: {
       targetOriginId: originId,
