@@ -426,6 +426,10 @@ describe("API container (src/config/shared/apicontainer.ts)", () => {
 
         const pipeline = Object.values(resourcesOf(synth, "azuredevops_build_definition"))[0];
         expect(JSON.stringify(pipeline.variable)).toContain("PRUNE_JOB_NAME");
+
+        for (const job of Object.values(resourcesOf(synth, "azurerm_container_app_job"))) {
+          expect((job as any).name.length).toBeLessThanOrEqual(32);
+        }
       });
     });
   });
@@ -450,6 +454,7 @@ describe("API container (src/config/shared/apicontainer.ts)", () => {
         resourcesOf(synth, "aws_scheduler_schedule"),
       ]);
       expect(jobs).not.toContain("replication-check");
+      expect(jobs).not.toContain("repl-check");
     });
 
     describe("enabled", () => {
@@ -495,8 +500,10 @@ describe("API container (src/config/shared/apicontainer.ts)", () => {
 
         // Azure: a scheduled Container Apps job with the Key Vault secret
         const aca = Object.values(resourcesOf(synth, "azurerm_container_app_job")).find((j: any) =>
-          j.name.includes("replication-check"),
+          j.name.includes("repl-check"),
         ) as any;
+        // Azure refuses longer job names at plan time
+        expect(aca.name.length).toBeLessThanOrEqual(32);
         expect(aca.schedule_trigger_config.cron_expression).toBe("*/5 * * * *");
         expect(aca.template.container[0].command).toEqual(["node", "dist/replication-check.js"]);
         expect(aca.template.container[0].env.map((e: any) => e.name)).toEqual(
