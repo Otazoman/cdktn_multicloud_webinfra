@@ -74,6 +74,8 @@ describe("AWS frontend WAF on", () => {
 
   test("one CLOUDFRONT web ACL in us-east-1 with a default allow", () => {
     const acl = one(frontend(), "aws_wafv2_web_acl");
+    // The pattern of the AWS API (no parentheses), which terraform validate does not check
+    expect(acl.description).toMatch(/^[\w+=:#@/\-,.][\w+=:#@/\-,.\s]+[\w+=:#@/\-,.]$/);
     expect(acl.scope).toBe("CLOUDFRONT");
     expect(acl.provider).toBe("aws.us-east-1");
     expect(acl.default_action).toEqual({ allow: {} });

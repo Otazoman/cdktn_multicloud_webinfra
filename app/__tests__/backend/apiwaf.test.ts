@@ -65,6 +65,8 @@ describe("AWS WAF on", () => {
   test("one regional web ACL, associated with the ALB that checks the origin header", () => {
     const synth = backend();
     const acl = one(synth, "aws_wafv2_web_acl");
+    // The pattern of the AWS API (no parentheses), which terraform validate does not check
+    expect(acl.description).toMatch(/^[\w+=:#@/\-,.][\w+=:#@/\-,.\s]+[\w+=:#@/\-,.]$/);
     expect(acl.scope).toBe("REGIONAL");
     // managed-https-alb is built and verifies the origin; plain-http-alb is not built
     const associations = Object.values(resourcesOf(synth, "aws_wafv2_web_acl_association"));
