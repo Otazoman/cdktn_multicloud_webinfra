@@ -244,7 +244,6 @@ Later API releases need no `cdktn deploy`. The stage stays 3.
 | Message | Cause | Fix |
 |---|---|---|
 | `dependant stacks are not included` | A single stack was run without the stacks it depends on | Add `--ignore-missing-stack-dependencies`, for example `cdktn deploy backend --ignore-missing-stack-dependencies` |
-| The Azure frontend plan lists 3 in-place changes: `azuredevops_build_definition` (`path_filter`), `azurerm_container_app_environment` (`workload_profile`), `azurerm_container_app_job` (`workload_profile_name`) | Known and harmless. Always shown | Ignore these three. Check any other change |
 
 ### Notes
 
@@ -790,6 +789,7 @@ Use this when `scripts/run-pipelines.sh` cannot run. Each pipeline must succeed,
 - The TLS connection from the API to the database is `require`. The certificate is not verified.
 - Azure: the Let's Encrypt renewal before expiry has not run yet. It needs 60 days.
 - No MySQL.
+- The settings that stop the three known in-place changes of the Azure frontend plan have not been checked on a real environment yet. At the next build, check that `cdktn diff frontend` shows no change after the deploy.
 - A forced switchover does not repair nodes that missed writes. See [the forced switchover](#when-the-primary-node-stops-forced-switchover) and the application repository's operations guide.
 - The `clouds` settings are not per environment: stg and prod also get the frontend site `feweb` on the same clouds.
 - No alert when the number of containers reaches its maximum.

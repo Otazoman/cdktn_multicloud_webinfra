@@ -244,7 +244,6 @@
 | 表示 | 原因 | 対処 |
 |---|---|---|
 | `dependant stacks are not included` と表示されて止まる | 1 つのスタックを、依存するスタックなしで実行した | `--ignore-missing-stack-dependencies` を付ける。例: `cdktn deploy backend --ignore-missing-stack-dependencies` |
-| Azure のフロントエンドの plan に in-place の変更が 3 つ出る: `azuredevops_build_definition`（`path_filter`）、`azurerm_container_app_environment`（`workload_profile`）、`azurerm_container_app_job`（`workload_profile_name`） | 既知の表示で、必ず出る。害はない | この 3 つは無視する。ほかの変更は確認する |
 
 ### 補足
 
@@ -792,6 +791,7 @@ Terraform では購読を確認できません。
 - API からデータベースへの TLS は `require` です。証明書は検証していません。
 - Azure: 期限の前の Let's Encrypt の更新はまだ実行されていません。60 日必要です。
 - MySQL はありません。
+- Azure のフロントエンドの plan に出る in-place の変更 3 つを止める設定は、まだ実環境で確認していません。次に構築するとき、deploy の後に `cdktn diff frontend` で変更が出ないことを確認してください。
 - 強制切り替えでは、書き込みを逃したノードは自動では直りません。[プライマリが止まったとき（強制切り替え）](#プライマリが止まったとき強制切り替え) と、アプリのリポジトリの運用の節を参照してください。
 - `clouds` の設定は環境ごとに分かれていません。stg と prod でも、同じクラウドにフロントエンドのサイト `feweb` が作られます。
 - コンテナの数が上限に達しても、アラートは届きません。

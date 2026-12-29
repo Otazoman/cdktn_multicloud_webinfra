@@ -18,6 +18,8 @@ export interface AzureCertRenewalJobConfig {
   location: string;
   resourceGroupName: string;
   containerAppEnvironmentId: string;
+  /** Workload profile of the environment (it must have this profile). Unset: none */
+  workloadProfileName?: string;
   image: string;
   cpu: number;
   memory: string;
@@ -69,6 +71,7 @@ export function createAzureCertRenewalJob(
     location: config.location,
     resourceGroupName: config.resourceGroupName,
     containerAppEnvironmentId: config.containerAppEnvironmentId,
+    workloadProfileName: config.workloadProfileName,
     replicaTimeoutInSeconds: config.replicaTimeoutSeconds,
     replicaRetryLimit: 1,
     scheduleTriggerConfig: {

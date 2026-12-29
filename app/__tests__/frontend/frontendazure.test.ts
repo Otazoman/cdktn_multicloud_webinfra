@@ -301,9 +301,13 @@ test("renewal job: frontend environment without VNet, roles on the zone and the 
   const env = one(synth, "azurerm_container_app_environment");
   expect(env.infrastructure_subnet_id).toBeUndefined();
   expect(env.name).toBe("multicloud-azure-frontend-cert-env");
+  expect(env.workload_profile).toEqual([
+    { name: "Consumption", workload_profile_type: "Consumption" },
+  ]);
 
   const job = one(synth, "azurerm_container_app_job");
   expect(job.name).toBe("multicloud-azure-fe-cert-feweb");
+  expect(job.workload_profile_name).toBe("Consumption");
   expect(job.container_app_environment_id).toContain(
     "azurerm_container_app_environment.azure-frontend-cert-env.id"
   );
