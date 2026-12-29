@@ -52,7 +52,7 @@ export const replicationMonitoringConfig = {
       azure: "*/5 * * * *",
     },
     timeZone: "Etc/UTC",
-    /** Job names (omitted: <PROJECT_NAME>-<cloud>-replication-check) */
+    /** Job names (omitted: <PROJECT_NAME>-<cloud>-replication-check; Azure: <PROJECT_NAME>-azure-repl-check, 32 characters at most) */
     names: {} as Partial<Record<CloudId, string>>,
   },
 };

@@ -256,7 +256,7 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             ];
             const job = new ContainerAppJob(scope, `journal-prune-${idPart(config.name)}`, {
               provider: azureProvider,
-              name: resourceName(prune.names.azure, "azure", "journal-prune"),
+              name: resourceName(prune.names.azure, "azure", "journal-prune", undefined, NAME_RULES.azureContainerApp),
               location: config.location,
               resourceGroupName: config.resourceGroupName,
               containerAppEnvironmentId: aca.environment.id,
@@ -329,7 +329,8 @@ export function createAzureContainers(ctx: AzureBuildContext): void {
             ];
             const job = new ContainerAppJob(scope, `replication-check-${idPart(config.name)}`, {
               provider: azureProvider,
-              name: resourceName(check.names.azure, "azure", "replication-check"),
+              // "repl-check": the full word does not fit in the 32 characters Azure allows
+              name: resourceName(check.names.azure, "azure", "repl-check", undefined, NAME_RULES.azureContainerApp),
               location: config.location,
               resourceGroupName: config.resourceGroupName,
               containerAppEnvironmentId: aca.environment.id,
