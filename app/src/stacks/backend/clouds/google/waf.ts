@@ -24,6 +24,7 @@ export function createGoogleApiArmor(
     name: resourceName(undefined, "google", "armor-policy-api", lb.name),
     region: lb.region,
     managedRules: wafSettings.api.managedRules,
+    disabledRules: wafSettings.api.google.disabledRules,
     rateLimit: rateLimitOn ? wafSettings.api.rateLimits : undefined,
     originHeader,
     loginPath: LOGIN_PATH_SUFFIX,

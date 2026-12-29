@@ -151,9 +151,10 @@ One peering connection with several non-overlapping reserved ranges.
 
 - `api.google.enabled` (default `false`) creates the regional Cloud Armor policy `<PROJECT_NAME>-google-armor-policy-api-<LB name>` and attaches it to the regional backend service of each built load balancer with `verifyOrigin: true` (`src/config/shared/google/cloudloadbalancing.ts`). The GLOBAL load balancers cannot check the header, so they get no policy.
 - The rules, in priority order: the preconfigured WAF rule sets `sqli-v422-stable` and `xss-v422-stable` at sensitivity 1 (priority 1000 and 1001; preview, that is log only, with `managedRules: "log"`), the login throttle (2000), the throttle of all requests (3000), and the default rule (allow). Throttles answer **429** and count per the `X-Client-Ip` header.
+- The rules in `api.google.disabledRules` (default `942290` and `942550`) are left out of the rule sets (`opt_out_rule_ids`), because both match every normal GraphQL request.
 - `api.google.rateLimit` (default `true`, used only with `enabled`) turns the two throttles on or off.
 - The frontend's global API backend service adds `X-Client-Ip: {client_ip_address}` to the requests when the rate limits are on.
-- Not yet confirmed: that the preconfigured rule sets work on regional policies in this project. Check it with `terraform plan` and the first requests before `managedRules: "block"`.
+- The preconfigured rule sets work on the regional policy (confirmed on dev on 2026-12-29, in log mode).
 
 ## CI/CD (`cicd.ts`, `googleCicdConfigs[]`, feature `cicd`)
 

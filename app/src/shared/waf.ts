@@ -21,6 +21,9 @@ export const WAF_WINDOW_SECONDS = [60, 300] as const;
 /** Lowest limit AWS WAF accepts in a rate-based rule */
 const AWS_MIN_RATE_LIMIT = 10;
 
+/** Rule IDs of the preconfigured rule sets that the policy uses (src/constructs/waf/googlearmor.ts) */
+const GOOGLE_RULE_ID_PATTERN = /^owasp-crs-v042200-id\d{6}-(sqli|xss)$/;
+
 /** Token format of ORIGIN_VERIFY_TOKEN (the same check as src/stacks/backend/clouds/apicontainer.ts) */
 const ORIGIN_VERIFY_TOKEN_PATTERN = /^[A-Za-z0-9]{32,128}$/;
 
@@ -45,6 +48,13 @@ export function apiWafProblems(): string[] {
 
   if (managedRules !== "log" && managedRules !== "block") {
     problems.push(`api.managedRules must be "log" or "block" (got "${String(managedRules)}").`);
+  }
+  for (const id of wafSettings.api.google.disabledRules) {
+    if (!GOOGLE_RULE_ID_PATTERN.test(id)) {
+      problems.push(
+        `api.google.disabledRules: "${id}" is not a rule ID of CRS 4.22 (e.g. "owasp-crs-v042200-id942290-sqli").`,
+      );
+    }
   }
   problems.push(...rateLimitProblems(rateLimits));
   if (apiRateLimitOn("aws")) {

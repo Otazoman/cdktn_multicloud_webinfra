@@ -407,6 +407,7 @@ The API has a web application firewall (WAF) and a rate limit per client IP addr
 | `api.google.enabled` | `true` creates the Cloud Armor policy on the regional load balancer of the API that checks the origin header |
 | `api.azure.enabled` | The SKU of the API Application Gateways: `true` WAF_v2, `false` Standard_v2. The Azure rate limit needs `true` |
 | `api.<cloud>.rateLimit` | `true` creates the rate limit rules of that cloud (used only when the cloud's WAF is on) |
+| `api.google.disabledRules` | Managed rules turned off on Google because they match correct requests. The IDs are those of the log (`preconfiguredExprIds`). By default `942290` and `942550`, which match every normal GraphQL request |
 | `api.managedRules` | `"log"` only records the matches of the managed rules (AWS and Google). `"block"` refuses them |
 | `api.rateLimits` | `windowSeconds` (60 or 300), `all` (requests per window for all API paths) and `login` (requests per window for the login path; at most `all`). AWS accepts limits of 10 or more |
 
@@ -433,7 +434,7 @@ When the whole environment is built from nothing, the usual order (backend, then
 ### From log to block
 
 1. Deploy with `managedRules: "log"` and use the app. Check the metrics or logs above for matches of correct requests.
-2. If the log shows matches of correct requests, do not switch to `"block"` yet. The settings file has no per-rule exception for AWS and Google yet, so such a rule would refuse the app's correct requests. Ask the maintainer before adding one.
+2. If the log shows matches of correct requests, do not switch to `"block"` yet. Google: add the rule ID to `api.google.disabledRules`, deploy the backend stack and check again: the log shows only the first rule that matched, so another one can be behind it. AWS: the settings file has no per-rule exception yet, so ask the maintainer.
 3. Set `managedRules: "block"` and deploy the backend stack. Check the app again.
 
 The rate limits refuse at once: the limit of the window is counted per client IP address, and a client above the limit gets an answer of **429 Too Many Requests** (Azure: 403 by default). The other clients are not affected. Clients behind the same IP address (for example a company network) share one limit. A limit that is too low refuses correct users, so check the matches before you lower a value.

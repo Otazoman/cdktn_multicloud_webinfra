@@ -12,6 +12,8 @@ export interface GoogleApiArmorParams {
   region: string;
   /** "log": the preconfigured rules only log (preview); "block": they deny with 403 */
   managedRules: "log" | "block";
+  /** Rule IDs left out of the preconfigured rules; they end with the rule set, "-sqli" or "-xss" */
+  disabledRules: string[];
   /** Rate limits per client address; unset: no throttle rules */
   rateLimit?: { windowSeconds: number; all: number; login: number };
   /** The header the frontend sends with the token (X-Origin-Verify) and its value */
@@ -28,6 +30,14 @@ export interface GoogleApiArmorParams {
  */
 export function celString(value: string): string {
   return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+}
+
+/** Expression of one preconfigured rule set, without the disabled rules of that set */
+function preconfiguredExpression(ruleSet: string, disabledRules: string[]): string {
+  const suffix = `-${ruleSet.split("-")[0]}`;
+  const optOut = disabledRules.filter((id) => id.endsWith(suffix)).map(celString);
+  const options = optOut.length > 0 ? `, 'opt_out_rule_ids': [${optOut.join(", ")}]` : "";
+  return `evaluatePreconfiguredWaf(${celString(ruleSet)}, {'sensitivity': 1${options}})`;
 }
 
 /**
@@ -51,7 +61,7 @@ export function createGoogleApiArmorPolicy(
     // log: only the matches are logged (preview)
     preview: params.managedRules === "log",
     match: {
-      expr: { expression: `evaluatePreconfiguredWaf(${celString(ruleSet)}, {'sensitivity': 1})` },
+      expr: { expression: preconfiguredExpression(ruleSet, params.disabledRules) },
     },
   }));
 

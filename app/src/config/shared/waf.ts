@@ -22,6 +22,15 @@ export interface WafCloudSettings {
   rateLimit: boolean;
 }
 
+/** Switches of Google */
+export interface WafGoogleSettings extends WafCloudSettings {
+  /**
+   * Managed rules turned off because they match correct requests of the app.
+   * IDs as in the load balancer's log (preconfiguredExprIds)
+   */
+  disabledRules: string[];
+}
+
 /** Rate limits per client IP address, over one window */
 export interface WafRateLimits {
   /** Evaluation window in seconds: 60 or 300 (the values every cloud accepts) */
@@ -53,7 +62,7 @@ export interface WafFrontendRateLimits {
 export interface WafSettings {
   api: {
     aws: WafCloudSettings;
-    google: WafCloudSettings;
+    google: WafGoogleSettings;
     azure: WafCloudSettings;
     managedRules: WafManagedRulesMode;
     rateLimits: WafRateLimits;
@@ -69,7 +78,15 @@ export interface WafSettings {
 export const wafSettings: WafSettings = {
   api: {
     aws: { enabled: byEnv({ default: false }), rateLimit: true },
-    google: { enabled: byEnv({ default: false }), rateLimit: true },
+    google: {
+      enabled: byEnv({ default: false }),
+      rateLimit: true,
+      // Both match every normal GraphQL request (seen in the log of 2026-12-29)
+      disabledRules: [
+        "owasp-crs-v042200-id942290-sqli", // MongoDB operators: GraphQL variables such as $input
+        "owasp-crs-v042200-id942550-sqli", // JSON in SQL: a GraphQL text that starts with "{"
+      ],
+    },
     // Azure: enabled is the SKU of the API gateways (true: WAF_v2, false: Standard_v2)
     azure: { enabled: byEnv({ default: false, dev: true }), rateLimit: false },
     managedRules: "log",

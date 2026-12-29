@@ -239,6 +239,23 @@ describe("Google Cloud Armor on", () => {
     api.google.enabled = true;
   }));
 
+  test("disabledRules: each rule set leaves out its own rules; a wrong ID stops the synthesis", () => {
+    useSettings((api) => {
+      api.google.disabledRules = ["owasp-crs-v042200-id941100-xss"];
+    });
+    const rules = one(backend(), "google_compute_region_security_policy").rules;
+    const expressions = rules.slice(0, 2).map((r: any) => at(r, "match", "expr", "expression"));
+    expect(expressions).toEqual([
+      "evaluatePreconfiguredWaf('sqli-v422-stable', {'sensitivity': 1})",
+      "evaluatePreconfiguredWaf('xss-v422-stable', " +
+        "{'sensitivity': 1, 'opt_out_rule_ids': ['owasp-crs-v042200-id941100-xss']})",
+    ]);
+    useSettings((api) => {
+      api.google.disabledRules = ["942290"];
+    });
+    expect(() => backend()).toThrow(/api.google.disabledRules: "942290" is not a rule ID/);
+  });
+
   test("one regional policy, attached to the regional backend service of the verifying LB", () => {
     const synth = backend();
     const policy = one(synth, "google_compute_region_security_policy");
@@ -258,7 +275,10 @@ describe("Google Cloud Armor on", () => {
     const rules = policy.rules;
     expect(rules.map((r: any) => r.priority)).toEqual([1000, 1001, 2000, 3000, 2147483647]);
     const expressionOf = (rule: any) => at(rule, "match", "expr", "expression");
-    expect(expressionOf(rules[0])).toBe("evaluatePreconfiguredWaf('sqli-v422-stable', {'sensitivity': 1})");
+    expect(expressionOf(rules[0])).toBe(
+      "evaluatePreconfiguredWaf('sqli-v422-stable', {'sensitivity': 1, 'opt_out_rule_ids': " +
+        "['owasp-crs-v042200-id942290-sqli', 'owasp-crs-v042200-id942550-sqli']})",
+    );
     expect(expressionOf(rules[1])).toBe("evaluatePreconfiguredWaf('xss-v422-stable', {'sensitivity': 1})");
     expect(rules[0].preview).toBe(true);
     expect(rules[1].preview).toBe(true);
