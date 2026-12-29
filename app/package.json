@@ -26,7 +26,6 @@
     "@cdktn/provider-null": "16.0.0",
     "cdktn": "^0.25.1",
     "constructs": "^10.8.1",
-    "dotenv": "^17.4.2",
     "js-base64": "^3.7.8"
   },
   "devDependencies": {
