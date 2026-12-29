@@ -73,17 +73,21 @@ export const securityGroups = [
       Purpose: "General",
     },
     ingress: [
+      // The work VM only opens connections itself (databases, cloud APIs)
       {
-        fromPort: 0,
-        toPort: 0,
-        protocol: "-1",
-        cidrBlocks: [
-          "10.0.0.0/16",
-          "10.1.0.0/16",
-          "10.2.0.0/16",
-          "10.100.0.0/16",
-        ],
-        description: "Allow all inbound traffic",
+        fromPort: 22,
+        toPort: 22,
+        protocol: "tcp",
+        cidrBlocks: ["10.0.0.0/16"],
+        description: "Allow SSH from VPC",
+      },
+      // All ICMP types: ping, and the path MTU messages of the VPN
+      {
+        fromPort: -1,
+        toPort: -1,
+        protocol: "icmp",
+        cidrBlocks: ["10.0.0.0/16", "10.1.0.0/16", "10.2.0.0/16"],
+        description: "Allow ICMP from the VPCs of the three clouds",
       },
     ],
     egress: [

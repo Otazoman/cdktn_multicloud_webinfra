@@ -51,6 +51,8 @@ export interface GcpAlertPolicyDefinition {
   displayName: string;
   /** The MQL (Monitoring Query Language) or PromQL/Filter based condition string. */
   combiner: "AND" | "OR" | "AND_WITH_MATCHING_RESOURCE";
+  /** Shown in the notification and the incident. Omitted: no severity */
+  severity?: "CRITICAL" | "ERROR" | "WARNING";
   /**
    * Log-match condition instead of a threshold: notifies on each log entry
    * matching this Logging filter (at most once per 5 minutes; closed after
@@ -61,14 +63,8 @@ export interface GcpAlertPolicyDefinition {
   conditionFilter?: string;
   /** Duration over which the condition must be met before triggering (e.g., "60s", "300s"). */
   duration?: string;
-  /** Comparison operation (e.g., "COMPARISON_GT", "COMPARISON_LT"). */
-  comparison?:
-    | "COMPARISON_GT"
-    | "COMPARISON_GE"
-    | "COMPARISON_LT"
-    | "COMPARISON_LE"
-    | "COMPARISON_EQ"
-    | "COMPARISON_NE";
+  /** Comparison operation. Threshold conditions support only these two. */
+  comparison?: "COMPARISON_GT" | "COMPARISON_LT";
   /** The value to compare the time series against. */
   thresholdValue?: number;
   /** How the time series are aligned / reduced. Default: ALIGN_RATE over 60s. */
@@ -232,6 +228,7 @@ export class GcpMonitoringResources extends Construct {
             project: config.projectId,
             displayName: policyDef.displayName,
             combiner: policyDef.combiner,
+            severity: policyDef.severity,
             notificationChannels:
               targetChannels.length > 0 ? targetChannels : undefined,
             conditions: policyDef.logMatchFilter

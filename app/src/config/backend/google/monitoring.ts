@@ -116,6 +116,7 @@ export const googleAlertingConfig: {
       displayName: name,
       fromStage,
       combiner: "OR" as const,
+      severity: "WARNING" as const,
       conditionFilter:
         `metric.type="logging.googleapis.com/user/${name}" AND ` +
         `resource.type="${resourceType}"`,
@@ -131,6 +132,7 @@ export const googleAlertingConfig: {
       displayName: "cloud-sql-disk-utilization",
       dbs: true,
       combiner: "OR" as const,
+      severity: "WARNING" as const,
       conditionFilter:
         'metric.type="cloudsql.googleapis.com/database/disk/utilization" AND ' +
         'resource.type="cloudsql_database"',
@@ -149,6 +151,7 @@ export const googleAlertingConfig: {
       displayName: `${lb}-5xx`,
       loadBalancer: lb,
       combiner: "OR" as const,
+      severity: "WARNING" as const,
       conditionFilter:
         'metric.type="loadbalancing.googleapis.com/https/external/regional/request_count" AND ' +
         'resource.type="http_external_regional_lb_rule" AND ' +
@@ -176,6 +179,7 @@ export const googleAlertingConfig: {
       displayName: `${lb}-latency`,
       loadBalancer: lb,
       combiner: "OR" as const,
+      severity: "WARNING" as const,
       conditionFilter:
         'metric.type="loadbalancing.googleapis.com/https/external/regional/total_latencies" AND ' +
         'resource.type="http_external_regional_lb_rule" AND ' +
@@ -194,12 +198,13 @@ export const googleAlertingConfig: {
     // match). A build log ends with "DONE" when it succeeds and has lines
     // starting with "ERROR" when it fails
     ...[
-      { name: "cloud-build-succeeded", filter: 'resource.type="build" AND textPayload="DONE"' },
-      { name: "cloud-build-failed", filter: 'resource.type="build" AND textPayload=~"^ERROR"' },
-    ].map(({ name, filter }) => ({
+      { name: "cloud-build-succeeded", filter: 'resource.type="build" AND textPayload="DONE"', severity: undefined },
+      { name: "cloud-build-failed", filter: 'resource.type="build" AND textPayload=~"^ERROR"', severity: "WARNING" as const },
+    ].map(({ name, filter, severity }) => ({
       displayName: name,
       cicd: true,
       combiner: "OR" as const,
+      severity,
       logMatchFilter: filter,
       notify: ["ops"],
     })),

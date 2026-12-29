@@ -50,6 +50,8 @@ Directory: `src/config/backend/aws/`. `common.ts` and `albs.ts` are in `src/conf
 
 Only PostgreSQL (5432) is opened in `myaws-db-sg`.
 
+`myaws-ec2-sg` of the work VM accepts only SSH (22) from its VPC and ICMP from the VPCs of the three clouds. Changes of `ingress` are ignored on an existing group (the EC2 Instance Connect rule is added by a separate resource); they take effect when the group is created again.
+
 ## EC2 (`ec2.ts`, `ec2Configs[]`, feature `vms`)
 
 | Item | Description | Allowed values | Default | Notes |

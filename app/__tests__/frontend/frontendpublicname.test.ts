@@ -313,6 +313,7 @@ describe("certificate expiry monitoring", () => {
     expect(uptime).toHaveLength(1);
     expect(uptime[0][1].http_check.validate_ssl).toBe(true);
     const policies = resourcesOf(synth, "google_monitoring_alert_policy");
+    expect(policies[0][1].severity).toBe("ERROR");
     expect(policies).toHaveLength(1);
     expect(policies[0][1].conditions[0].condition_threshold.threshold_value).toBe(30 * 86400);
   });
