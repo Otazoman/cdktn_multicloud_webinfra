@@ -110,7 +110,8 @@ export function createAwsApiWebAcl(scope: Construct, provider: AwsProvider, para
   const acl = new Wafv2WebAcl(scope, "api-web-acl", {
     provider,
     name: params.name,
-    description: "WAF of the API (FEAT-11)",
+    // AWS refuses parentheses in the description
+    description: "WAF of the API - FEAT-11",
     scope: "REGIONAL",
     defaultAction: { allow: {} },
     rule: rules as any,
@@ -159,7 +160,8 @@ export function createAwsFrontendWebAcl(
   const acl = new Wafv2WebAcl(scope, "frontend-web-acl", {
     provider,
     name: params.name,
-    description: "WAF of the frontend (FEAT-11)",
+    // AWS refuses parentheses in the description
+    description: "WAF of the frontend - FEAT-11",
     scope: "CLOUDFRONT",
     defaultAction: { allow: {} },
     rule: [rule] as any,
