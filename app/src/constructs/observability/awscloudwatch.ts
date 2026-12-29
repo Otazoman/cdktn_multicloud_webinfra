@@ -86,6 +86,12 @@ export interface AwsMetricAlarmDefinition {
   okActions?: string[];
   /** The description for the alarm. */
   alarmDescription?: string;
+  /**
+   * How a period without data counts: "missing", "ignore", "breaching" or
+   * "notBreaching". Unset: the CloudWatch default ("missing"), so the alarm
+   * keeps its last state while no data arrives.
+   */
+  treatMissingData?: "missing" | "ignore" | "breaching" | "notBreaching";
 }
 
 /**
@@ -232,6 +238,7 @@ export class AwsCloudWatchResources extends Construct {
             alarmActions: alarmDef.alarmActions,
             okActions: alarmDef.okActions,
             alarmDescription: alarmDef.alarmDescription,
+            treatMissingData: alarmDef.treatMissingData,
           },
         );
 

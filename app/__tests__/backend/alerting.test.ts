@@ -677,6 +677,16 @@ describe("api-errors alerts are created from build stage 3 (fromStage)", () => {
     const apiFilter = resourcesOf(synth, "aws_cloudwatch_log_metric_filter").find((f) => f.name === "api-errors");
     expect(apiFilter.pattern).toBe('"failed" -"Replication check failed" -"Journal pruning failed"');
   }, 120000);
+
+  test("at build stage 3: the AWS log alarms treat a period without data as normal, the ALB 5xx alarm sets nothing", () => {
+    const alarms = resourcesOf(synthAt("3"), "aws_cloudwatch_metric_alarm");
+    for (const name of ["api-errors", "journal-prune-failed", "replication-check-failed"]) {
+      expect(alarms.find((a) => a.alarm_name === name)?.treat_missing_data).toBe("notBreaching");
+    }
+    const elb5xx = alarms.find((a) => a.alarm_name === "plain-http-alb-elb-5xx");
+    expect(elb5xx).toBeDefined();
+    expect(elb5xx.treat_missing_data).toBeUndefined();
+  }, 120000);
 });
 
 describe("replication monitoring (FEAT-06, src/config/backend/replicationmonitoring.ts)", () => {
