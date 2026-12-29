@@ -41,6 +41,20 @@ test("AWS: the ECS security group accepts the API port from the ALB only", () =>
   expect(ecsSg.ingress[0].security_groups).toEqual(["${aws_security_group.awsSecurityGroup-alb-sg.id}"]);
 });
 
+test("AWS: the work VM accepts SSH from its VPC and ICMP from the three clouds only", () => {
+  const vmSg = resourcesOf(synth, "aws_security_group").find((sg) => sg.name === "myaws-ec2-sg");
+  expect(vmSg.ingress).toHaveLength(2);
+  expect(vmSg.ingress).toEqual([
+    expect.objectContaining({ protocol: "tcp", from_port: 22, to_port: 22, cidr_blocks: ["10.0.0.0/16"] }),
+    expect.objectContaining({
+      protocol: "icmp",
+      from_port: -1,
+      to_port: -1,
+      cidr_blocks: ["10.0.0.0/16", "10.1.0.0/16", "10.2.0.0/16"],
+    }),
+  ]);
+});
+
 test("AWS: the ECS tasks get no public IP", () => {
   resourcesOf(synth, "aws_ecs_service").forEach((service) =>
     expect(service.network_configuration.assign_public_ip).toBe(false),

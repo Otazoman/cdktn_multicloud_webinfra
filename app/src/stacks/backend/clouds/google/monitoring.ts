@@ -60,6 +60,7 @@ export function createGoogleMonitoring(ctx: GoogleBuildContext): void {
           return {
             displayName: `${target.lbName}-uptime`,
             combiner: "OR" as const,
+            severity: "WARNING" as const,
             conditionFilter:
               'metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND ' +
               `metric.label.check_id="${check.uptimeCheckId}" AND resource.type="uptime_url"`,

@@ -178,6 +178,7 @@ export function createFrontendGoogleSslMonitoring(
       project: PROJECT_NAME,
       displayName: `${host.hostName} SSL certificate expires soon`,
       combiner: "OR",
+      severity: "ERROR",
       notificationChannels: channels.map((channel) => channel.name),
       conditions: [
         {

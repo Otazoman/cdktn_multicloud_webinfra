@@ -361,6 +361,13 @@ describe("configured alerts (src/config/backend/<cloud>/monitoring.ts)", () => {
       "run-regional-http-lb-5xx",
       "run-regional-http-lb-latency",
     ]);
+    // Every problem has a severity; a successful build has none
+    for (const p of policies) {
+      expect([p.display_name, p.severity]).toEqual([
+        p.display_name,
+        p.display_name === "cloud-build-succeeded" ? undefined : "WARNING",
+      ]);
+    }
     const latency = policies.find((p) => p.display_name === "run-regional-http-lb-latency");
     expect(latency.conditions[0].condition_threshold.filter).toContain("regional/total_latencies");
     expect(latency.conditions[0].condition_threshold.aggregations[0].per_series_aligner).toBe(
@@ -511,6 +518,7 @@ describe("uptime checks of /readyz (src/config/backend/<cloud>/monitoring.ts upt
       const policy = resourcesOf(synth, "google_monitoring_alert_policy").find(
         (p) => p.display_name === "run-regional-http-lb-uptime",
       );
+      expect(policy.severity).toBe("WARNING");
       const condition = policy.conditions[0].condition_threshold;
       expect(condition.filter).toContain("uptime_check/check_passed");
       expect(condition.filter).toContain(
