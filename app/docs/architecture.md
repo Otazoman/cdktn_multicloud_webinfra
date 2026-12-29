@@ -4,6 +4,14 @@
 
 For the meaning of every setting, see the [configuration reference](configuration/README.md).
 
+## Diagram
+
+![Diagram of the three clouds. Route 53 sends each user to one cloud, and all writes go over the VPN to the primary database](images/architecture.png)
+
+- The diagram shows all three clouds and the VPN enabled. The primary is on AWS as an example.
+- Green lines are writes. Dashed lines are replication between the databases.
+- Reads stay within the same cloud and do not use the VPN.
+
 ## Layers
 
 ```text
