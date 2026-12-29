@@ -154,7 +154,7 @@
 - `api.google.disabledRules`（既定は `942290` と `942550`）のルールは、ルールセットから外します（`opt_out_rule_ids`）。どちらも普通の GraphQL のリクエストに一致するためです。
 - `api.google.rateLimit`（既定は `true`。`enabled` のときだけ効きます）で、2 つの回数制限を ON/OFF します。
 - 回数制限が ON のとき、フロントエンドのグローバルな API のバックエンドサービスは、リクエストに `X-Client-Ip: {client_ip_address}` を足します。
-- 事前定義のルールセットがリージョナルなポリシーで動くことは、dev で確認済みです（2026-12-29、記録だけのモード）。
+- 事前定義のルールセットは、リージョナルなポリシーで動きます（dev、2026-12-29、記録だけのモード）。
 
 ## CI/CD（`cicd.ts`、`googleCicdConfigs[]`、機能 `cicd`）
 
@@ -168,7 +168,7 @@
 | `cloudbuildPrivatePool.peeredNetworkIpRange` | ピアリング内の範囲 | CIDR または空 | provider が選ぶ | |
 | `githubTrigger.build` | トリガーを作る | `boolean` | — | |
 | `githubTrigger.name`、`key` | トリガーの名前、アドレスのキー | 文字列 | **必須**、key = `name` | |
-| `githubTrigger.connectionName` | Cloud Build の GitHub 接続（第 2 世代） | 名前 | **必須** | deploy の前に gcloud で作って承認する。リージョンは `cloudbuildPrivatePool.location`（[getting-started.ja.md](../getting-started.ja.md)） |
+| `githubTrigger.connectionName` | Cloud Build の GitHub 接続（第 2 世代） | 名前 | **必須** | deploy の前に gcloud で作って承認する。リージョンは `cloudbuildPrivatePool.location`（[getting-started/google.ja.md](../getting-started/google.ja.md#github-との接続)） |
 | `githubTrigger.repositoryName`、`remoteUri` | 接続に登録するリポジトリ | 名前、HTTPS の URL | `appRepository`（`src/config/backend/cicd.ts`） | |
 | `githubTrigger.filename` | リポジトリ内のビルドの定義 | パス | `cloudbuild.yaml` | |
 | `githubTrigger.serviceAccountId` | ビルドを実行するサービスアカウント（cdktn が作る） | 6〜30 文字 | `cloudbuild-deployer` | `logging.logWriter`、`cloudbuild.workerPoolUser`（プロジェクト）、`artifactregistry.writer`（リポジトリ）が付く |

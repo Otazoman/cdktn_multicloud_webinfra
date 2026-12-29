@@ -41,7 +41,7 @@ export interface FrontendZoneSettings {
 }
 
 /**
- * The API route of a site (API-23, app/docs/ai/feat05_frontend_design.md §16):
+ * The API route of a site (API-23, see docs/architecture.md, Design decisions):
  * each cloud's entry (CloudFront, global load balancer, Application Gateway)
  * forwards /api and /api/* to the API of the same cloud, without rewriting
  * the path, and adds the X-Origin-Verify header with ORIGIN_VERIFY_TOKEN

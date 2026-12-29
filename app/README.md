@@ -32,7 +32,7 @@ For the design, see [docs/architecture.md](docs/architecture.md),
 | `src/utils/` | Shared helpers (e.g. `addTerraformDependency`) |
 | `scripts/` | VM startup script and development tools (`scripts/dev/`) |
 | `__tests__/` | Tests, grouped by area (`base/`, `backend/`, `frontend/`, `config/`, `shared/`, `regression/`) |
-| `docs/` | Documentation (`docs/ai/` contains internal working notes) |
+| `docs/` | Documentation. `docs/ai/` is a pointer to the AI rules (`AGENTS.md`) |
 
 Data flows in one direction: `config` → `base` / `backend` / `frontend` / `shared` → `constructs`.
 The `base` and `frontend` stacks do not import from `src/stacks/backend/`; `src/shared/` is the only place both sides use.
@@ -49,7 +49,7 @@ The `base` and `frontend` stacks do not import from `src/stacks/backend/`; `src/
 | Containers | ECS (Fargate) | Cloud Run | Container Apps |
 | Load balancer | ALB | Cloud Load Balancing | Application Gateway |
 | DNS | Route 53 | Cloud DNS | Azure DNS / Private DNS |
-| CI/CD | CodeBuild + ECR | Cloud Build + Artifact Registry | Container Registry (ACR, private endpoint); Azure DevOps pipelines planned |
+| CI/CD | CodeBuild + ECR | Cloud Build + Artifact Registry | Container Registry (ACR, private endpoint); Azure DevOps pipelines |
 | Monitoring | CloudWatch | Cloud Monitoring | Azure Monitor |
 | Frontend (static sites; public name on Route 53 with weighted records) | CloudFront + S3 | Cloud Storage + global load balancer | Blob static website + Application Gateway |
 
@@ -62,8 +62,8 @@ Run inside the container from this directory.
 | `npm install` | Install dependencies |
 | `cdktn get` | Generate the provider bindings of `cdktf.json` into `.gen/` (Azure DevOps). Run after `npm install` and after changing `cdktf.json` |
 | `cdktn synth` | Generate Terraform configuration into `cdktf.out/` |
-| `cdktn diff base backend frontend` | Show the plan of the three stacks |
-| `cdktn deploy base backend frontend` | Apply (`base` first; see [docs/operations.md](docs/operations.md), "Stacks") |
+| `cdktn diff <stack>` | Show the plan of one stack: `cdktn diff base`, `cdktn diff backend` or `cdktn diff frontend`. Only the first stack name is used |
+| `cdktn deploy base backend frontend` | Apply (`base` first; see [docs/operations.md](docs/operations.md), "Before you start: open the shell") |
 | `cdktn destroy frontend backend base` | Delete all resources (see [docs/operations.md](docs/operations.md)) |
 | `CDKTN_STACKS=base,frontend cdktn deploy base frontend` | Apply the frontend only (it needs only `base`) |
 | `CDKTN_STACKS=base,frontend cdktn destroy frontend base` | Delete the frontend only |
@@ -91,5 +91,4 @@ secrets in plain text — keep it out of version control and back it up securely
 The same directory keeps two settings files of the environment, read at
 every synthesis: `build-stage.json` (`npm run build-stage`,
 docs/operations.md) and `parent-dns.json` (the parent zone that cdktn
-writes the NS records into; docs/getting-started.md, "Public DNS sub-domain
-delegation").
+writes the NS records into; docs/getting-started/dns.md, "Delegate the public DNS subdomains").

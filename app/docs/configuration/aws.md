@@ -194,7 +194,7 @@ git show <commit>^:app/src/config/backend/aws/aurorards/postgresparameters.ts > 
 - `api.aws.rateLimit` (default `true`, used only with `enabled`) adds two rate rules that answer **429**: the login path (`/auth/login`, `api.rateLimits.login`) and all requests (`api.rateLimits.all`). Both count per client address over `api.rateLimits.windowSeconds`, and only requests with the `X-Origin-Verify` header.
 - The managed rule groups `CommonRuleSet`, `KnownBadInputsRuleSet` and `SQLiRuleSet` follow `api.managedRules` (`"log"` or `"block"`). `SizeRestrictions_BODY` only counts, because the API accepts 100 KB bodies.
 - With `rateLimit`, the frontend's `/api` behaviors run the CloudFront function `<PROJECT_NAME>-aws-api-client-ip-function`, which sets `X-Client-Ip` to the viewer's address.
-- Cost: a web ACL costs a monthly fee plus per rule and per million requests (see `docs/ai/feat11_waf_design.md` §6 for the prices checked on 2026-12-27).
+- Cost: a web ACL costs a monthly fee, plus a fee per rule and per million requests. Prices checked on 2026-12-27 (US dollars): web ACL 5 per month, rule 1 per month, 0.6 per million requests. From 2027-02-01 the price becomes 0.01 per protected resource per hour, plus the per-request fee.
 
 ## CI/CD (`cicd.ts`, `awsCicdConfigs[]`, feature `cicd`)
 
@@ -207,7 +207,7 @@ git show <commit>^:app/src/config/backend/aws/aurorards/postgresparameters.ts > 
 | `codebuild.computeType`, `image`, `type`, `privilegedMode` | Build environment | e.g. `BUILD_GENERAL1_SMALL`; image; `LINUX_CONTAINER`; `boolean` | **Required** | `privilegedMode` is needed for Docker builds |
 | `codebuild.securityGroupNames`, `subnetNames` | VPC placement | names | **Required** | |
 | `codebuild.repositoryUrl` | Source repository | URL | `appRepositoryUrl` (`src/config/backend/cicd.ts`) | |
-| `codebuild.codeConnectionName` | Name of the CodeConnections connection to GitHub (`AVAILABLE`) | name, `byEnv` | `multicloud-github` | Created and approved before the deploy ([getting-started.md](../getting-started.md)). The ARN is looked up by name at plan time (the plan fails if no such connection exists). When set: the source is read through it, a webhook starts the build on pushes to `cicdTrigger.branches`, and the service role gets `codeconnections:*` on it. Empty: warning, no webhook |
+| `codebuild.codeConnectionName` | Name of the CodeConnections connection to GitHub (`AVAILABLE`) | name, `byEnv` | `multicloud-github` | Created and approved before the deploy ([getting-started/aws.md](../getting-started/aws.md#connect-to-github)). The ARN is looked up by name at plan time (the plan fails if no such connection exists). When set: the source is read through it, a webhook starts the build on pushes to `cicdTrigger.branches`, and the service role gets `codeconnections:*` on it. Empty: warning, no webhook |
 | `codebuild.environmentVariables` | Plain-text variables | `{ name, value }[]` | — | |
 | `codebuild.serviceRoleName` | IAM role | name in `iam.ts` | **Required** | |
 | `codebuild.cloudwatchLogGroupName` | Log group | name in `cloudwatchlogs.ts` | — | |

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// WAF and rate limits (FEAT-11, app/docs/ai/feat11_waf_design.md §2).
+// WAF and rate limits (FEAT-11, see docs/architecture.md, Design decisions).
 //
 // The switches and limits of the web application firewalls. Values only: the
 // checks are in src/shared/waf.ts, the resources in src/stacks/backend/clouds/

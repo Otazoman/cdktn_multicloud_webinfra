@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Delegation of the public DNS zones from the parent zone
-// (docs/getting-started.md, "Parent zone delegation")
+// (docs/getting-started/dns.md)
 //
 // The public zones of the clouds (PUBLIC_DOMAIN of src/config/shared/<cloud>/common.ts,
 // features.dns) are sub-domains of a parent zone in Route 53 of another AWS

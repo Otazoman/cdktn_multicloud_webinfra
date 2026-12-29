@@ -6,7 +6,7 @@ import { PROJECT_NAME } from "../../shared/google/common";
  *
  * cdktn creates each secret with a dummy first version (initialValue). The
  * real value is added as a new version from the work VM with gcloud
- * (docs/operations.md, "Secrets"); Terraform keeps only the first version.
+ * (docs/operations.md, "Set or change the database passwords"); Terraform keeps only the first version.
  */
 export const googleSecretsConfig = {
   project: PROJECT_NAME,

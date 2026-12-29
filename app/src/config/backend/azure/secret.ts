@@ -9,7 +9,7 @@ import { envList } from "../../../utils/env";
  *
  * The vault is reachable only through its private endpoint, so cdktn creates
  * the vault and the access only, not the secrets. The secrets are created
- * from the Azure work VM with the Azure CLI (docs/operations.md, "Secrets").
+ * from the Azure work VM with the Azure CLI (docs/operations.md, "Set or change the database passwords").
  */
 export const azureKeyVaultConfig = {
   /**

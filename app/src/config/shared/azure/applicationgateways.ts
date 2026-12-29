@@ -82,7 +82,7 @@ export const API_GATEWAY_WAF: AzureAppGwConfig["wafConfig"] = {
   ruleSetType: "Microsoft_DefaultRuleSet",
   ruleSetVersion: "2.2",
   // Managed rules that refuse correct requests of the app, turned off one by
-  // one (docs/operations.md "WAF of the Azure API"). Rule group and IDs as in
+  // one (docs/operations.md "When the WAF blocks a normal request"). Rule group and IDs as in
   // the WAF log, e.g. { "SQLI": ["942100"] } (DRS 2.2 rule group names)
   disabledRules: {},
   requestBodyCheck: true,

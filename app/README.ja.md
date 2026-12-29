@@ -28,7 +28,7 @@
 | `src/utils/` | 共通の補助関数（`addTerraformDependency` など） |
 | `scripts/` | VM の起動スクリプトと開発用のツール（`scripts/dev/`） |
 | `__tests__/` | テスト（`base/`、`backend/`、`frontend/`、`config/`、`shared/`、`regression/` に分けている） |
-| `docs/` | ドキュメント（`docs/ai/` は内部の作業メモ） |
+| `docs/` | ドキュメント。`docs/ai/` は AI のルール（`AGENTS.md`）への参照だけ |
 
 データは一方向に流れます: `config` → `base` / `backend` / `frontend` / `shared` → `constructs`。
 `base` と `frontend` は `src/stacks/backend/` を import しません。両方が使うものは `src/shared/` に置きます。
@@ -45,7 +45,7 @@
 | コンテナ | ECS（Fargate） | Cloud Run | Container Apps |
 | ロードバランサー | ALB | Cloud Load Balancing | Application Gateway |
 | DNS | Route 53 | Cloud DNS | Azure DNS / Private DNS |
-| CI/CD | CodeBuild + ECR | Cloud Build + Artifact Registry | Container Registry（ACR、プライベートエンドポイント）。Azure DevOps のパイプラインは予定 |
+| CI/CD | CodeBuild + ECR | Cloud Build + Artifact Registry | Container Registry（ACR、プライベートエンドポイント）。Azure DevOps のパイプライン |
 | 監視 | CloudWatch | Cloud Monitoring | Azure Monitor |
 | フロントエンド（静的サイト。公開の名前は Route 53 で重み付きのレコード） | CloudFront + S3 | Cloud Storage + グローバルのロードバランサー | Blob の静的 Web サイト + Application Gateway |
 
@@ -58,8 +58,8 @@
 | `npm install` | 依存パッケージをインストールする |
 | `cdktn get` | `cdktf.json` の provider のコードを `.gen/` に生成する（Azure DevOps）。`npm install` の後と、`cdktf.json` を変えた後に実行する |
 | `cdktn synth` | Terraform の設定を `cdktf.out/` に生成する |
-| `cdktn diff base backend frontend` | 3 つのスタックの plan を表示する |
-| `cdktn deploy base backend frontend` | 適用する（`base` を先に。[docs/operations.ja.md](docs/operations.ja.md) の「スタック」を参照） |
+| `cdktn diff <スタック>` | 1 つのスタックの plan を表示する。`cdktn diff base`、`cdktn diff backend`、`cdktn diff frontend` のように 1 回に 1 つ。2 つ目以降の名前は無視される |
+| `cdktn deploy base backend frontend` | 適用する（`base` を先に。[docs/operations.ja.md](docs/operations.ja.md) の「はじめに：作業用のシェルを開く」を参照） |
 | `cdktn destroy frontend backend base` | すべてのリソースを削除する（[docs/operations.ja.md](docs/operations.ja.md) を参照） |
 | `CDKTN_STACKS=base,frontend cdktn deploy base frontend` | frontend だけを適用する（`base` だけが必要） |
 | `CDKTN_STACKS=base,frontend cdktn destroy frontend base` | frontend だけを削除する |
@@ -81,4 +81,4 @@ npx ts-node scripts/dev/synthmatrixcli.ts compare cdktf.out/before.json cdktf.ou
 
 state は環境ごとにローカルに保存します（`state/<環境名>/base.tfstate`、`backend.tfstate`、`frontend.tfstate`、Git の管理外。古い `terraform.app.tfstate` を移す手順は docs/operations.ja.md を参照）。state には秘密の値が平文で含まれます。バージョン管理に入れず、安全な場所にバックアップしてください。
 
-同じディレクトリに、環境の設定ファイルが 2 つあります（合成のたびに読む）。`build-stage.json`（`npm run build-stage`、docs/operations.ja.md）と `parent-dns.json`（cdktn が NS レコードを書き込む親ゾーン。docs/getting-started.ja.md の「公開 DNS のサブドメインの委任」）です。
+同じディレクトリに、環境の設定ファイルが 2 つあります（合成のたびに読む）。`build-stage.json`（`npm run build-stage`、docs/operations.ja.md）と `parent-dns.json`（cdktn が NS レコードを書き込む親ゾーン。docs/getting-started/dns.ja.md の「自動で委任する」）です。

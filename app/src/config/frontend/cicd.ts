@@ -42,7 +42,7 @@ export interface FrontendCicdSettings {
     computeType: string;
     /**
      * CodeBuild image. The Node.js version of the build comes from the image: the
-     * image must offer Node.js 22 (docs/operations.md).
+     * image must offer Node.js 22.
      */
     image: string;
     /** Build definition in the repository */

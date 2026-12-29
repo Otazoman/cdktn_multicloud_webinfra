@@ -8,7 +8,7 @@
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
-| `RESOURCE_GROUP` | すべての Azure リソースのリソースグループ（バックエンドとフロントエンド） | 文字列 | `rg_multicloud` | 初回の deploy の前に必要です。cdktn は作りません。手で作ります: `az group create --name rg_multicloud --location "Japan East"`（[getting-started.ja.md](../getting-started.ja.md#azure) を参照） |
+| `RESOURCE_GROUP` | すべての Azure リソースのリソースグループ（バックエンドとフロントエンド） | 文字列 | `rg_multicloud` | 初回の deploy の前に必要です。cdktn は作りません。手で作ります: `az group create --name rg_multicloud --location "Japan East"`（[getting-started/azure.ja.md](../getting-started/azure.ja.md) を参照） |
 | `LOCATION` | リージョン | Azure のリージョンの表示名 | `Japan East` | |
 | `VNET_NAME` | 仮想ネットワークの名前 | 文字列 | `my-azure-vnet` | |
 | `PUBLIC_DOMAIN` | 公開 DNS のドメイン。Application Gateway のホスト名（`api.<ドメイン>`）と公開ゾーンはここから作られる | ドメインの文字列、`byEnv` | すべての環境で `azuretest.tohonokai.com` | `features.dns` を使うときだけ使われる |
@@ -172,9 +172,9 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 | `listeners[]` | リスナー | `{ name, names?, port, protocol: "Http" \| "Https", defaultBackendName?, sslCertificateName?, redirectToListener? }` | **必須** | `redirectToListener` は別のリスナーにリダイレクトする（HTTP → HTTPS）。`Https` には `sslCertificateName` が必要 |
 | `backends[]` | バックエンドプールと設定 | `{ name, names?, port, protocol, requestTimeout, hostName?, targetFqdns?, pickHostNameFromBackendAddress? }` | **必須** | `pickHostNameFromBackendAddress` の既定は `false`。`hostName` の既定はパブリック IP |
 | `pathRules[]` | パスでのルーティング | `{ name, paths, backendName }` | — | |
-| `wafConfig` | `{ enabled, firewallMode, ruleSetType?, ruleSetVersion?, disabledRules?, requestBodyCheck?, maxRequestBodySizeInKb?, requestBodyInspectLimitInKb?, fileUploadLimitInMb? }` | `Detection`、`Prevention` | `Microsoft_DefaultRuleSet`、`2.2` | `WAF_v2` のみ。代わりのルールセットは `OWASP`、`3.2` です。`disabledRules`：無効にする標準ルール。ルールグループごとにルールの番号を書く（既定：なし。[operations.ja.md](../operations.ja.md#azure-の-api-の-waf) を参照）。ポリシーの設定は指定したものだけを渡す。API の Gateway は、`Prevention`、`requestBodyCheck: true`、`maxRequestBodySizeInKb: 128`（API は 100 KB を受け付ける）。`Detection` のモードでは、カスタムの Block ルールはログに記録するだけなので、Gateway は何も拒否しない |
+| `wafConfig` | `{ enabled, firewallMode, ruleSetType?, ruleSetVersion?, disabledRules?, requestBodyCheck?, maxRequestBodySizeInKb?, requestBodyInspectLimitInKb?, fileUploadLimitInMb? }` | `Detection`、`Prevention` | `Microsoft_DefaultRuleSet`、`2.2` | `WAF_v2` のみ。代わりのルールセットは `OWASP`、`3.2` です。`disabledRules`：無効にする標準ルール。ルールグループごとにルールの番号を書く（既定：なし。[operations.ja.md](../operations.ja.md#waf-と回数制限を切り替える) を参照）。ポリシーの設定は指定したものだけを渡す。API の Gateway は、`Prevention`、`requestBodyCheck: true`、`maxRequestBodySizeInKb: 128`（API は 100 KB を受け付ける）。`Detection` のモードでは、カスタムの Block ルールはログに記録するだけなので、Gateway は何も拒否しない |
 | `wafCustomRules[]` | WAF のカスタムルール | `{ name, priority, ruleType: "MatchRule", action: "Allow" \| "Block" \| "Log", matchConditions }`。一致の条件は `selector?`、`transforms?`、`matchValues?` を取る（演算子 `Any` のときは省く） | — | `verifyOrigin` の名前と優先度 1、2 は使われている |
-| `verifyOrigin` | `X-Origin-Verify` ヘッダーのない要求を拒否する（FEAT-09 §2、§7） | `boolean` | 未指定：確認しない | `ORIGIN_VERIFY_TOKEN` と SKU `WAF_v2` が必要。そうでなければ Gateway は何も確認しない（synth が警告する）。2 つのカスタムの Block ルール、`OriginHeaderMissing`（優先度 1）と `OriginHeaderWrong`（優先度 2）が、ヘッダーがない要求か別の値の要求に 403 を返す。例外のパス（`apicontainer.ts` の `originVerify.exemptPaths`）は除く。API の両方の Gateway で `true`。[operations.ja.md](../operations.ja.md#azure-の-api-の-waf) を参照 |
+| `verifyOrigin` | `X-Origin-Verify` ヘッダーのない要求を拒否する | `boolean` | 未指定：確認しない | `ORIGIN_VERIFY_TOKEN` と SKU `WAF_v2` が必要。そうでなければ Gateway は何も確認しない（synth が警告する）。2 つのカスタムの Block ルール、`OriginHeaderMissing`（優先度 1）と `OriginHeaderWrong`（優先度 2）が、ヘッダーがない要求か別の値の要求に 403 を返す。例外のパス（`apicontainer.ts` の `originVerify.exemptPaths`）は除く。API の両方の Gateway で `true`。[operations.ja.md](../operations.ja.md#waf-と回数制限を切り替える) を参照 |
 | `wafLogs` | WAF のログを Log Analytics ワークスペースに送る（テーブル `AGWFirewallLogs`） | `boolean` | 未指定：ログなし | SKU `WAF_v2` と `azureMonitorConfig.isEnabled` が必要。カテゴリ `ApplicationGatewayFirewallLog` の診断設定を 1 つ作る（専用テーブル。メトリクスとアクセスログは送らない）。API の両方の Gateway で `true` |
 | `sslPolicyName` | 定義済みの TLS ポリシー | 文字列 | `Standard_v2` と `WAF_v2` は `AppGwSslPolicy20220101`（TLS 1.2 と 1.3）。`Basic` は `AppGwSslPolicy20170401S`（TLS 1.2） | 2022 のポリシーは `Standard_v2` か `WAF_v2` が必要です。既定を変えるときに指定します |
 | `sslCertificates[]` | リスナーの証明書 | `{ name, mode?, domains?, keyVaultCertificateName?, acmeServer?, renewalJobName?, data?, password? }` | — | `mode: "LETS_ENCRYPT"`: Let's Encrypt が発行し、更新ジョブ（下記）が Key Vault に自動で更新する。ゲートウェイは自分の ID で読む。`dnsConfig.subdomain` の公開ゾーン（`dns`）と Container Apps の環境が必要。Key Vault は `dbs` がなくても作られる。`acmeServer`: `production`（既定）か `staging`。`renewalJobName` は 32 文字まで、既定は `<PROJECT_NAME>-azure-cert-renew-<name>`（短縮）。`IMPORT` または省略: PFX ファイル `data` と `password`（`AZURE_APPGW_SSL_CERT_PASSWORD` から） |
@@ -203,7 +203,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 - `api.azure.rateLimit`（既定は `false`。`enabled` のときだけ効きます）は、ゲートウェイの WAF ポリシーに `RateLimitRule` のカスタムルールを 2 つ足します。オリジン用ヘッダーのルール（優先度 1 と 2）の後に来ます。`ApiLoginRateLimit`（優先度 3。リクエスト URI に `/auth/login` を含む）と、`ApiAllRateLimit`（優先度 4。すべてのクライアントアドレス）です。どちらも **Block** で、既定の 403 を返し、`X-Forwarded-For` で数えます。
 - 回数制限が ON のとき、フロントエンドの `/api` の書き換えが `X-Forwarded-For` にクライアントのアドレスを設定します。
 - `api.managedRules` は Azure には効きません。標準ルールは今までどおり Prevention（`API_GATEWAY_WAF`）です。
-- 回数制限のルールには最新の WAF エンジンが必要です。Microsoft の DRS 2.1 以降と CRS 3.2 以降が、このエンジンで動きます。このプロジェクトは DRS 2.2 を使っています。実際の Gateway ではまだ試していないため、先に dev で確かめてください。
+- 回数制限のルールには最新の WAF エンジンが必要です。Microsoft の DRS 2.1 以降と CRS 3.2 以降が、このエンジンで動きます。このプロジェクトは DRS 2.2 を使っています。回数制限のルールは、Azure の両方の Gateway で DRS 2.2 と一緒に動きます（dev、2026-12-29）。
 
 ## CI/CD（`cicd.ts`、`azureDevOpsAcrConfigs[]`、機能 `cicd`）
 
@@ -219,7 +219,7 @@ Azure のフロントエンドの設定（静的サイト、Application Gateway�
 
 ## CI/CD: Azure Pipelines（`src/config/shared/azure/cicd.ts`、`azureDevOpsConfig`、機能 `cicd`）
 
-パイプラインは、アプリのリポジトリ（`src/config/backend/cicd.ts`）の `azure-pipelines.yml` を、Managed DevOps Pool（Microsoft が必要なときに作り、VNet に接続するビルドのエージェント）で実行し、イメージを ACR に push して Container Apps を更新します。手作業（組織、プロジェクト、GitHub の接続、サービスプリンシパルのメンバー登録、リソースプロバイダー、DevOpsInfrastructure のオブジェクト ID）は [getting-started.ja.md](../getting-started.ja.md) にあります。`cdktn get`（`.gen/` の Azure DevOps の provider）が必要です。
+パイプラインは、アプリのリポジトリ（`src/config/backend/cicd.ts`）の `azure-pipelines.yml` を、Managed DevOps Pool（Microsoft が必要なときに作り、VNet に接続するビルドのエージェント）で実行し、イメージを ACR に push して Container Apps を更新します。手作業（組織、プロジェクト、GitHub の接続、サービスプリンシパルのメンバー登録、リソースプロバイダー、DevOpsInfrastructure のオブジェクト ID）は [getting-started/azure.ja.md](../getting-started/azure.ja.md#github-との接続) にあります。`cdktn get`（`.gen/` の Azure DevOps の provider）が必要です。
 
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
@@ -251,7 +251,7 @@ cdktn が設定するパイプラインの変数: `AZURE_CLIENT_ID`、`ACR_NAME`
 | `resourceGroupName`、`location` | | | **必須** | |
 | `logAnalyticsWorkspace` | `{ name, sku, retentionInDays }` | `sku`: `PerGB2018` | **必須** | |
 | `tableRetention` | テーブルごとの保存期間（deploy のたびに設定） | テーブル → 日数のマップ | ワークスペースの保存期間 | どのワークスペースにもあるテーブル: `ContainerAppConsoleLogs`、`ContainerAppSystemLogs` |
-| `deferredTableRetention` | テーブルごとの保存期間（最初のログで Azure が作るテーブル） | テーブル → 日数のマップ | ワークスペースの保存期間 | `AzureDiagnostics`（VPN ゲートウェイ）。Azure の VPN ゲートウェイと `logs` が有効なときだけ、構築の段階 3 から設定（operations.ja.md の「ログ」） |
+| `deferredTableRetention` | テーブルごとの保存期間（最初のログで Azure が作るテーブル） | テーブル → 日数のマップ | ワークスペースの保存期間 | `AzureDiagnostics`（VPN ゲートウェイ）。Azure の VPN ゲートウェイと `logs` が有効なときだけ、構築の段階 3 から設定（[common.ja.md](common.ja.md#ログ) を参照） |
 | `applicationInsightsName` | Application Insights | 文字列 | **必須** | |
 | `actionGroups[]` | 通知先 | `{ key, name, shortName, emailReceivers: [{ name, emailAddress, useCommonAlertSchema }] }` | `ALERT_EMAILS` を使う `ops` | `features.alerting` のときだけ作る。`key` で参照する |
 | `tags` | タグ | マップ | — | |

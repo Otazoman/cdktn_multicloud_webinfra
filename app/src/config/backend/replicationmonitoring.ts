@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Replication monitoring (FEAT-06, API-20a;
-// docs/ai/feat06_replication_monitoring_design.md §3–§5)
+// see docs/architecture.md, Design decisions)
 //
 // The thresholds and the replication check job of every cloud:
 // - the job runs `node dist/replication-check.js` (application
