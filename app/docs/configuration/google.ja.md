@@ -151,9 +151,10 @@
 
 - `api.google.enabled`（既定は `false`）で、リージョナルの Cloud Armor ポリシー `<PROJECT_NAME>-google-armor-policy-api-<LB 名>` を作り、`verifyOrigin: true` の作られるロードバランサー（`src/config/shared/google/cloudloadbalancing.ts`）のリージョナルなバックエンドサービスに付けます。GLOBAL のロードバランサーはヘッダーを確認できないため、ポリシーは付けません。
 - ルールは優先度の順に、事前定義の WAF ルールセット `sqli-v422-stable` と `xss-v422-stable`（感度 1。優先度 1000 と 1001。`managedRules: "log"` のときは preview、つまり記録だけ）、ログインの回数制限（2000）、すべてのリクエストの回数制限（3000）、既定のルール（許可）です。回数制限は超えると **429** を返し、`X-Client-Ip` ヘッダーで数えます。
+- `api.google.disabledRules`（既定は `942290` と `942550`）のルールは、ルールセットから外します（`opt_out_rule_ids`）。どちらも普通の GraphQL のリクエストに一致するためです。
 - `api.google.rateLimit`（既定は `true`。`enabled` のときだけ効きます）で、2 つの回数制限を ON/OFF します。
 - 回数制限が ON のとき、フロントエンドのグローバルな API のバックエンドサービスは、リクエストに `X-Client-Ip: {client_ip_address}` を足します。
-- 未確認: このプロジェクトで、事前定義のルールセットがリージョナルなポリシーで使えること。`managedRules: "block"` にする前に、`terraform plan` と最初のリクエストで確かめてください。
+- 事前定義のルールセットがリージョナルなポリシーで動くことは、dev で確認済みです（2026-12-29、記録だけのモード）。
 
 ## CI/CD（`cicd.ts`、`googleCicdConfigs[]`、機能 `cicd`）
 

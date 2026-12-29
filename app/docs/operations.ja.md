@@ -275,6 +275,7 @@ API には、各クラウドで Web アプリケーションファイアウォ�
 | `api.google.enabled` | `true` で、オリジン用ヘッダーを確認する API のリージョナルなロードバランサーに Cloud Armor のポリシーを付けます |
 | `api.azure.enabled` | API の Application Gateway の SKU を決めます。`true` は WAF_v2、`false` は Standard_v2 です。Azure の回数制限には `true` が必要です |
 | `api.<cloud>.rateLimit` | `true` で、そのクラウドの回数制限のルールを作ります（そのクラウドの WAF が ON のときだけ効きます） |
+| `api.google.disabledRules` | 正しいリクエストに一致するため、Google で外す標準ルール。番号はログにあるもの（`preconfiguredExprIds`）。既定は `942290` と `942550`（普通の GraphQL のリクエストに一致する） |
 | `api.managedRules` | `"log"` は標準ルールの一致を記録するだけです（AWS と Google）。`"block"` は一致したリクエストを拒否します |
 | `api.rateLimits` | `windowSeconds`（60 か 300）、`all`（すべての API パスの、期間ごとの上限）、`login`（ログインのパスの、期間ごとの上限。`all` 以下）。AWS で使える上限は 10 以上です |
 
@@ -301,7 +302,7 @@ WAF と回数制限には、`.env.<env>` の `ORIGIN_VERIFY_TOKEN` が必要で�
 ### ログから block へ
 
 1. `managedRules: "log"` で deploy して、アプリを使います。上のメトリクスやログで、正しいリクエストへの一致を確認します。
-2. ログに正しいリクエストへの一致があるときは、まだ `"block"` にしないでください。設定ファイルには、AWS と Google のルールごとの例外がまだありません。そのため、正しいリクエストも拒否されます。例外を追加する前に、管理者に相談してください。
+2. ログに正しいリクエストへの一致があるときは、まだ `"block"` にしないでください。Google では、そのルールの番号を `api.google.disabledRules` に足し、backend スタックを deploy して、もう一度確かめます。ログに出るのは最初に一致したルールだけなので、別のルールが隠れていることがあります。AWS には、ルールごとの例外の設定がまだありません。管理者に相談してください。
 3. `managedRules: "block"` にして backend スタックを deploy します。アプリをもう一度確認します。
 
 回数制限は、すぐに拒否します。期間内の上限は、クライアントの IP アドレスごとに数えます。上限を超えたクライアントには **429 Too Many Requests** が返ります（Azure は、既定では 403 です）。ほかのクライアントには影響しません。同じ IP アドレスの後ろにいる利用者（会社のネットワークなど）は、上限を共有します。上限が低すぎると正しい利用者が拒否されるため、値を下げる前に一致を確認してください。
