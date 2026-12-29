@@ -84,6 +84,9 @@ export function createAzureDevOpsPipeline(
       override: {
         batch: false,
         branchFilter: [{ include: config.branches }],
+        // Azure DevOps always returns one empty path filter; without it every
+        // plan shows a change. No filter means every path triggers a build, as before.
+        pathFilter: [{}],
       },
     },
     repository: {

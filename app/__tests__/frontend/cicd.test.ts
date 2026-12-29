@@ -101,6 +101,7 @@ describe("each cloud alone", () => {
     const synth = synthCicd(onlyCloud("azure"));
     expect(one(synth, "azuredevops_build_definition")).toBeDefined();
     expect(one(synth, "azuredevops_serviceendpoint_azurerm")).toBeDefined();
+    expect(first(first(one(synth, "azuredevops_build_definition").ci_trigger).override).path_filter).toEqual([{}]);
     expect(resourcesOf(synth, "aws_codebuild_project")).toEqual({});
     expect(resourcesOf(synth, "google_cloudbuild_trigger")).toEqual({});
   });

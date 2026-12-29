@@ -121,5 +121,7 @@ export function createAzureCertEnvironment(
     // is "log-analytics" (azurerm 5.14.0), so set both or neither.
     logsDestination: params.logAnalyticsWorkspaceId ? "log-analytics" : undefined,
     logAnalyticsWorkspaceId: params.logAnalyticsWorkspaceId,
+    // Azure adds this profile by itself; writing it avoids an in-place change in every plan
+    workloadProfile: [{ name: "Consumption", workloadProfileType: "Consumption" }],
   });
 }

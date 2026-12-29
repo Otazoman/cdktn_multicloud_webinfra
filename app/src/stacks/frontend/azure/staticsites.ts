@@ -518,6 +518,8 @@ function createLetsEncryptCertificate(
       location: net.location,
       resourceGroupName: net.resourceGroupName,
       containerAppEnvironmentId: certEnvironment.id,
+      // The frontend environment has the Consumption profile (createAzureCertEnvironment)
+      workloadProfileName: "Consumption",
       image: azureCertRenewalConfig.image,
       cpu: azureCertRenewalConfig.cpu,
       memory: azureCertRenewalConfig.memory,
