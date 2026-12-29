@@ -641,7 +641,7 @@ cdktn deploy base backend frontend
 
 - Alert settings: `src/config/backend/aws/monitoring.ts`, `src/config/backend/google/monitoring.ts`, `src/config/backend/azure/monitoring.ts`, and `src/config/frontend/notification.ts`. To turn one alarm off, set `enabled: false` on its entry. To turn off a cloud's alerts, disable its `alerting` feature in `src/config/commonsettings.ts`.
 - The replication check reads the state of its own node. Thresholds: `src/config/backend/replicationmonitoring.ts` (1 GiB retained WAL, 10 minutes without a message, 80 % disk).
-- AWS: a log-based alarm can stay in ALARM after recovery. Its metric receives values only on failures, so after recovery no data arrives and the alarm keeps its last state. Check the state and the log (steps 1 and 2). A second failure in that time sends no new mail.
+- AWS: a log-based alarm treats a 5-minute period with no log line as normal, so it returns to OK by itself after recovery, and the next failure sends a new mail. It also shows OK when no log arrives at all, so look at the log when in doubt (step 2).
 - Measured (dev, 2026-12-29): replication is visible on the other clouds in about 50 to 120 ms. A stopped API left public DNS about 1 minute 40 seconds later and came back about 1 minute 20 seconds after recovery.
 
 ## SNS subscriptions (AWS)
@@ -788,6 +788,7 @@ Use this when `scripts/run-pipelines.sh` cannot run. Each pipeline must succeed,
 
 - stg and prod are not built yet. Before prod: change the database admin password from the sample, decide on the WAF, and check the connection numbers. `max_connections` 100 on Google Cloud and Azure leaves about 10 to 15 connections at the largest scale.
 - The TLS connection from the API to the database is `require`. The certificate is not verified.
+- The automatic return of the AWS log alarms to OK has not been checked on a real environment yet. Check it at the next build.
 - Azure: the Let's Encrypt renewal before expiry has not run yet. It needs 60 days.
 - No MySQL.
 - A forced switchover does not repair nodes that missed writes. See [the forced switchover](#when-the-primary-node-stops-forced-switchover) and the application repository's operations guide.
