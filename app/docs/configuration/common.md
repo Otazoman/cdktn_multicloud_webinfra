@@ -13,7 +13,7 @@ One container (and one `.env.<env>`) per environment; the environment is chosen 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
 | `DEPLOY_ENV` (environment variable) | Environment to deploy | `dev`, `stg`, `prod` (the list `ENVIRONMENTS` in `src/config/environment.ts`) | **Required** | Unset or unknown value stops synth. Set by `compose.yaml` |
-| `CDKTN_STACKS` (environment variable, set on the command line) | Stacks that `app.ts` synthesizes: comma-separated names of `base`, `backend`, `frontend` | Not required. Default: all three stacks | Set per command, e.g. `CDKTN_STACKS=base,frontend cdktn deploy base frontend`. Not in `.env.<env>`. An unknown name stops synth. See [operations.md](../operations.md), "Stacks" |
+| `CDKTN_STACKS` (environment variable, set on the command line) | Stacks that `app.ts` synthesizes: comma-separated names of `base`, `backend`, `frontend` | Not required. Default: all three stacks | Set per command, e.g. `CDKTN_STACKS=base,frontend cdktn deploy base frontend`. Not in `.env.<env>`. An unknown name stops synth. See [operations.md](../operations.md#before-you-start-open-the-shell), the stack table |
 | `ENVIRONMENTS` | List of environment names | array of strings | `["dev", "stg", "prod"]` | To add an environment: add it here, create `.env.<name>`, then fill every `byEnv` that has no `default` (a type error shows where) |
 | `byEnv({...})` | Value per environment | Either all environments (`{ dev, stg, prod }`) or `{ default, <env>?: ... }` | — | Evaluated when the config file is loaded |
 | `envScopedName(base, { hyphen })` | Name that must be unique per environment | `hyphen: false` for names that do not allow `-` | `hyphen: true` | `dev` keeps `base`; other environments get `-<env>` (or `<env>`). Used for Key Vault, ACR, Azure DB servers, Azure Files accounts |
@@ -88,7 +88,7 @@ Shared by the CI/CD of every cloud (feature `cicd`). The build definitions are i
 
 ## API container (`src/config/shared/apicontainer.ts`)
 
-Settings of the API container (FEAT-01 §9 #5), applied to the CI/CD deploy target of each cloud (ECS service, Cloud Run service, Container App) when the cloud's `dbs` feature is enabled. With `topology` `cluster` the nodes are the clouds whose `dbs` is enabled; with `independent` every cloud is a node alone (`PEER_NODES` empty). Each API gets `CLOUD_ID`, `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_SSLMODE`, `PEER_NODES` and `DB_<NODE>_HOST` as plain variables, and `DB_PASSWORD` and every `DB_<NODE>_PASSWORD` from its own cloud's `db-api-password` secret. `DB_HOST` is the endpoint of the cloud's own PostgreSQL database (Aurora cluster endpoint, Cloud SQL private IP, Azure FQDN; exactly one PostgreSQL database must be built on the cloud), so a cloud alone needs no VPN or private DNS; `DB_<NODE>_HOST` is the other node's private DNS name (ECS `secrets` with the execution role allowed to read it; Cloud Run secret references with the default compute service account allowed to read it; Container Apps Key Vault reference with a user-assigned identity, "Key Vault Secrets User").
+Settings of the API container, applied to the CI/CD deploy target of each cloud (ECS service, Cloud Run service, Container App) when the cloud's `dbs` feature is enabled. With `topology` `cluster` the nodes are the clouds whose `dbs` is enabled; with `independent` every cloud is a node alone (`PEER_NODES` empty). Each API gets `CLOUD_ID`, `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_SSLMODE`, `PEER_NODES` and `DB_<NODE>_HOST` as plain variables, and `DB_PASSWORD` and every `DB_<NODE>_PASSWORD` from its own cloud's `db-api-password` secret. `DB_HOST` is the endpoint of the cloud's own PostgreSQL database (Aurora cluster endpoint, Cloud SQL private IP, Azure FQDN; exactly one PostgreSQL database must be built on the cloud), so a cloud alone needs no VPN or private DNS; `DB_<NODE>_HOST` is the other node's private DNS name (ECS `secrets` with the execution role allowed to read it; Cloud Run secret references with the default compute service account allowed to read it; Container Apps Key Vault reference with a user-assigned identity, "Key Vault Secrets User").
 
 | Item | Description | Allowed values | Default | Notes |
 |---|---|---|---|---|
@@ -99,10 +99,10 @@ Settings of the API container (FEAT-01 §9 #5), applied to the CI/CD deploy targ
 | `database.privateDnsNames.<cloud>` | Private DNS name of each node's database, used by the other clouds' APIs (`DB_<NODE>_HOST`) | private DNS names | `aurora-postgres.aws.inner`, `cloudsql-postgres.google.inner`, `postgres-prod.azure.inner` | Cluster only; keep in line with the private DNS records |
 | `database.azurePrivateIp` | Private IP of the Azure database for a cluster without the private DNS | recorded with the build stage: `npm run build-stage -- 2 --azure-db-ip <ip>` (`state/<env>/build-stage.json`, read at every synthesis; `AZURE_DB_PRIVATE_IP` in the container environment overrides it) | — | Look it up after the first deploy: `az network private-dns record-set a list -g <resource group> --zone-name privatelink.postgres.database.azure.com --query '[].aRecords[0].ipv4Address' -o tsv` |
 | `passwordSecretKey` | Secret of the `app_api` password | key in `src/config/backend/<cloud>/secret.ts` | `db-api-password` | Same value on every cloud |
-| `azureSecretReady` | Reference the Key Vault secret from the Container App | build stage | on from stage 2 | Set by the build stage (`src/config/buildstage.ts`, `npm run build-stage -- 2` after the secret is set from the Azure VM; [operations.md](../operations.md), "Build an environment") |
+| `azureSecretReady` | Reference the Key Vault secret from the Container App | build stage | on from stage 2 | Set by the build stage (`src/config/buildstage.ts`, `npm run build-stage -- 2` after the secret is set from the Azure VM; [operations.md](../operations.md#build-an-environment)) |
 | `readinessProbe` | `/readyz` as readiness (ALB target groups, Cloud Run startup probe, Container Apps readiness probe) and `/healthz` as liveness | build stage | on at stage 3 | The placeholder images answer only `/`: `npm run build-stage -- 3` after CI/CD has deployed the API |
 
-| `journalPrune.enabled` | Scheduled job that deletes old write-journal rows (application `node dist/prune.js`), on every cloud with a database | build stage | on at stage 3 | Stage 3, after CI/CD has deployed the API, so that the jobs start with the API's image (created earlier, they would run the placeholder image until CI/CD updates them; operations, "Build an environment"). Azure also needs `azureSecretReady`. Google Cloud needs the Cloud Scheduler API |
+| `journalPrune.enabled` | Scheduled job that deletes old write-journal rows (application `node dist/prune.js`), on every cloud with a database | build stage | on at stage 3 | Stage 3, after CI/CD has deployed the API, so that the jobs start with the API's image (created earlier, they would run the placeholder image until CI/CD updates them; [operations.md](../operations.md#build-an-environment)). Azure also needs `azureSecretReady`. Google Cloud needs the Cloud Scheduler API |
 | `journalPrune.retentionDays` | `JOURNAL_RETENTION_DAYS` of the job | days | `30` | Also how long idempotency keys work |
 | `journalPrune.schedules.<cloud>` | Daily schedule per cloud, in each cloud's syntax | cron | AWS `cron(0 3 * * ? *)`, Google `20 3 * * *` (in `timeZone`), Azure `40 18 * * *` (UTC) | Different times per cloud; only the primary deletes |
 | `journalPrune.timeZone` | Time zone of the AWS and Google Cloud schedules | IANA name | `Asia/Tokyo` | Container Apps jobs use UTC |
@@ -115,7 +115,7 @@ Settings of the API container (FEAT-01 §9 #5), applied to the CI/CD deploy targ
 | `replicationMonitoringConfig.thresholds.maxDiskUsagePercent` | Disk usage above which the Azure (`storage_percent`) and Google Cloud SQL (`disk/utilization`) alarms fire | percent | `80` | Google Cloud SQL takes the fraction (0.8) |
 | `replicationMonitoringConfig.names.<cloud>` | Job names | string | `<PROJECT_NAME>-<cloud>-replication-check` | Azure: `<PROJECT_NAME>-azure-repl-check`. Azure allows 32 characters at most |
 
-The jobs run the API's image with the API's settings: AWS EventBridge Scheduler runs the latest revision of the API's task definition with the command overridden (no CI/CD step); Google Cloud Scheduler starts a Cloud Run job, and Azure a scheduled Container Apps job, whose images CI/CD updates with the API's (`_PRUNE_JOB`, `PRUNE_JOB_NAME`). The replication check job is updated by CI/CD the same way (`_REPLICATION_CHECK_JOB`, `REPLICATION_CHECK_JOB_NAME`); the application pipelines must support these variables before cdktn sets them (see [operations.md](../operations.md), "Replication monitoring").
+The jobs run the API's image with the API's settings: AWS EventBridge Scheduler runs the latest revision of the API's task definition with the command overridden (no CI/CD step); Google Cloud Scheduler starts a Cloud Run job, and Azure a scheduled Container Apps job, whose images CI/CD updates with the API's (`_PRUNE_JOB`, `PRUNE_JOB_NAME`). The replication check job is updated by CI/CD the same way (`_REPLICATION_CHECK_JOB`, `REPLICATION_CHECK_JOB_NAME`); the application pipelines must support these variables before cdktn sets them (see [operations.md](../operations.md#when-an-alert-arrives).
 
 The ECS service ignores task definition changes (CI/CD deploys new revisions). A changed environment is registered as a new revision of the family, which the application's `buildspec.yml` uses as the base of its next deployment (`TASK_FAMILY`).
 
@@ -147,8 +147,94 @@ The ECS service ignores task definition changes (CI/CD deploys new revisions). A
 | `ALERT_EMAILS` | Addresses of the alerts (comma-separated) | `src/config/shared/notifications.ts` (`ops` target of every cloud) | Kept out of Git |
 | `FRONTEND_ALERT_EMAILS` | Addresses of the frontend alerts (comma-separated), optional | `src/config/frontend/notification.ts` (default: `ALERT_EMAILS`) | Kept out of Git. See [frontend.md](frontend.md) |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Object IDs (comma-separated) allowed to set the Key Vault secrets | `src/config/backend/azure/secret.ts` (`secretsOfficerPrincipalIds`) | Not secret, but tenant-specific: kept out of Git |
-| `ORIGIN_VERIFY_TOKEN` | Optional. Value of the `X-Origin-Verify` header that the frontend sends to the API; empty: no check. Letters and digits only, 32 to 128 characters | `src/config/shared/apicontainer.ts` (`token`) | Secret. See [operations.md](../operations.md), "Secrets" |
-| `SESSION_SECRET` | Key that signs the login sessions of the API (at least 32 bytes, `openssl rand -hex 32`). Required by the API on a cloud with a database; the same value in every cloud | `src/config/shared/apicontainer.ts` (`session.secret`) | Secret. See [operations.md](../operations.md), "Session secret and allowed origin" |
+| `ORIGIN_VERIFY_TOKEN` | Optional. Value of the `X-Origin-Verify` header that the frontend sends to the API; empty: no check. Letters and digits only, 32 to 128 characters | `src/config/shared/apicontainer.ts` (`token`) | Secret. See [operations.md](../operations.md#set-or-change-origin_verify_token) |
+| `SESSION_SECRET` | Key that signs the login sessions of the API (at least 32 bytes, `openssl rand -hex 32`). Required by the API on a cloud with a database; the same value in every cloud | `src/config/shared/apicontainer.ts` (`session.secret`) | Secret. See [operations.md](../operations.md#set-or-change-session_secret-and-allowed_origin) |
 | `ALLOWED_ORIGIN` | Origin of the frontend site (scheme and host, no path or trailing slash) that the API accepts in the `Origin` header of POST requests. Unset: `https://<the site's public name>`; empty and unset alike, the default is used | `src/config/shared/apicontainer.ts` (`session.allowedOrigin`); the public name in `src/config/shared/frontendname.ts` | Change the public name in that one file; `ALLOWED_ORIGIN` overrides the origin. See [operations.md](../operations.md) |
 
 Quoting: Docker Compose reads `.env.<env>`. Wrap values that contain `$` in **single quotes** (otherwise `$...` is expanded, even inside double quotes), and values that contain ` #` in quotes.
+
+## Logs
+
+Logs are switched on / off per resource with `logs`, and their retention is
+set where they are stored.
+
+| Cloud | Resource | Switch | Stored in | Retention |
+|---|---|---|---|---|
+| AWS | VPN tunnels | `customerGateways.<peer>.logs` (`src/config/backend/aws/vpn.ts`) | Log group (`logGroupName`) | Per log group (`src/config/backend/aws/cloudwatchlogs.ts`) |
+| AWS | ECS | Always on | Log group (`cloudwatchLogGroupName`) | Per log group |
+| Google Cloud | VPN gateways and Cloud Routers | `logs` / `logBucket` (`src/config/backend/google/vpn.ts`) | Log bucket (`src/config/backend/google/cloudlogging.ts`) | Per log bucket (`retentionDays`) |
+| Google Cloud | Cloud Run | `logs` / `logBucket` per service (`src/config/backend/google/cloudrun.ts`) | Log bucket | Per log bucket |
+| Azure | VPN gateway | `logs` (`src/config/backend/azure/vpn.ts`) | Log Analytics Workspace, `AzureDiagnostics` table | Per table (`azureMonitorConfig.deferredTableRetention`, from build stage 3) |
+| Azure | Container Apps environments | `azureAcaEnvironmentDefaults` / `azureAcaEnvironmentSettings` (`src/config/backend/azure/containerapps.ts`) | Log Analytics Workspace, `ContainerAppConsoleLogs` / `ContainerAppSystemLogs` | Per table |
+
+- Google Cloud: with `logs: true` the logs are routed to the log bucket and
+  excluded from the `_Default` bucket, so they are stored (and charged) once.
+  With `logs: false` they are only excluded (not stored).
+- Google Cloud: a deleted log bucket stays in `DELETE_REQUESTED` for 7 days and
+  its ID cannot be reused. To deploy again within 7 days of a destroy, set a
+  different `bucketId` in `src/config/backend/google/cloudlogging.ts`, or restore the
+  bucket within the 7 days (`gcloud logging buckets undelete <bucket ID>
+  --location=<location>`, then `terraform untaint` the bucket if the failed
+  deploy marked it tainted). For environments that are destroyed and deployed
+  again often (as `dev` by default), set `googleUseLogBuckets` to `false`: logs then stay in the
+  `_Default` bucket (30 days) and no log buckets are created. The bucket
+  location cannot be changed after creation, and retention beyond 30 days is
+  charged.
+- Azure: VPN gateway logs only support the shared `AzureDiagnostics` table, so
+  its retention applies to every resource that sends logs in "Azure
+  diagnostics" mode. Removing an entry from `tableRetention` resets the table
+  to the workspace retention.
+- Azure: Azure creates the `AzureDiagnostics` table only when the first log
+  arrives, and its retention cannot be set before (the deploy fails with
+  `ResourceNotFound: The specified table: 'AzureDiagnostics' was not found`).
+  Its retention is therefore in `deferredTableRetention` and is set only when
+  the Azure VPN gateway is built with `logs` and the build stage is 3; until
+  then the table uses the workspace retention. The gateway logs its
+  configuration when the gateway and the connections are created (stage 1),
+  and the log shows up after some minutes. If the VPN is enabled for the
+  first time at stage 3, the gateway and the retention are created in the
+  same deploy and it fails with this error: wait until the gateway's logs
+  arrive (minutes, at times longer) and run `cdktn deploy` again.
+- AWS: changing `logOutputFormat` (`text` / `json`) of existing VPN tunnels
+  interrupts each tunnel for several minutes. ECS Container Insights
+  (`awsEcsClusterSettings` in `src/config/backend/aws/ecs.ts`) and the awslogs mode
+  (`logMode` / `logMaxBufferSize` per service) use the account settings unless
+  set.
+
+## Autoscaling
+
+Scaling is set per workload in its config file.
+
+| Cloud | Config | Settings |
+|---|---|---|
+| AWS ECS | `autoScaling` per service (`src/config/backend/aws/ecs.ts`) | `minCapacity` / `maxCapacity`, target tracking on `cpuThreshold` / `memoryThreshold` (%) and `requestCountPerTarget` (ALB requests per task; ROLLING deployments with `targetGroupName` on an ALB only), cooldowns |
+| Google Cloud Run | per service (`src/config/backend/google/cloudrun.ts`) | `minInstances` / `maxInstances`, `maxInstanceRequestConcurrency` (default 80). Cloud Run scales on CPU utilization and concurrency; the CPU target cannot be set |
+| Azure Container Apps | per app (`src/config/backend/azure/containerapps.ts`) | `minReplicas` / `maxReplicas`, `scaleRules` (`http` / `tcp`: concurrent requests, `cpu` / `memory`: utilization %). Without rules: HTTP, 10 concurrent requests per replica. CPU / memory rules cannot scale to zero. The API keeps at least 1 replica (`minReplicas: 1`): with 0, the first request after an idle period waits for a replica to start |
+
+## Log archive
+
+Container logs are archived to object storage per cloud when
+`clouds.<cloud>.features.logArchive` is enabled. The bucket / storage account
+name is required (globally unique) and lifecycle rules move old logs to cheaper
+storage and delete them.
+
+| Cloud | Config | How | Archived logs |
+|---|---|---|---|
+| AWS | `awsLogArchiveConfig` (`src/config/backend/aws/monitoring.ts`) | `mode: "firehose"`: subscription filter → Firehose → S3 (continuous, `<prefix>/YYYY/MM/DD/HH/`, gzip). `mode: "export"`: EventBridge Scheduler → Lambda (`assets/lambda/cwl-export`) → export task → S3 (daily, `<prefix>/YYYY/MM/DD/`) | `logGroups` (names from `cloudwatchlogs.ts`) |
+| Google Cloud | `googleLogArchiveConfig` (`src/config/backend/google/monitoring.ts`) | Log sink → Cloud Storage (hourly batches) | Cloud Run services (`cloudRunServices`, default: all built) or `filter` |
+| Azure | `azureLogArchiveConfig` (`src/config/backend/azure/monitoring.ts`) | Diagnostic settings of the Container Apps environments → storage account (`insights-logs-<category>`, hourly) | Environments with `logs: true` (`acaEnvironments`, default: all) |
+
+- `deleteOnDestroy: true` (default) deletes the archive with its contents on
+  destroy. With `false`, S3 / Cloud Storage keep `force_destroy = false` and
+  the Azure storage account gets `prevent_destroy`: destroy then fails (while
+  the bucket is not empty on AWS / Google Cloud). To keep the archive, remove
+  it from the state before destroying.
+- AWS `export` mode: each run exports the last full UTC day that ended at least
+  12 hours ago (log data can take up to 12 hours to become exportable). Export
+  tasks run one at a time per account; the Lambda stops after 15 minutes, so
+  keep the number of log groups small or use `firehose`.
+- AWS `firehose` mode: a log group can have at most 2 subscription filters.
+- Azure: the archive storage account accepts HTTPS only (TLS 1.2 or later) and
+  is encrypted at rest with Microsoft-managed keys. `infrastructureEncryption:
+  true` adds double encryption; it can only be set when the account is created
+  (changing it replaces the account and deletes the archived logs).

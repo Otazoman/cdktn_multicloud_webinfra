@@ -72,7 +72,7 @@ export const apiContainerConfig = {
    */
   passwordSecretKey: "db-api-password",
   /**
-   * API-23 (app/docs/ai/feat05_frontend_design.md §16): value the frontend
+   * API-23 (see docs/architecture.md, Design decisions): value the frontend
    * entries send in the X-Origin-Verify header when they forward /api/*; the
    * API rejects the other requests except its health endpoints. Read from
    * ORIGIN_VERIFY_TOKEN (.env.<env>); unset: nothing is created and the API
@@ -96,7 +96,7 @@ export const apiContainerConfig = {
     exemptPaths: ["/", "/healthz", "/readyz", "/api", "/api/", "/api/healthz", "/api/readyz"],
   },
   /**
-   * API-23 / FEAT-09 §11 (app/docs/ai/feat08_book_app_design.md): settings of the
+   * API-23 / SESSION_SECRET: settings of the
    * books app's sessions and of the origin check on POST requests. The API
    * does not start without SESSION_SECRET on a cloud with a database.
    * SESSION_SECRET (.env.<env>, at least 32 bytes, the same value in every

@@ -393,7 +393,7 @@ The current project structure is approximately:
 │   ├── base | backend | frontend | config | shared | regression
 ├── scripts              vm-init.sh, build-stage.sh, before-destroy.sh, azure/cert-renew.sh, azure/cert-job-wait.sh, dev/ (synth comparison tools)
 ├── assets, sslcerts     non-code files
-└── docs                 documentation (docs/ai: AI working notes)
+└── docs                 documentation (docs/ai: pointer to these rules)
 ```
 
 Do not restructure this directory layout without explicit approval.

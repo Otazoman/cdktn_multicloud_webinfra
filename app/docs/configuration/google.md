@@ -154,7 +154,7 @@ One peering connection with several non-overlapping reserved ranges.
 - The rules in `api.google.disabledRules` (default `942290` and `942550`) are left out of the rule sets (`opt_out_rule_ids`), because both match every normal GraphQL request.
 - `api.google.rateLimit` (default `true`, used only with `enabled`) turns the two throttles on or off.
 - The frontend's global API backend service adds `X-Client-Ip: {client_ip_address}` to the requests when the rate limits are on.
-- The preconfigured rule sets work on the regional policy (confirmed on dev on 2026-12-29, in log mode).
+- The preconfigured rule sets work on the regional policy (dev, 2026-12-29, log mode).
 
 ## CI/CD (`cicd.ts`, `googleCicdConfigs[]`, feature `cicd`)
 
@@ -168,7 +168,7 @@ One peering connection with several non-overlapping reserved ranges.
 | `cloudbuildPrivatePool.peeredNetworkIpRange` | Range inside the peering | CIDR or empty | provider chooses | |
 | `githubTrigger.build` | Create the trigger | `boolean` | — | |
 | `githubTrigger.name`, `key` | Trigger name; address key | string | **Required**; key = `name` | |
-| `githubTrigger.connectionName` | Cloud Build GitHub connection (2nd gen) | name | **Required** | Created and approved with gcloud before the deploy, in the region of `cloudbuildPrivatePool.location` ([getting-started.md](../getting-started.md)) |
+| `githubTrigger.connectionName` | Cloud Build GitHub connection (2nd gen) | name | **Required** | Created and approved with gcloud before the deploy, in the region of `cloudbuildPrivatePool.location` ([getting-started/google.md](../getting-started/google.md#connect-to-github)) |
 | `githubTrigger.repositoryName`, `remoteUri` | Repository linked to the connection | name; HTTPS URL | `appRepository` (`src/config/backend/cicd.ts`) | |
 | `githubTrigger.filename` | Build definition in the repository | path | `cloudbuild.yaml` | |
 | `githubTrigger.serviceAccountId` | Service account the build runs as (created) | 6–30 characters | `cloudbuild-deployer` | Gets `logging.logWriter`, `cloudbuild.workerPoolUser` (project), `artifactregistry.writer` (repository) |

@@ -23,7 +23,7 @@
 | `healthCheck.failureThreshold` | 外すまでの失敗回数 | 数値 | `3`（`FRONTEND_DEFAULT_FAILURE_THRESHOLD`） | `publicName` と一緒に使う |
 | `publicName` | サイトを有効な全クラウドで提供する 1 つの名前（環境ごと、`byEnv`） | DNS 名 | なし（公開の名前なし） | 各クラウドに証明書が要る（`certificateConfig.enabled: true`）。Google・Azure は専用の入り口のみ。AWS はどの静的サイトでも可 | 有効なクラウドが 1 つもこの公開の名前を配信しなければ、警告を出して飛ばします（ゾーン、レコード、ヘルスチェックを作らない）。
 | `zone.createZone` | `publicName` の Route 53 公開ゾーンを作る（AWS の子アカウント） | `true` | なし | `true` が必要（既存のゾーンは未対応） |
-| `zone.delegateFromParent` | そのゾーンの NS レコードを親ゾーンに追加する | 真偽値 | なし | `state/<env>/parent-dns.json` が要る（[../getting-started.ja.md](../getting-started.ja.md)）。ない場合は NS を手で登録する（警告が出る） |
+| `zone.delegateFromParent` | そのゾーンの NS レコードを親ゾーンに追加する | 真偽値 | なし | `state/<env>/parent-dns.json` が要る（[getting-started/dns.ja.md](../getting-started/dns.ja.md)）。ない場合は NS を手で登録する（警告が出る） |
 | `api` | API ルート：サイトの `/api` と `/api/*` を各クラウドの API に転送する | `{ enabled: 真偽値, hostNames?: { aws?, google?, azure? } }` | なし（API ルートなし） | 下の「API ルート（`api`）」を参照 |
 
 `src/config/commonsettings.ts` で `enabled: false` のクラウドは、公開の名前の重み付けレコードに入りません。
@@ -160,9 +160,9 @@ zone: { createZone: true, delegateFromParent: true },
 
 `cdktn deploy` の前に、親アカウントのポリシーを確認してください（デプロイは利用者が行います）。`ForAllValues` の一覧には、ロールが変更する名前をすべて入れます。
 
-### 重み付けレコードの混在（dev で確認）
+### 重み付けレコードの混在
 
-エイリアスレコード（AWS）と通常の `A` レコード（Google、Azure）を、それぞれヘルスチェック付きで 1 つの重み付けセットに混ぜる構成は未確認です。dev で、Route 53 がエイリアスレコードにヘルスチェックを付けられること、ヘルスチェックが失敗したクラウドが答えから外れることを確認してください（FEAT-05 §12）。
+エイリアスレコード（AWS）と通常の `A` レコード（Google、Azure）を、それぞれヘルスチェック付きで 1 つの重み付けセットに入れられます。dev（2026-12-29）では 3 クラウドすべてが返されました。ヘルスチェックが失敗したクラウドは 2 分以内に答えから外れ、自動で戻ります。
 
 ### 証明書の期限と更新の監視（`notification.ts`）
 
@@ -345,7 +345,7 @@ Basic SKU の注意（preview。サブスクリプションで機能 `AllowAppli
 
 ## 入口の WAF と回数制限（`src/config/shared/waf.ts`、`frontend`）
 
-フロントエンドの WAF の ON/OFF と上限は、このスタックの設定にはありません。`src/config/shared/waf.ts` の `frontend` にあります（[運用](../operations.ja.md#フロントエンドの入口frontend)を参照）。このスタックの設定ファイルでは切り替えられません。注意点は次のとおりです。
+フロントエンドの WAF の ON/OFF と上限は、このスタックの設定にはありません。`src/config/shared/waf.ts` の `frontend` にあります（[運用](../operations.ja.md#waf-と回数制限を切り替える)を参照）。このスタックの設定ファイルでは切り替えられません。注意点は次のとおりです。
 
 - WAF は、そのクラウドで作られるサイトすべてに効きます（AWS は配信それぞれ、Google はサイトごとの `/api` のバックエンドサービス、Azure は入口の Gateway）。サイトの `api` ルートでは ON/OFF を切り替えられません。
 - Google では、API ルートがないサイトには Cloud Armor のポリシーが付きません（警告が出ます）。静的ファイルには回数制限をかけられないためです。

@@ -119,6 +119,31 @@ See [configuration/common.md](configuration/common.md).
 | Pair logic stays explicit | Pairwise processing (VPN) is one module per pair; the code only shares the wiring |
 | Constructs do not decide | Enable/disable decisions belong to the stack modules (`src/stacks/backend/`, `src/stacks/base/`, `src/stacks/frontend/`) |
 
+## Design decisions
+
+| Item | Decision | Reason |
+|---|---|---|
+| Write path | Writes go to the primary database. Each API connects to the primary over the VPN. A write is confirmed once at least one other node has it, so no acknowledgement from all nodes is needed. The primary can be switched within minutes. | Managed databases cannot set synchronous replication across clouds, so the app handles confirmation and switchover. |
+| Replication | PostgreSQL logical replication between the clouds, over the VPN on port 5432, with TLS (`require`). | Keeps the data inside the VPN. The server certificate is not verified yet. |
+| API topology | `apiContainerConfig.topology`: `cluster` (default) or `independent`. | An independent API changed to a cluster later keeps its data on one cloud only. |
+| Queues | Not used for transactional data. Only for follow-up work such as notifications. | A write must be confirmed by the database itself. |
+| Secrets | `app_api` and `app_repl` have the same password on every node. cdktn creates the containers and dummy values; a script sets the real values. | Replication and switchover need the same role password on every node. |
+| Branches and environments | `dev` → dev, `staging` → stg, `prod` → prod. `main` records the code that went to prod. Promotion is always a pull request. | Shows which code is in each environment. |
+| Frontend hosting | Each cloud serves its own copy: CloudFront + S3 (AWS), global load balancer + Cloud Storage (Google), Application Gateway + Blob (Azure). Two or three clouds are active at the same time. | A cloud that fails is removed from the public name, and the others keep serving. |
+| Frontend CI/CD | Each cloud's own service: CodeBuild, Cloud Build, Azure DevOps. No GitHub Actions. | No VPC is needed, and no GitHub environments or secrets have to be managed. |
+| Frontend and backend | The frontend stack depends only on `base`. It finds the public zones by name. | The frontend can be deployed alone, and no values pass between the stacks. |
+| Public name | Route 53 weighted records with health checks. When a site has an API route, the check uses `/api/readyz`. | A cloud whose API is down is also removed from the weights. |
+| Azure certificates | Let's Encrypt. For DNS validation, a `_acme-challenge` CNAME in Route 53 points to Azure DNS, and the renewal job writes only to Azure DNS. | The Azure job needs no permission on Route 53. |
+| Shared entries | Each site sets `entry` to `dedicated` or `shared` (Google and Azure). Backend load balancers are never shared. | An Application Gateway holds all its listeners and rules in one resource. Sharing it with the backend would mix the changes of two stacks. |
+| Blob anonymous read | Left open. | The content is the same as the public site. Closing it would need a firewall change on each delivery from Microsoft-hosted agents. |
+| API origin check | A request without `X-Origin-Verify` gets 403 at the load balancer (ALB, Google URL map, Azure WAF_v2) and in the app. Only `/`, `/healthz` and `/readyz` (and their `/api` forms) are exempt. | The load balancer rejects direct access. The app keeps its own check as a second layer. |
+| Limit of the origin check | The entry adds `X-Origin-Verify`, and the value is a secret (`ORIGIN_VERIFY_TOKEN`). The header does not replace login. | Anyone can still call the public `/api/*` through the entry, so writes are protected by the user login. |
+| Frontend security headers | The entries add security headers, a CSP without `'unsafe-inline'`, and HSTS only for sites with a certificate. | Inline scripts and styles are blocked, so the frontend must not use them. |
+| WAF | Off by default for the API and the frontend (`src/config/shared/waf.ts`). Dev runs the Azure API gateway as WAF_v2 for the origin check. | A WAF costs money per rule and per request. It is switched per cloud. |
+| Rate limits and client IP | Limits count per client IP over 300 seconds: API login 30, API all 1000, frontend 3000. Each entry sets the client-IP header itself (`X-Client-Ip` on AWS and Google, `X-Forwarded-For` on Azure). | A client can forge the `X-Forwarded-For` it sends, so the entry must overwrite it. |
+| WAF change order | Turn on: frontend first, then backend. Turn off: backend first, then frontend. | The entry must send the client IP before the API counts it. |
+| Replication monitoring | A check job runs every 5 minutes on all three clouds and raises `replication-check-failed` when it finds a problem: an inactive slot, a disabled or stopped subscription, or no message for 10 minutes. | The standard metrics of the three clouds cannot show a stopped or disabled subscription. |
+
 ## Testing
 
 | Test | What it checks |

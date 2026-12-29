@@ -23,7 +23,7 @@ Directory: `src/config/frontend/`. The frontend sites are created by the `fronte
 | `healthCheck.failureThreshold` | Failures before a cloud is taken out | number | `3` (`FRONTEND_DEFAULT_FAILURE_THRESHOLD`) | Used with `publicName` |
 | `publicName` | One name served by every enabled cloud of the site (per environment, `byEnv`) | DNS name | — (no public name) | Each cloud of the site needs a certificate (`certificateConfig.enabled: true`). Dedicated sites only (Google and Azure); AWS works with any static site. A name that no enabled cloud serves is skipped with a warning (no zone, records or health check) |
 | `zone.createZone` | Create the Route 53 public zone of `publicName` (AWS child account) | `true` | — | Must be `true` (an existing zone is not supported yet) |
-| `zone.delegateFromParent` | Add the NS records of that zone to the parent zone | `boolean` | — | Needs `state/<env>/parent-dns.json` (see [../getting-started.md](../getting-started.md)); without it the NS records are registered by hand (a warning is printed) |
+| `zone.delegateFromParent` | Add the NS records of that zone to the parent zone | `boolean` | — | Needs `state/<env>/parent-dns.json` (see [getting-started/dns.md](../getting-started/dns.md)); without it the NS records are registered by hand (a warning is printed) |
 | `api` | API route: forward `/api` and `/api/*` of the site to the API of each cloud | `{ enabled: boolean, hostNames?: { aws?, google?, azure? } }` | — (no API route) | See the section "API route (`api`)" below |
 
 A cloud with `enabled: false` in `src/config/commonsettings.ts` is left out of the weighted records of the public name.
@@ -160,9 +160,9 @@ What is created for a built site with `publicName`:
 
 Check the policy in the parent account before `cdktn deploy` (the user runs the deploy). The `ForAllValues` list must contain every name the role changes.
 
-### Mixed weighted records (verify on dev)
+### Mixed weighted records
 
-An alias record (AWS) and plain `A` records (Google, Azure) in one weighted set, each with a health check: the combination is not verified yet. Check on dev that Route 53 accepts the health check on the alias record and that a cloud whose health check fails leaves the answer (open FEAT-05 §12).
+An alias record (AWS) and plain `A` records (Google, Azure) can share one weighted set, each with a health check. On dev (2026-12-29), all three clouds were returned. A cloud whose health check fails leaves the answer in under 2 minutes and returns by itself.
 
 ### Certificate expiry and renewal monitoring (`notification.ts`)
 
@@ -343,7 +343,7 @@ Deleting a storage account deletes its content (Azure has no `forceDestroy` sett
 
 ## WAF and rate limits of the entry (`src/config/shared/waf.ts`, `frontend`)
 
-The switches and limits of the frontend's WAF are not in this stack's config: they are in `src/config/shared/waf.ts`, under `frontend` (see [operations](../operations.md#frontend-entry-frontend)). They cannot be switched in the config files of this stack. Notes:
+The switches and limits of the frontend's WAF are not in this stack's config: they are in `src/config/shared/waf.ts`, under `frontend` (see [operations](../operations.md#switch-the-waf-and-rate-limits)). They cannot be switched in the config files of this stack. Notes:
 
 - The WAF covers every built site of the cloud (AWS: each distribution; Google: the `/api` backend service of each site that has an API route; Azure: the entry gateways). The site's `api` route does not switch it on or off.
 - Google: a site without an API route gets no Cloud Armor policy (a warning is printed), because the static files cannot be rate limited.

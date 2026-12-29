@@ -13,7 +13,7 @@
 | 項目名 | 設定する内容 | 設定できる値 | 指定がない場合のデフォルト値 | 備考 |
 |---|---|---|---|---|
 | `DEPLOY_ENV`（環境変数） | deploy する環境 | `dev`、`stg`、`prod`（`src/config/environment.ts` の一覧 `ENVIRONMENTS`） | **必須** | 未指定や不明な値では synth が止まる。`compose.yaml` が設定する |
-| `CDKTN_STACKS`（環境変数。コマンドで指定する） | `app.ts` が合成するスタック。`base`、`backend`、`frontend` をカンマで区切って指定する | 必須ではない。指定がない場合のデフォルト値は 3 つすべてのスタック | コマンドごとに指定します（例: `CDKTN_STACKS=base,frontend cdktn deploy base frontend`）。`.env.<環境名>` には入れません。不明な名前では synth が止まります。[operations.ja.md](../operations.ja.md) の「スタック」を参照 |
+| `CDKTN_STACKS`（環境変数。コマンドで指定する） | `app.ts` が合成するスタック。`base`、`backend`、`frontend` をカンマで区切って指定する | 必須ではない。指定がない場合のデフォルト値は 3 つすべてのスタック | コマンドごとに指定します（例: `CDKTN_STACKS=base,frontend cdktn deploy base frontend`）。`.env.<環境名>` には入れません。不明な名前では synth が止まります。[operations.ja.md](../operations.ja.md#はじめに作業用のシェルを開く) のスタックの表を参照 |
 | `ENVIRONMENTS` | 環境名の一覧 | 文字列の配列 | `["dev", "stg", "prod"]` | 環境を増やすとき: ここに追加し、`.env.<環境名>` を作り、`default` のない `byEnv` をすべて埋める（型エラーで場所が分かる） |
 | `byEnv({...})` | 環境ごとの値 | すべての環境（`{ dev, stg, prod }`）、または `{ default, <環境名>?: ... }` | — | 設定ファイルの読み込み時に評価される |
 | `envScopedName(base, { hyphen })` | 環境ごとに一意である必要がある名前 | `-` を使えない名前は `hyphen: false` | `hyphen: true` | `dev` は `base` のまま。ほかの環境は `-<環境名>`（または `<環境名>`）が付く。Key Vault、ACR、Azure DB のサーバー、Azure Files のアカウントで使う |
@@ -88,7 +88,7 @@ ASN は、各クラウドの `vpn.ts` に書きます。
 
 ## API コンテナ（`src/config/shared/apicontainer.ts`）
 
-API コンテナの設定（FEAT-01 §9 #5）。各クラウドの CI/CD のデプロイ先（ECS サービス、Cloud Run サービス、Container App）に、そのクラウドの `dbs` 機能が有効なときに適用します。`topology` が `cluster` ならノードは `dbs` が有効なクラウド、`independent` なら各クラウドが単体のノードです（`PEER_NODES` は空）。各 API には `CLOUD_ID`、`DB_HOST`、`DB_NAME`、`DB_USER`、`DB_SSLMODE`、`PEER_NODES`、`DB_<NODE>_HOST` を平文の変数として、`DB_PASSWORD` とすべての `DB_<NODE>_PASSWORD` を自クラウドのシークレット `db-api-password` から渡します。`DB_HOST` は自クラウドの PostgreSQL の接続先です（Aurora のクラスタのエンドポイント、Cloud SQL のプライベート IP、Azure の FQDN。そのクラウドで作る PostgreSQL はちょうど1つであること）。このため、クラウド単体では VPN もプライベート DNS も不要です。`DB_<NODE>_HOST` は他ノードのプライベート DNS 名です（ECS は `secrets` と実行ロールへの読み取り権限、Cloud Run はシークレットの参照と既定の Compute サービスアカウントへの読み取り権限、Container Apps は Key Vault の参照とユーザー割り当てのマネージド ID への「Key Vault Secrets User」）。
+API コンテナの設定。各クラウドの CI/CD のデプロイ先（ECS サービス、Cloud Run サービス、Container App）に、そのクラウドの `dbs` 機能が有効なときに適用します。`topology` が `cluster` ならノードは `dbs` が有効なクラウド、`independent` なら各クラウドが単体のノードです（`PEER_NODES` は空）。各 API には `CLOUD_ID`、`DB_HOST`、`DB_NAME`、`DB_USER`、`DB_SSLMODE`、`PEER_NODES`、`DB_<NODE>_HOST` を平文の変数として、`DB_PASSWORD` とすべての `DB_<NODE>_PASSWORD` を自クラウドのシークレット `db-api-password` から渡します。`DB_HOST` は自クラウドの PostgreSQL の接続先です（Aurora のクラスタのエンドポイント、Cloud SQL のプライベート IP、Azure の FQDN。そのクラウドで作る PostgreSQL はちょうど1つであること）。このため、クラウド単体では VPN もプライベート DNS も不要です。`DB_<NODE>_HOST` は他ノードのプライベート DNS 名です（ECS は `secrets` と実行ロールへの読み取り権限、Cloud Run はシークレットの参照と既定の Compute サービスアカウントへの読み取り権限、Container Apps は Key Vault の参照とユーザー割り当てのマネージド ID への「Key Vault Secrets User」）。
 
 | 項目 | 説明 | 指定できる値 | 既定 | 備考 |
 |---|---|---|---|---|
@@ -99,10 +99,10 @@ API コンテナの設定（FEAT-01 §9 #5）。各クラウドの CI/CD のデ�
 | `database.privateDnsNames.<cloud>` | 各ノードのデータベースのプライベート DNS 名。他のクラウドの API が使う（`DB_<NODE>_HOST`） | プライベート DNS 名 | `aurora-postgres.aws.inner`、`cloudsql-postgres.google.inner`、`postgres-prod.azure.inner` | クラスタのみ。プライベート DNS のレコードと合わせる |
 | `database.azurePrivateIp` | プライベート DNS の無いクラスタでの Azure のデータベースのプライベート IP | 構築の段階と一緒に記録：`npm run build-stage -- 2 --azure-db-ip <IP>`（`state/<環境名>/build-stage.json`。合成のたびに読む。コンテナの環境変数 `AZURE_DB_PRIVATE_IP` があればそちらが優先） | — | 最初の deploy の後に調べる：`az network private-dns record-set a list -g <リソースグループ> --zone-name privatelink.postgres.database.azure.com --query '[].aRecords[0].ipv4Address' -o tsv` |
 | `passwordSecretKey` | `app_api` のパスワードのシークレット | `src/config/backend/<cloud>/secret.ts` のキー | `db-api-password` | すべてのクラウドで同じ値 |
-| `azureSecretReady` | Container App から Key Vault のシークレットを参照する | 構築の段階 | 段階 2 から有効 | 構築の段階で決まる（`src/config/buildstage.ts`。Azure の VM からシークレットを設定した後に `npm run build-stage -- 2`。[operations.ja.md](../operations.ja.md) の「環境を構築する」） |
+| `azureSecretReady` | Container App から Key Vault のシークレットを参照する | 構築の段階 | 段階 2 から有効 | 構築の段階で決まる（`src/config/buildstage.ts`。Azure の VM からシークレットを設定した後に `npm run build-stage -- 2`。[operations.ja.md](../operations.ja.md#環境を構築する)） |
 | `readinessProbe` | `/readyz` を readiness（ALB のターゲットグループ、Cloud Run の startup probe、Container Apps の readiness probe）、`/healthz` を liveness に使う | 構築の段階 | 段階 3 で有効 | 仮のイメージは `/` にしか応答しない。CI/CD が API をデプロイした後に `npm run build-stage -- 3` |
 
-| `journalPrune.enabled` | 古い変更履歴（ジャーナル）を削除するスケジュール実行のジョブ（アプリの `node dist/prune.js`）。データベースのあるすべてのクラウドに作る | 構築の段階 | 段階 3 で有効 | 段階 3、CI/CD が API をデプロイした後（ジョブが最初から API のイメージで動くように。先に作ると、CI/CD が更新するまで仮のイメージで動く。operations の「環境を構築する」）。Azure は `azureSecretReady` も必要。Google Cloud は Cloud Scheduler API が必要 |
+| `journalPrune.enabled` | 古い変更履歴（ジャーナル）を削除するスケジュール実行のジョブ（アプリの `node dist/prune.js`）。データベースのあるすべてのクラウドに作る | 構築の段階 | 段階 3 で有効 | 段階 3、CI/CD が API をデプロイした後（ジョブが最初から API のイメージで動くように。先に作ると、CI/CD が更新するまで仮のイメージで動く。[operations.ja.md](../operations.ja.md#環境を構築する)）。Azure は `azureSecretReady` も必要。Google Cloud は Cloud Scheduler API が必要 |
 | `journalPrune.retentionDays` | ジョブの `JOURNAL_RETENTION_DAYS` | 日数 | `30` | 冪等キーの有効期間でもある |
 | `journalPrune.schedules.<cloud>` | クラウドごとの毎日の実行時刻（各クラウドの書式） | cron | AWS `cron(0 3 * * ? *)`、Google `20 3 * * *`（`timeZone`）、Azure `40 18 * * *`（UTC） | クラウドごとに時刻をずらす。削除するのはプライマリだけ |
 | `journalPrune.timeZone` | AWS と Google Cloud のスケジュールのタイムゾーン | IANA の名前 | `Asia/Tokyo` | Container Apps のジョブは UTC |
@@ -115,7 +115,7 @@ API コンテナの設定（FEAT-01 §9 #5）。各クラウドの CI/CD のデ�
 | `replicationMonitoringConfig.thresholds.maxDiskUsagePercent` | Azure（`storage_percent`）と Google Cloud SQL（`disk/utilization`）のアラートが鳴るディスク使用率 | パーセント | `80` | Google Cloud SQL は小数（0.8）で指定 |
 | `replicationMonitoringConfig.names.<cloud>` | ジョブの名前 | 文字列 | `<PROJECT_NAME>-<cloud>-replication-check` | Azure は `<PROJECT_NAME>-azure-repl-check`。Azure のジョブ名は 32 文字まで |
 
-ジョブは API のイメージを API と同じ設定で実行します。AWS は EventBridge Scheduler が API のタスク定義の最新のリビジョンをコマンドを差し替えて実行します（CI/CD の手順は不要）。Google Cloud は Cloud Scheduler が Cloud Run のジョブを、Azure はスケジュール実行の Container Apps のジョブを起動し、これらのイメージは CI/CD が API と一緒に更新します（`_PRUNE_JOB`、`PRUNE_JOB_NAME`）。レプリケーションの確認ジョブも CI/CD が同じ方法で更新します（`_REPLICATION_CHECK_JOB`、`REPLICATION_CHECK_JOB_NAME`）。cdktn がこれらを設定する前に、アプリのパイプラインが対応している必要があります（[operations.ja.md](../operations.ja.md) の「レプリケーションの監視」）。
+ジョブは API のイメージを API と同じ設定で実行します。AWS は EventBridge Scheduler が API のタスク定義の最新のリビジョンをコマンドを差し替えて実行します（CI/CD の手順は不要）。Google Cloud は Cloud Scheduler が Cloud Run のジョブを、Azure はスケジュール実行の Container Apps のジョブを起動し、これらのイメージは CI/CD が API と一緒に更新します（`_PRUNE_JOB`、`PRUNE_JOB_NAME`）。レプリケーションの確認ジョブも CI/CD が同じ方法で更新します（`_REPLICATION_CHECK_JOB`、`REPLICATION_CHECK_JOB_NAME`）。cdktn がこれらを設定する前に、アプリのパイプラインが対応している必要があります（[operations.ja.md](../operations.ja.md#アラートが届いたとき)）。
 
 ECS サービスはタスク定義の変更を無視します（CI/CD が新しいリビジョンをデプロイするため）。環境変数を変えると、ファミリーの新しいリビジョンとして登録され、アプリの `buildspec.yml` が次のデプロイでそれを元にします（`TASK_FAMILY`）。
 
@@ -147,8 +147,57 @@ ECS サービスはタスク定義の変更を無視します（CI/CD が新し�
 | `ALERT_EMAILS` | アラートの通知先のアドレス（カンマ区切り） | `src/config/shared/notifications.ts`（各クラウドの通知先 `ops`） | Git に入れない |
 | `FRONTEND_ALERT_EMAILS` | フロントエンドのアラートの通知先のアドレス（カンマ区切り）。任意 | `src/config/frontend/notification.ts`（既定: `ALERT_EMAILS`） | Git に入れない。[frontend.ja.md](frontend.ja.md) を参照 |
 | `AZURE_KEYVAULT_SECRETS_OFFICER_IDS` | Key Vault のシークレットを設定できるオブジェクト ID（カンマ区切り） | `src/config/backend/azure/secret.ts`（`secretsOfficerPrincipalIds`） | 秘密の値ではないが、テナントごとの値なので Git に入れない |
-| `ORIGIN_VERIFY_TOKEN` | 任意。フロントエンドが API に送る `X-Origin-Verify` ヘッダーの値。空のときは確認しない。英字と数字だけの 32 〜 128 文字 | `src/config/shared/apicontainer.ts`（`token`） | 秘密の値。[operations.ja.md](../operations.ja.md) の「シークレット」を参照 |
-| `SESSION_SECRET` | API のログインのセッションに署名する鍵（32 バイト以上。`openssl rand -hex 32`）。dbs のあるクラウドの API は、これがないと起動しない。すべてのクラウドで同じ値 | `src/config/shared/apicontainer.ts`（`session.secret`） | 秘密の値。[operations.ja.md](../operations.ja.md) の「セッションの秘密鍵と許可するオリジン」を参照 |
+| `ORIGIN_VERIFY_TOKEN` | 任意。フロントエンドが API に送る `X-Origin-Verify` ヘッダーの値。空のときは確認しない。英字と数字だけの 32 〜 128 文字 | `src/config/shared/apicontainer.ts`（`token`） | 秘密の値。[operations.ja.md](../operations.ja.md#origin_verify_token-を入れる変える) を参照 |
+| `SESSION_SECRET` | API のログインのセッションに署名する鍵（32 バイト以上。`openssl rand -hex 32`）。dbs のあるクラウドの API は、これがないと起動しない。すべてのクラウドで同じ値 | `src/config/shared/apicontainer.ts`（`session.secret`） | 秘密の値。[operations.ja.md](../operations.ja.md#session_secret-と-allowed_origin-を入れる変える) を参照 |
 | `ALLOWED_ORIGIN` | API が POST リクエストの `Origin` ヘッダーで受け付けるフロントエンドのオリジン（スキームとホスト。パスと末尾のスラッシュは付けない）。未設定のときは `https://<サイトの公開名>`。空と未設定は同じ扱いで、既定値を使う | `src/config/shared/apicontainer.ts`（`session.allowedOrigin`）。公開名は `src/config/shared/frontendname.ts` | 公開名は、そのファイル一か所だけを変えます。`ALLOWED_ORIGIN` はオリジンを上書きします。[operations.ja.md](../operations.ja.md) を参照 |
 
 引用符: `.env.<環境名>` は Docker Compose が読みます。`$` を含む値は**シングルクォート**で囲みます（囲まないと、ダブルクォートの中でも `$...` が展開されます）。` #` を含む値も引用符で囲みます。
+
+## ログ
+
+ログは、リソースごとに `logs` で ON/OFF を切り替えます。保存期間は、ログを保存する場所で設定します。
+
+| クラウド | リソース | 切り替え | 保存先 | 保存期間 |
+|---|---|---|---|---|
+| AWS | VPN のトンネル | `customerGateways.<peer>.logs`（`src/config/backend/aws/vpn.ts`） | ロググループ（`logGroupName`） | ロググループごと（`src/config/backend/aws/cloudwatchlogs.ts`） |
+| AWS | ECS | 常に ON | ロググループ（`cloudwatchLogGroupName`） | ロググループごと |
+| Google Cloud | VPN ゲートウェイと Cloud Router | `logs` / `logBucket`（`src/config/backend/google/vpn.ts`） | ログバケット（`src/config/backend/google/cloudlogging.ts`） | ログバケットごと（`retentionDays`） |
+| Google Cloud | Cloud Run | サービスごとの `logs` / `logBucket`（`src/config/backend/google/cloudrun.ts`） | ログバケット | ログバケットごと |
+| Azure | VPN ゲートウェイ | `logs`（`src/config/backend/azure/vpn.ts`） | Log Analytics ワークスペースの `AzureDiagnostics` テーブル | テーブルごと（`azureMonitorConfig.deferredTableRetention`。構築の段階 3 から） |
+| Azure | Container Apps の環境 | `azureAcaEnvironmentDefaults` / `azureAcaEnvironmentSettings`（`src/config/backend/azure/containerapps.ts`） | Log Analytics ワークスペースの `ContainerAppConsoleLogs` / `ContainerAppSystemLogs` | テーブルごと |
+
+- Google Cloud: `logs: true` では、ログはログバケットに送られ、`_Default` バケットからは除外されます。そのため、保存（と課金）は 1 回だけです。`logs: false` では除外だけが行われます（保存されません）。
+- Google Cloud: 削除したログバケットは 7 日間 `DELETE_REQUESTED` の状態になり、その ID は再利用できません。destroy から 7 日以内にもう一度 deploy するには、次のどれかを行います。
+  - `src/config/backend/google/cloudlogging.ts` で別の `bucketId` を指定する。
+  - 7 日以内にバケットを復元する（`gcloud logging buckets undelete <バケット ID> --location=<ロケーション>`。失敗した deploy でバケットが tainted になっていれば、`terraform untaint` も行う）。
+  - destroy と deploy を頻繁に繰り返す環境では、`googleUseLogBuckets` を `false` にする（`dev` は既定で `false`）。ログは `_Default` バケット（30 日）に残り、ログバケットは作られません。
+
+  バケットのロケーションは作成後に変えられません。30 日を超える保存は課金されます。
+- Azure: VPN ゲートウェイのログは、共有の `AzureDiagnostics` テーブルにしか送れません。そのため、このテーブルの保存期間は、「Azure 診断」モードでログを送るすべてのリソースに適用されます。`tableRetention` から項目を削除すると、そのテーブルはワークスペースの保存期間に戻ります。
+- Azure: `AzureDiagnostics` テーブルは、最初のログが届いたときに Azure が作ります。それより前には保存期間を設定できません（deploy が `ResourceNotFound: The specified table: 'AzureDiagnostics' was not found` で失敗します）。そのため、このテーブルの保存期間は `deferredTableRetention` に書き、Azure の VPN ゲートウェイを `logs` 付きで作り、構築の段階が 3 のときだけ設定します。それまでは、ワークスペースの保存期間が使われます。ゲートウェイは、ゲートウェイと接続を作ったとき（段階 1）に設定のログを出し、ログは数分後に届きます。段階 3 になってから初めて VPN を有効にすると、ゲートウェイと保存期間が同じ deploy で作られ、このエラーで失敗します。ゲートウェイのログが届くまで待って（数分。もっとかかることもあります）、もう一度 `cdktn deploy` を実行してください。
+- AWS: 既存の VPN トンネルの `logOutputFormat`（`text` / `json`）を変えると、各トンネルが数分間切断されます。ECS の Container Insights（`src/config/backend/aws/ecs.ts` の `awsEcsClusterSettings`）と awslogs のモード（サービスごとの `logMode` / `logMaxBufferSize`）は、指定しなければアカウントの設定を使います。
+
+## オートスケーリング
+
+スケーリングは、ワークロードごとに設定ファイルで指定します。
+
+| クラウド | 設定 | 内容 |
+|---|---|---|
+| AWS ECS | サービスごとの `autoScaling`（`src/config/backend/aws/ecs.ts`） | `minCapacity` / `maxCapacity`、`cpuThreshold` / `memoryThreshold`（%）と `requestCountPerTarget`（タスクあたりの ALB のリクエスト数。ROLLING のデプロイで、ALB の `targetGroupName` がある場合のみ）によるターゲット追跡、クールダウン |
+| Google Cloud Run | サービスごと（`src/config/backend/google/cloudrun.ts`） | `minInstances` / `maxInstances`、`maxInstanceRequestConcurrency`（既定値 80）。Cloud Run は CPU 使用率と同時リクエスト数でスケールします。CPU の目標値は設定できません |
+| Azure Container Apps | アプリごと（`src/config/backend/azure/containerapps.ts`） | `minReplicas` / `maxReplicas`、`scaleRules`（`http` / `tcp`: 同時リクエスト数、`cpu` / `memory`: 使用率 %）。ルールがなければ HTTP で、レプリカあたり同時リクエスト 10。CPU / メモリのルールでは 0 までスケールインできません。API は最低 1 台を動かします（`minReplicas: 1`）。0 台だと、しばらくアクセスがなかった後の最初のリクエストが、レプリカの起動を待ちます |
+
+## ログのアーカイブ
+
+`clouds.<cloud>.features.logArchive` を有効にすると、クラウドごとにコンテナのログをオブジェクトストレージに保管します。バケット / ストレージアカウントの名前は必須（全世界で一意）です。ライフサイクルのルールで、古いログを安いストレージに移し、削除します。
+
+| クラウド | 設定 | 方法 | 対象のログ |
+|---|---|---|---|
+| AWS | `awsLogArchiveConfig`（`src/config/backend/aws/monitoring.ts`） | `mode: "firehose"`: サブスクリプションフィルター → Firehose → S3（継続的、`<prefix>/YYYY/MM/DD/HH/`、gzip）。`mode: "export"`: EventBridge Scheduler → Lambda（`assets/lambda/cwl-export`）→ エクスポートタスク → S3（1 日 1 回、`<prefix>/YYYY/MM/DD/`） | `logGroups`（`cloudwatchlogs.ts` の名前） |
+| Google Cloud | `googleLogArchiveConfig`（`src/config/backend/google/monitoring.ts`） | ログシンク → Cloud Storage（1 時間ごとにまとめて） | Cloud Run のサービス（`cloudRunServices`。既定は作成したすべて）、または `filter` |
+| Azure | `azureLogArchiveConfig`（`src/config/backend/azure/monitoring.ts`） | Container Apps の環境の診断設定 → ストレージアカウント（`insights-logs-<カテゴリ>`、1 時間ごと） | `logs: true` の環境（`acaEnvironments`。既定はすべて） |
+
+- `deleteOnDestroy: true`（既定）では、destroy のときにアーカイブを中身ごと削除します。`false` では、S3 / Cloud Storage は `force_destroy = false` のままになり、Azure のストレージアカウントには `prevent_destroy` が付きます。そのため destroy は失敗します（AWS / Google Cloud では、バケットが空でない間）。アーカイブを残す場合は、destroy の前に state から外してください。
+- AWS の `export` モード: 毎回、終わってから 12 時間以上たった直近の UTC の 1 日分をエクスポートします（ログはエクスポートできるようになるまで最大 12 時間かかります）。エクスポートタスクはアカウントごとに 1 つずつしか動かず、Lambda は 15 分で止まります。ロググループの数を少なくするか、`firehose` を使ってください。
+- AWS の `firehose` モード: 1 つのロググループに付けられるサブスクリプションフィルターは 2 つまでです。
+- Azure: アーカイブのストレージアカウントは HTTPS（TLS 1.2 以上）だけを受け付け、Microsoft が管理するキーで保存時に暗号化されます。`infrastructureEncryption: true` で二重に暗号化します。これはアカウントの作成時にしか設定できません（変えるとアカウントが作り直され、アーカイブしたログは削除されます）。

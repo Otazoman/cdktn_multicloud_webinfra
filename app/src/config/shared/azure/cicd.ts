@@ -10,7 +10,7 @@ import { LOCATION, RESOURCE_GROUP } from "./common";
  * to the VNet (the ACR is reachable only through its private endpoint),
  * pushes the image to the ACR and updates the Container App.
  *
- * Done by hand before the deploy (docs/getting-started.md, "Azure"): the
+ * Done by hand before the deploy (docs/getting-started/azure.md): the
  * Azure DevOps organization and project, the GitHub service connection, the
  * service principal of cdktn as an organization member, the resource
  * provider registrations and the VNet permissions of DevOpsInfrastructure.

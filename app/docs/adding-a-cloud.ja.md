@@ -68,5 +68,5 @@ backend のスタックは、ゾーンを名前で検索します（`src/stacks/
 
 1. `scripts/dev/synthmatrix.ts`: `FEATURE_SETS.allOn.clouds` に `oci` を、マトリクスに新しいペアのフラグを追加します。
 2. `__tests__/regression/synthmatrix.test.ts`: 新しいペアの VPN の確認を追加します。
-3. `npx tsc --noEmit -p .`、`npx jest __tests__/regression/synthmatrix.test.ts __tests__/backend/addressplan.test.ts` を実行し、その後 `cdktn diff base backend frontend` を確認します。
+3. `npx tsc --noEmit -p .`、`npx jest __tests__/regression/synthmatrix.test.ts __tests__/backend/addressplan.test.ts` を実行し、その後 `cdktn diff base`、`cdktn diff backend`、`cdktn diff frontend` を 1 つずつ確認します（コマンド 1 つにつきスタック 1 つ）。
 4. 7 と 8 を変更した場合は `npx jest __tests__/base __tests__/frontend` を実行します。frontend のテストは `__tests__/frontend/` にあります（`frontendaws`、`frontendgoogle`、`frontendazure`、`frontendpublicname`、`frontendswitch`、`frontendexamples`）。新しいクラウドのテストも、その近くに追加します。

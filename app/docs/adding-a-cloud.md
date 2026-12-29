@@ -89,7 +89,7 @@ Needed when the cloud serves frontend sites (`clouds.oci.features.frontend`), in
    the new pair flags to the matrix.
 2. `__tests__/regression/synthmatrix.test.ts`: add VPN assertions for the new pairs.
 3. `npx tsc --noEmit -p .`, `npx jest __tests__/regression/synthmatrix.test.ts __tests__/backend/addressplan.test.ts`,
-   then `cdktn diff base backend frontend`.
+   then `cdktn diff base`, `cdktn diff backend` and `cdktn diff frontend` (one stack per command).
 4. If sections 7 and 8 are changed: `npx jest __tests__/base __tests__/frontend`. The frontend tests are
    in `__tests__/frontend/` (`frontendaws`, `frontendgoogle`, `frontendazure`, `frontendpublicname`,
    `frontendswitch`, `frontendexamples`); add a test for the new cloud next to them.

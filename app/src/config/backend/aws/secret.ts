@@ -4,7 +4,7 @@
  *
  * cdktn creates each secret with a dummy value (initialValue). The real
  * value is set from the work VM with the AWS CLI (docs/operations.md,
- * "Secrets"); Terraform ignores later changes of the value.
+ * "Set or change the database passwords"); Terraform ignores later changes of the value.
  */
 export const awsSecretsConfig = {
   /** Dummy value stored by cdktn. Kept in the Terraform state. */
